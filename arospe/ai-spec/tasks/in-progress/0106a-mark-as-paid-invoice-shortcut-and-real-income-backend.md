@@ -4,11 +4,11 @@
 > and again after the Phase 2 re-review rejection; Phase 2 approved 2026-11-22 on the second
 > re-review; ready for Phase 3).** Epic 6 — Invoicing (ad-hoc; requested by the owner on 2026-11-14,
 > not yet in docs/PRD). Blocked on
-> [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md) (`ApplyInvoiceCollection`,
+> [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) (`ApplyInvoiceCollection`,
 > `SyncOrderCollection`, `collected_amount`, `PartiallyPaid`) and
-> [0101b](done/0101b-issue-standard-invoice-backend.md) (`IssueInvoiceForOrder`). Ships in the same
-> release as 0106. Dependent: [0109a](0109a-orders-list-invoice-send-ui.md). Related:
-> [0109b](0109b-order-detail-invoices-panel-ui.md) builds the invoices panel next to the payment line
+> [0101b](../done/0101b-issue-standard-invoice-backend.md) (`IssueInvoiceForOrder`). Ships in the same
+> release as 0106. Dependent: [0109a](../0109a-orders-list-invoice-send-ui.md). Related:
+> [0109b](../0109b-order-detail-invoices-panel-ui.md) builds the invoices panel next to the payment line
 > this story changes (not a dependency).
 
 ## Description
@@ -618,10 +618,10 @@ collected money, including partial collections, without moving past figures.
 - [ ] Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open technical questions
-- Upstream: [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md) (same release),
-  [0101b](done/0101b-issue-standard-invoice-backend.md). Downstream:
-  [0109a](0109a-orders-list-invoice-send-ui.md) changes the list's reflection test and [0109b](0109b-order-detail-invoices-panel-ui.md) builds the invoices panel; it does not redo the payment line (FD-10).
-  [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md)'s correctives lower
+- Upstream: [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) (same release),
+  [0101b](../done/0101b-issue-standard-invoice-backend.md). Downstream:
+  [0109a](../0109a-orders-list-invoice-send-ui.md) changes the list's reflection test and [0109b](../0109b-order-detail-invoices-panel-ui.md) builds the invoices panel; it does not redo the payment line (FD-10).
+  [0107](../0107-corrective-invoice-on-refund-and-cancellation-backend.md)'s correctives lower
   `collected_amount` and so Real income after a refund.
 - Security: the action now creates and collects fiscal documents behind an existing button; the
   gate widens and is logged; only the order id reaches it from the client; the dialog amount is

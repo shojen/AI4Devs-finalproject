@@ -297,7 +297,7 @@ and a zero-filled chart series, consistent with the dashboard's Real income.
 
 ## Dependencies, risks, open technical questions
 - Upstream: [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md); its figures
-  agree with [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md)'s Real
+  agree with [0106a](in-progress/0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md)'s Real
   income. Downstream: [0112](0112-customer-report-screen-ui.md).
 - Correctness depends on every writer maintaining `collected_amount` (0106, 0106a, 0107, 0108);
   T-16 pins it through the real actions.

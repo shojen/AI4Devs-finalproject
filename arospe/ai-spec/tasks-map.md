@@ -18,6 +18,8 @@ remain the source of truth for any individual story's dependencies; this file on
 and cross-references what those files already state — if the two ever disagree, the individual
 task file is correct and this one needs a refresh.
 
+**Update (2026-11-22): `0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md` moved from `ai-spec/tasks/` to `ai-spec/tasks/in-progress/`** (Phase 3 step 0; claimed by `worktree-0106a`). Still pending work, so it keeps its node and edges; its `tasks-status.json` entry is already `claimed` (carried forward unchanged) and its graph class moves from `ready` to `claimed`. `ai-spec/tasks/in-progress/` now holds exactly this one file. Link check, both directions: the file's own `done/` links became `../done/` and its pending-sibling links (`0107`, `0109a`, `0109b`) gained `../`; inbound links in `0109a` (2) and `0111` (1) were repointed to `in-progress/0106a-…` and in `done/0106` (3) to `../in-progress/0106a-…`; verified with an existence check, no broken link.
+
 **Update (2026-11-21, later): `0106-invoice-collection-order-debt-partially-paid-backend.md` completed Phase 7 and moved from `ai-spec/tasks/in-progress/` to `ai-spec/tasks/done/`** (claimed by `worktree-0106-invoice-collection-order-debt-partially-paid-backend`; Phases 2-6 approved). Full-suite evidence in directory chunks: Unit + Orders + Localization 1623/1623; Invoices + Dashboard + Models + Policies 1881 (1874 passed, 7 skipped); Blog + Products 1950/1950; remaining Feature directories 2103/2103; Browser 344 (341 passed, 3 skipped); Pint unscoped clean; Larastan level 7, 0 errors. Its node, its eight outgoing edges, `claimed` class membership, inventory row and `tasks-status.json` entry are dropped, and `0106` is removed from every `depends_on` and `conflict_risk_with` list. Re-derived: `0106a`, `0107` and `0111` had `0106` as their only pending dependency and move from `blocked` to `ready`; `0108` (still on `0107`), `0109a`, `0109b`, `0109c`, `0110`, `0110a` and `0112` stay `blocked`. `done/` now holds 135 files; `ai-spec/tasks/in-progress/` is empty again. Link check, both directions: the file's own `../done/0101b-…` link became bare `0101b-…` and its pending-sibling links keep `../`; inbound links in `0106a`, `0107`, `0108`, `0109b`, `0110`, `0110a`, `0111`, `0112` were repointed from `in-progress/0106-…` to `done/0106-…` and in `done/0101b`, `done/0105` from `../in-progress/0106-…` to bare `0106-…`; verified with an existence check, no broken link.
 
 **Update (2026-11-21): `0105-automatic-invoice-on-order-creation-backend.md` completed Phase 7 and moved from `ai-spec/tasks/in-progress/` to `ai-spec/tasks/done/`** (claimed by `worktree-0105-automatic-invoice-on-order-creation-backend`; Phases 2-6 approved). Full-suite evidence in directory chunks: Unit + Feature A 3802 tests (3795 passed, 7 skipped), Feature B 3535 passed, Browser 330 passed / 3 skipped; Pint unscoped clean; Larastan level 7 clean. Its node, its dashed edge `P0105 -.-> P0108`, `claimed` class membership, inventory row and `tasks-status.json` entry are dropped, and `0105` is removed from every `conflict_risk_with` list. It joins the flat `done/` inventory under Epic 6 — Invoicing. No pending task had `0105` in `depends_on`, so no status changes; no node is `claimed`; `ai-spec/tasks/in-progress/` is removed (empty). Link check, both directions: same-depth move, so the file's own bare `done/` links stay bare and its pending-sibling links (`0106`, `0108`) keep `../`; inbound links in `0108` were repointed from `in-progress/0105-…` to `done/0105-…` and in `done/0100`, `done/0101b`, `done/0104` from `../in-progress/0105-…` to bare `0105-…`; verified with an existence check, no broken link. The epic digest `_digests/epic-6.md` gained a Story 0105 section and links no path.
@@ -637,7 +639,9 @@ appears as a node in the dependency graph below:
   dependent, 0085, drops it and moves to `ready`.
   0093 — Confirmation dialog optional second choice (frontend), closed 2026-11-10: `<x-confirm-dialog>` gains `secondary-action` / `secondary-label`; its dependents 0094, 0094a and 0095 drop it from `depends_on` and stay `blocked` on their other pending dependencies.
 
-### Pending — not started (10 numbered + 1 infra doc)
+### Pending — not started (9 numbered + 1 infra doc; 0106a is in `in-progress/`)
+
+Recounted 2026-11-22 (`0106a` moved to `in-progress/`): `ai-spec/tasks/` holds `0107`–`0112` (9 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` holds only `0106a`.
 
 Recounted 2026-11-21 (`0106` closed): `ai-spec/tasks/` holds `0106a`–`0112` (10 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` is removed (empty).
 
@@ -818,7 +822,8 @@ flowchart LR
     %% (P0104 --> P0105/P0109a/P0109b/P0110 dropped: 0104 closed to done/ 2026-11-19; 0105 is now ready, no node is `claimed`.)
     %% (P0102 --> P0103/P0104/P0109b/P0110 dropped: 0102 closed to done/ 2026-11-19; 0103 and 0104 are now ready.)
     %% (P0103 closed to done/ 2026-11-21, P0104 to done/ 2026-11-19 and P0105 to done/ 2026-11-21; no edges touch any of them now; P0106 closed to done/ 2026-11-21 and its eight outgoing edges are dropped.)
-    class P0106a,P0107,P0111 ready;
+    class P0107,P0111 ready;
+    class P0106a claimed;
     class P0108,P0109a,P0109b,P0109c,P0110,P0110a,P0112 pending;
 ```
 
