@@ -7,9 +7,9 @@
       "slug": "0106a-mark-as-paid-invoice-shortcut-and-real-income-backend",
       "title": "\"Mark as paid\" as the invoice shortcut, and the dashboard Real income (backend)",
       "depends_on": [],
-      "status": "ready",
-      "claimed_by": null,
-      "claimed_at": null,
+      "status": "claimed",
+      "claimed_by": "worktree-0106a",
+      "claimed_at": "2026-11-22T00:00:00Z",
       "touches": [
         "app/Actions/Orders/MarkOrderAsPaid.php",
         "app/Policies/OrderPolicy.php",
