@@ -621,7 +621,7 @@ collected money, including partial collections, without moving past figures.
 - Upstream: [0106](0106-invoice-collection-order-debt-partially-paid-backend.md) (same release),
   [0101b](0101b-issue-standard-invoice-backend.md). Downstream:
   [0109a](../0109a-orders-list-invoice-send-ui.md) changes the list's reflection test and [0109b](../0109b-order-detail-invoices-panel-ui.md) builds the invoices panel; it does not redo the payment line (FD-10).
-  [0107](../0107-corrective-invoice-on-refund-and-cancellation-backend.md)'s correctives lower
+  [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md)'s correctives lower
   `collected_amount` and so Real income after a refund.
 - Security: the action now creates and collects fiscal documents behind an existing button; the
   gate widens and is logged; only the order id reaches it from the client; the dialog amount is

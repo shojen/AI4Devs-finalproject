@@ -5,7 +5,7 @@
 > [0101b](done/0101b-issue-standard-invoice-backend.md) (the out-of-date column, `AssertInvoicesAreCurrent`,
 > `CreateStandardInvoice`), [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md)
 > (`SyncOrderCollection`, `AfterOrderTotalsChanged`) and
-> [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md) (`VoidLiveInvoices`).
+> [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) (`VoidLiveInvoices`).
 > Closes the stale-totals limitation of
 > [0105](done/0105-automatic-invoice-on-order-creation-backend.md). Dependents:
 > [0109a](0109a-orders-list-invoice-send-ui.md) (the describer reads the out-of-date state) and
@@ -325,10 +325,11 @@ more than the order is worth.
 - [ ] Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open technical questions
+- 0107 FD-11 amendment (applied): cancellation is **not** among the actions blocked while invoices are out of date. `CancelOrder` (0107) does not call `AssertInvoicesAreCurrent`; it voids every live invoice with a corrective and clears `invoice_out_of_date_at` in the same transaction, so regeneration is not needed first. `RecordRefund` (0107) does call the guard (key `items`) and is blocked while out of date. 0107's refund and cancel lock both invoice series before their invoices locking read; regeneration should do the same.
 - Story 0101a note (I1): call `AllocateInvoiceNumber::lock()` and `__invoke()` at the **same `DB::transaction` nesting level**; lock both series in one `lock()` call. See [0101a](done/0101a-invoice-numbering-sequences-backend.md).
 - Upstream: [0101b](done/0101b-issue-standard-invoice-backend.md),
   [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md),
-  [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md). Downstream:
+  [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md). Downstream:
   [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md) (banner, button with the "needs invoices.collect"
   hint, preview dialog).
 - Security: only the order id reaches the action; permissions are checked first and logged.

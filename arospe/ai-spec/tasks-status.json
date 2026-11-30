@@ -1,57 +1,13 @@
 {
-  "generated_at": "2026-11-30T00:00:00Z",
+  "generated_at": "2026-12-01T00:00:00Z",
   "note": "Lightweight claim registry for two parallel Claude Code sessions working ai-spec/tasks/. Covers PENDING tasks only (done tasks are irrelevant to claiming and are never listed here). See ai-spec/tasks-map.md for the human-readable dependency diagram and analysis this file's depends_on/conflict_risk_with data is derived from, and ai-spec/tasks-coordination.md for the protocol that reads and writes this file. Keep both in sync: if tasks-map.md's dependency graph changes, this file's depends_on/status must be regenerated to match, and vice versa.",
   "tasks": [
-    {
-      "id": "0107",
-      "slug": "0107-corrective-invoice-on-refund-and-cancellation-backend",
-      "title": "Corrective invoice on refund and on cancellation (backend)",
-      "depends_on": [],
-      "status": "ready",
-      "claimed_by": null,
-      "claimed_at": null,
-      "touches": [
-        "database/migrations/<ts>_add_refund_id_to_invoice_lines_table.php",
-        "app/Actions/Invoices/CreateCorrectiveInvoice.php",
-        "app/Actions/Invoices/IssueRefundCorrectives.php",
-        "app/Actions/Invoices/VoidLiveInvoices.php",
-        "app/Actions/Invoices/AllocateRefundToInvoices.php",
-        "app/Actions/Orders/RecordRefund.php",
-        "app/Models/Order.php",
-        "app/Models/InvoiceLine.php",
-        "database/factories/InvoiceLineFactory.php",
-        "database/factories/InvoiceFactory.php",
-        "lang/en/orders.php",
-        "lang/es/orders.php",
-        "lang/en/invoices.php",
-        "lang/es/invoices.php",
-        "app/Actions/Orders/CancelOrder.php",
-        "tests/Feature/Invoices/Corrective/",
-        "tests/Feature/Orders/CancelOrderTest.php",
-        "tests/Feature/Orders/ShowCancellationTest.php",
-        "tests/Browser/Orders/OrderCancellationTest.php",
-        "tests/Feature/Orders/ShowRefundTest.php",
-        "tests/Feature/Orders/RecordRefundTest.php",
-        "tests/Feature/Orders/CancelOrderStockTest.php"
-      ],
-      "conflict_risk_with": [
-        "0095",
-        "0108",
-        "0109a",
-        "0109b",
-        "0109c",
-        "0110",
-        "0110a"
-      ]
-    },
     {
       "id": "0108",
       "slug": "0108-regenerate-invoices-after-order-edit-backend",
       "title": "Regenerate invoices after an order edit (backend)",
-      "depends_on": [
-        "0107"
-      ],
-      "status": "blocked",
+      "depends_on": [],
+      "status": "ready",
       "claimed_by": null,
       "claimed_at": null,
       "touches": [
@@ -79,7 +35,6 @@
       ],
       "conflict_risk_with": [
         "0095",
-        "0107",
         "0109a",
         "0109b",
         "0109c",
@@ -92,7 +47,6 @@
       "slug": "0109a-orders-list-invoice-send-ui",
       "title": "Orders list: invoice send button, and the order invoicing read side (frontend)",
       "depends_on": [
-        "0107",
         "0108"
       ],
       "status": "blocked",
@@ -111,7 +65,6 @@
       ],
       "conflict_risk_with": [
         "0095",
-        "0107",
         "0108",
         "0109b",
         "0109c",
@@ -152,7 +105,6 @@
       ],
       "conflict_risk_with": [
         "0095",
-        "0107",
         "0108",
         "0109a",
         "0109c",
@@ -165,7 +117,6 @@
       "slug": "0109c-order-detail-regenerate-and-refund-limit-ui",
       "title": "Order detail: regenerate out-of-date invoices, and the refund limit (frontend)",
       "depends_on": [
-        "0107",
         "0108",
         "0109a",
         "0109b"
@@ -186,7 +137,6 @@
       ],
       "conflict_risk_with": [
         "0095",
-        "0107",
         "0108",
         "0109a",
         "0109b"
@@ -220,7 +170,6 @@
         "tests/Browser/Invoices/"
       ],
       "conflict_risk_with": [
-        "0107",
         "0108",
         "0109a",
         "0109b",
@@ -248,7 +197,6 @@
         "tests/Browser/Invoices/CollectInvoiceTest.php"
       ],
       "conflict_risk_with": [
-        "0107",
         "0108",
         "0109b",
         "0110"
