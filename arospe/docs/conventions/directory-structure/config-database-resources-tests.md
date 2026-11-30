@@ -124,6 +124,10 @@ tests/
                        Support/Invoices/FakesPdf.php (swaps the PDF engine for the package fake and, with
                        the `afterEach` hook in tests/Pest.php, fails any test under Feature/Invoices/Pdf
                        that neither faked it nor opted out) and PdfFixtures.php (unsaved invoice builders)
+                       Story 0107: Support/Invoices/Correcting.php (real-action fixtures for the corrective
+                       tests: order(), invoice(), collect(), refund(), cancel(), correctives(), figures(),
+                       the lock-statement helpers statements()/locks()/firstIndex()) used by
+                       Feature/Invoices/Corrective/
   Browser/              Pest browser tests. Mirrors app structure (Auth/, Media/, Components/,
                         Products/ since story 0027, ProductCategories/ since story 0071) — but three of the
                         eleven files sit flat instead (UsersIndexTest.php, RolesIndexTest.php,

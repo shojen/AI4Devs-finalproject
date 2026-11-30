@@ -8,7 +8,7 @@ Story 0101b (Epic 6 — Invoicing) ships **no Livewire component and no screen**
 
 - **Legal e-invoicing is not implemented.** The Spanish invoicing-software rules (VeriFactu, TicketBAI: record hash chain, QR code, submission to the tax agency) are out of scope for this epic (accepted default, the owner may overturn it).
 - **Immutability holds through the application only.** A database administrator can still edit rows; there are no triggers (see [the schema part](../database/schema-other/invoices.md#frozen-columns-versus-lifecycle-columns)).
-- **0101b to 0107 ship in one release.** Until 0107 issues refund correctives, a refund after invoicing can leave more invoiced than billable (issuing is then refused), and until 0106 a legacy paid order can get an ordinary uncollected invoice.
+- **Correctives exist since story 0107.** A refund issues refund correctives (tax-exclusive) and a cancellation voids every live invoice; see [orders.md](orders.md#corrective-invoices-the-refund-cap-and-the-error-keys-story-0107). Order edits do not yet issue correctives (story 0108).
 
 ## Action contracts
 
@@ -212,4 +212,4 @@ No route and no screen yet (the UI is stories 0109b/0110a): two self-authorizing
 
 The issuing lock order and its rationale are in [orders.md](orders.md#lock-order-convention-project-wide).
 
-_Last updated: 2026-11-30 — Story 0106a: `ApplyInvoiceCollection` is reused by the "Mark as paid" shortcut and `Order::paymentLine()` joins the model additions; collect/undo contracts from story 0106 and the 0101b-0105 contracts unchanged._
+_Last updated: 2026-12-01 — Story 0107: the release note now points at the refund/cancellation correctives (documented in orders.md); the action contracts are unchanged from story 0106a._
