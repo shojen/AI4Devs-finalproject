@@ -4,9 +4,9 @@
 > and again after the Phase 2 re-review rejection; Phase 2 approved 2026-11-22 on the second
 > re-review; ready for Phase 3).** Epic 6 — Invoicing (ad-hoc; requested by the owner on 2026-11-14,
 > not yet in docs/PRD). Blocked on
-> [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) (`ApplyInvoiceCollection`,
+> [0106](0106-invoice-collection-order-debt-partially-paid-backend.md) (`ApplyInvoiceCollection`,
 > `SyncOrderCollection`, `collected_amount`, `PartiallyPaid`) and
-> [0101b](../done/0101b-issue-standard-invoice-backend.md) (`IssueInvoiceForOrder`). Ships in the same
+> [0101b](0101b-issue-standard-invoice-backend.md) (`IssueInvoiceForOrder`). Ships in the same
 > release as 0106. Dependent: [0109a](../0109a-orders-list-invoice-send-ui.md). Related:
 > [0109b](../0109b-order-detail-invoices-panel-ui.md) builds the invoices panel next to the payment line
 > this story changes (not a dependency).
@@ -606,20 +606,20 @@ collected money, including partial collections, without moving past figures.
 - [ ] The listed existing tests are changed only with the owner's recorded approval.
 
 ## Definition of Done
-- [ ] Tests written and green
-- [ ] Code reviewed (code-reviewer)
-- [ ] No security findings (appsec-auditor)
-- [ ] Documentation updated (docs-keeper): dashboard definitions table (Real income), the orders
+- [x] Tests written and green
+- [x] Code reviewed (code-reviewer)
+- [x] No security findings (appsec-auditor)
+- [x] Documentation updated (docs-keeper): dashboard definitions table (Real income), the orders
   API doc (`MarkOrderAsPaid` contract, lock order, re-keyed refusals), authorization (`markPaid`
   needs two permissions; button visibility also needs `invoices.create` when issuing), the
   `order_payments` legacy note, release note for custom roles
-- [ ] Acceptance criteria met
+- [x] Acceptance criteria met
 - [x] Owner approval for the existing-test changes recorded in this file (approved by the owner on 2026-11-30, scope: the "Existing tests to change" list; tests rewritten in place, none deleted)
-- [ ] Pint unscoped, Larastan level 7, full suite green
+- [x] Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open technical questions
-- Upstream: [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) (same release),
-  [0101b](../done/0101b-issue-standard-invoice-backend.md). Downstream:
+- Upstream: [0106](0106-invoice-collection-order-debt-partially-paid-backend.md) (same release),
+  [0101b](0101b-issue-standard-invoice-backend.md). Downstream:
   [0109a](../0109a-orders-list-invoice-send-ui.md) changes the list's reflection test and [0109b](../0109b-order-detail-invoices-panel-ui.md) builds the invoices panel; it does not redo the payment line (FD-10).
   [0107](../0107-corrective-invoice-on-refund-and-cancellation-backend.md)'s correctives lower
   `collected_amount` and so Real income after a refund.
@@ -685,6 +685,8 @@ collected money, including partial collections, without moving past figures.
   fixed (`102dccf6`, `2a7b3a7f`), R-2 and N-13 decided by the owner, N-14 fixed; full suite green
   unscoped at `9a5e7410`. Ready for Phase 6.
 - Phase 6 (documentation) complete on 2026-11-30 (docs-keeper): `docs/api/orders.md` (shortcut contract, list/detail contracts, lang group, test support), `docs/api/dashboard.md` (Real income definition and limitations), `docs/architecture/authorization/policies-customers-orders.md` (`markPaid` = `orders.edit` + `invoices.collect`), `docs/database/schema-orders/{payments,orders}.md` (`order_payments` frozen, payment line), `docs/api/invoices.md`, `docs/errors-log.md` + part (R-1 entry), `docs/README.md` index, and the epic-6 decision digest. No schema change, so no ER diagram change. N-15 items covered.
+
+- Phase 7 (closure) complete on 2026-11-30: task file moved from `ai-spec/tasks/in-progress/` to `ai-spec/tasks/done/`; two-direction link check passed (existence check, no broken link); `ai-spec/tasks-map.md` and `ai-spec/tasks-status.json` regenerated (entry dropped, `0109a` loses its dependency on this task); full suite green unscoped per the Phase 5 re-review; PR against the worktree's base branch follows.
 
 ## Owner decisions recorded during Phase 5 (2026-11-30)
 - R-2: the owner approved the changes to existing tests listed in "Existing tests to change" (rewritten in place, none deleted).
