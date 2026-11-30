@@ -45,6 +45,7 @@ return [
         'invalid_payment_state' => 'Este pedido no se puede reembolsar en su estado de pago actual.',
         'item_not_owned' => 'Una o más líneas no pertenecen a este pedido.',
         'exceeds_outstanding_units' => 'Una o más líneas se reembolsarían por más unidades de las que quedan pendientes.',
+        'exceeds_collected' => 'Los reembolsos se limitan al valor de la mercancía cobrada hasta ahora (máximo :max).',
         'stock_return_not_in_refund' => 'Esas unidades no forman parte de este reembolso.',
         'stock_return_exceeds_refunded' => 'No puedes devolver al stock más unidades de las que cubre este reembolso.',
         'stock_return_not_out_of_stock' => 'Esas unidades no están fuera de stock, así que no se pueden devolver a él.',
@@ -70,6 +71,7 @@ return [
     'cancellation' => [
         'blocked' => 'Este pedido ya no se puede cancelar.',
         'already_cancelled' => 'Este pedido ya está cancelado.',
+        'collected_invoices' => 'Este pedido tiene facturas cobradas. Registra un reembolso del importe cobrado o deshaz el cobro si se registró por error.',
     ],
 
     // Story 0084 -- App\Actions\Orders\MarkOrderAsPaid's two state refusals.

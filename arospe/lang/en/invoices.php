@@ -68,6 +68,8 @@ return [
 
     'lines' => [
         'payment_on_account' => 'Payment on account of order :number',
+        'refund_on_order' => 'Refund on order :number',
+        'order_cancelled' => 'Cancellation of order :number',
     ],
 
     // Story 0105: copy of the notification sent when the automatic invoicing of a new order fails.

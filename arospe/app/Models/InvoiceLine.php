@@ -20,6 +20,7 @@ use LogicException;
  * @property string $id
  * @property string $invoice_id
  * @property string|null $order_item_id
+ * @property string|null $refund_id
  * @property int $position
  * @property InvoiceLineKind $kind
  * @property string $description
@@ -33,6 +34,7 @@ use LogicException;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Invoice $invoice
+ * @property-read Refund|null $refund
  */
 #[Fillable([])]
 class InvoiceLine extends Model
@@ -81,5 +83,15 @@ class InvoiceLine extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    /**
+     * The refund row this corrective line settles (story 0107), null on every other line.
+     *
+     * @return BelongsTo<Refund, $this>
+     */
+    public function refund(): BelongsTo
+    {
+        return $this->belongsTo(Refund::class);
     }
 }

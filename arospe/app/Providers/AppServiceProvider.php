@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Actions\Invoices\AllocateInvoiceNumber;
 use App\Actions\Invoices\SafeBrowsershotDriver;
 use App\Models\Role;
 use App\Models\User;
@@ -23,6 +24,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // One instance per container (story 0107): `lock()` and `__invoke()` run in different invoice
+        // actions inside one transaction and must share the locked state (it is discarded per transaction).
+        $this->app->singleton(AllocateInvoiceNumber::class);
+
         $this->app->singleton('laravel-pdf.driver.browsershot', fn (): SafeBrowsershotDriver => new SafeBrowsershotDriver((array) config('laravel-pdf.browsershot')));
     }
 
