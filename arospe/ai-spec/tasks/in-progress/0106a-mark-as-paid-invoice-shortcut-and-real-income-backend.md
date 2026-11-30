@@ -675,6 +675,9 @@ collected money, including partial collections, without moving past figures.
   non-blocking and may be folded in at the start of Phase 3. Ready for Phase 3.
 - Phase 4 (security audit) **rejected** on 2026-11-30 (appsec-auditor, "Phase 4 security audit"
   below): one blocking finding (S-1, Medium); S-2..S-4 non-blocking.
+- Phase 4 re-audit **approved** on 2026-11-30 (appsec-auditor, "Phase 4 re-audit" below): S-1 and
+  S-3 fixed with regression tests (`aca7f791`, `c7ef7cf0`); S-2 closed by the documented invariant;
+  S-4 informational, no action. Ready for Phase 5.
 
 ## Phase 4 security audit (appsec-auditor, 2026-11-30) — REJECTED, return to Phase 3
 
@@ -743,6 +746,42 @@ code changed.
 
 **Verdict: REJECTED** — fix S-1 (with its regression test) in Phase 3; S-2/S-3 recommended in the
 same pass. Re-audit is limited to the S-1..S-3 diff.
+
+### Phase 4 re-audit (appsec-auditor, 2026-11-30) — APPROVED, proceed to Phase 5
+
+Scope: `git diff 01d21b4a aca7f791` (production) plus the matching tests in `c7ef7cf0`, and only
+the changes for S-1..S-3. Read-only; no tests run.
+
+- **S-1 — resolved.** `Order::paymentLine()` replaces the view's `@php` block. It resolves the type
+  with `OrderPaymentType::tryFrom(...)?->label()`, then the collection payment method's enum
+  label (`PaymentMethod::code` cast to `PaymentMethodCode`), then `''`. It never throws on a NULL
+  or unknown `collection_type`. `collected_at` cannot be null on this path: `latestCollectedInvoice`
+  filters `whereNotNull('collected_at')` and casts it to a datetime. `Show::order()` eager-loads
+  `latestCollectedInvoice.collectionPaymentMethod`, so there is no N+1. The collector name still
+  goes out through the translator into `{{ }}`, so it stays escaped. The regression test
+  (`ShowMarkAsPaidDialogTest`, carried-over invoice with `collection_type = null`) asserts the page
+  renders and shows the method-label fallback.
+- **S-2 — accepted alternative.** I agree with the stated reason. A locking read of `invoices`
+  before `CreateStandardInvoice` takes the global sequence lock would take invoice and gap locks
+  before the sequence lock, against the documented order (orders, then sequence/settings, then
+  invoices). The plain read is safe as long as three things hold, and the docblock now pins all
+  three as an invariant:
+  - it is the transaction's first consistent read;
+  - every invoice writer locks `orders` first;
+  - the cap is re-checked under `CreateStandardInvoice`'s own locking read.
+
+  The worst case if the invariant drifts is a refused or rolled-back run, not a wrong write.
+  Residual, informational: the invariant is enforced by the docblock only. If a caller ever wraps
+  the action in an outer transaction, add a guard such as `DB::transactionLevel() === 0` at entry.
+- **S-3 — resolved.** An empty locked list of live uncollected standard invoices, checked after the
+  issuing step, now throws `already_paid` inside the `try`. It is rethrown on `payment_status`
+  with the same message, and the transaction rolls back. The new test
+  (`MarkOrderAsPaidInvoiceShortcutTest`) reaches this exact branch: the helper leaves
+  `collected_amount` at 0.00, so the advisory guard passes and the locked check refuses. It also
+  asserts the order snapshot does not change.
+- No new attack surface: no new public Livewire property or method, no client input, no new SQL.
+
+**Verdict: APPROVED** — no open blocking or Low finding; S-4 stays informational.
 
 ## Phase 2 second re-review (code-reviewer, 2026-11-22) — APPROVED, proceed to Phase 3
 
