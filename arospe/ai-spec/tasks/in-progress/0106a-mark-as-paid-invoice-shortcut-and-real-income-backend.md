@@ -614,7 +614,7 @@ collected money, including partial collections, without moving past figures.
   needs two permissions; button visibility also needs `invoices.create` when issuing), the
   `order_payments` legacy note, release note for custom roles
 - [ ] Acceptance criteria met
-- [ ] Owner approval for the existing-test changes recorded in this file
+- [x] Owner approval for the existing-test changes recorded in this file (approved by the owner on 2026-11-30, scope: the "Existing tests to change" list; tests rewritten in place, none deleted)
 - [ ] Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open technical questions
@@ -678,6 +678,103 @@ collected money, including partial collections, without moving past figures.
 - Phase 4 re-audit **approved** on 2026-11-30 (appsec-auditor, "Phase 4 re-audit" below): S-1 and
   S-3 fixed with regression tests (`aca7f791`, `c7ef7cf0`); S-2 closed by the documented invariant;
   S-4 informational, no action. Ready for Phase 5.
+- Phase 5 (final code review) **rejected** on 2026-11-30 (code-reviewer, "Phase 5 final code
+  review" below): full suite has one genuine failure (R-1); owner approval of the existing-test
+  changes is not recorded (R-2). Return to Phase 3.
+
+## Owner decisions recorded during Phase 5 (2026-11-30)
+- R-2: the owner approved the changes to existing tests listed in "Existing tests to change" (rewritten in place, none deleted).
+- N-13: the owner accepted, as a recorded deviation, that T-11a pins the lock statement order and sequential numbering instead of running a real two-session interleave (not reproducible from one PHP process).
+- R-1 (order detail 500 after a refused line-item action) was fixed in Phase 3 (Show computed + regression tests in ShowRefusedWriteRenderTest); N-14 stale comment fixed.
+
+## Phase 5 final code review (code-reviewer, 2026-11-30) — REJECTED, return to Phase 3
+
+Scope: `git diff 319e8808..HEAD` (`07774d63`, `01d21b4a`, `aca7f791`, `c7ef7cf0`). Read-only; no
+code changed. Pint unscoped (`vendor/bin/pint --format agent`): passed, no file rewritten.
+Larastan level 7 (`phpstan analyse --memory-limit=-1`): 0 errors (`composer types:check` as-is
+crashes locally at PHP's 128M default before analysing; environment only, not a code finding).
+
+Full suite, unscoped, one pest process at a time on `testing_0106a_mark_as_paid_invoice_shortcut_and_real_inc`:
+
+| Chunk | Scope | Result |
+| --- | --- | --- |
+| A1 | Unit, Policies, Customers, InvoiceSettings | 1133 passed |
+| A2 | ProductCategories, StoreLanguages, Auth, Shipping, Seeders | 580 passed |
+| A3 | Media, Localization, ShippingZones, ShippingRates, Roles, PaymentMethods, Components, SalesRegions, Settings, Authorization, Console, Translations, Notifications, Database, Actions, Providers, Navigation, Layout, Http, DashboardTest.php | 889 passed |
+| B1 | Dashboard | 615 passed, 5 todo (pre-existing) |
+| B2 | Models, Users | 456 passed |
+| C1-C3 | Blog (3 file groups) | 420 + 436 + 338 passed |
+| D1-D3 | Products (3 file groups) | 255 + 262 + 239 passed |
+| E1-E3 | Invoices (3 file groups) | 328 + 311 + 273 passed, 2 skipped (opt-in PDF E2E, pre-existing) |
+| F1-F4 | Orders (4 file groups) | 441 + 427 + 270 passed; F4 285 passed, **1 failed** |
+| G1-G2 | Browser (2 file groups) | 209 + 132 passed, 3 skipped (GalleryTest, pre-existing) |
+
+### Blocking
+
+- **R-1 — Regression: the order detail returns 500 after a refused line-item action on a payable
+  order.** `tests/Feature/Orders/ShowLineItemsTest.php` "a cleared quantity box renders a
+  validation error instead of a 500 (typed-int unset trap)" fails deterministically (reproduced in
+  isolation): `LogicException` "Load the invoice total aggregate ..." from
+  `Order::needsInvoiceToMarkAsPaid()`, rendered by `resources/views/livewire/orders/show.blade.php`
+  (dialog notice, `@if ($order->canMarkAsPaid() && $order->needsInvoiceToMarkAsPaid())`).
+  Root cause: `AddOrderItem` calls `$order->refresh()` on the instance it receives, which is
+  `Show`'s memoised `order` computed; `refresh()` replaces the attributes and drops
+  `invoices_sum_total`. The action then throws a `ValidationException`, `Show::addLineItem()` does
+  not catch it (so `refreshOrderState()` never runs), and the re-render evaluates the predicate on
+  a pending order with debt, so it throws. `UpdateOrderItemQuantity` and `RemoveOrderItem` also
+  `refresh()` the caller's instance, so their refusal paths are very likely affected in the same way.
+  Fix (Phase 3): make the detail's predicate reads independent of the memoised instance's attribute
+  set — e.g. `Show` exposes a computed that loads the aggregate when it is missing
+  (`loadSum('invoices', 'total')` only if `invoices_sum_total` is absent) and both `canMarkPaid` and
+  the view's issue notice read it, instead of calling `needsInvoiceToMarkAsPaid()` on `$order`
+  directly. Keep the `LogicException` in the model (N-5). Add regression tests: on a pending
+  order with debt, a refused `addLineItem`, `updateLineItemQuantity` and `removeLineItem` (and a
+  refused refund, if reachable) re-render the detail without an exception.
+- **R-2 — Owner approval of the existing-test changes is not recorded.** "Existing tests to
+  change" requires it and the DoD item "Owner approval for the existing-test changes recorded in
+  this file" is open; no approval record exists in this file or in the commit messages. The diff
+  rewrites in place, and deletes no file, in exactly the listed files (`MarkOrderAsPaidTest` 21
+  tests rewritten, `MarkOrderAsPaidConcurrencyTest` 5, `MarkOrderAsPaidAuthorizationTest` 3,
+  `ShowMarkAsPaidTest` 3, `IndexMarkAsPaidTest`, `MarkOrderAsPaidRefusalLoggingTest`,
+  `MarkOrderAsPaidRefundInteractionTest`, `OrdersLangParityTest`, `PartiallyPaidMatrixTest` 1
+  each, `Datasets.php` 11 cells, the browser test). I found no unlisted test weakened. Record the owner's
+  approval (date, scope) here before closing; if the owner never gave it, obtain it.
+
+### Non-blocking
+
+- N-13 T-11a deviation: the test pins the statement order (orders FOR UPDATE -> settings FOR
+  SHARE + sequence FOR UPDATE -> invoices locking read; no settings/sequence lock in situation 3)
+  and sequential numbering across two orders, but not the two-session interleaving with "no 1213"
+  that T-11a describes; the file header explains why. Acceptable in my view (the statement order
+  is the invariant that prevents the deadlock); record it as an accepted deviation.
+- N-14 `resources/views/livewire/orders/show.blade.php` line 77: the Blade comment above the
+  payment line still describes story 0085's `order_payments` line; update it to FD-10 (latest
+  collected invoice, legacy fallback, partial copy).
+- N-15 Docs layer (Phase 6) pending, as expected: dashboard definitions, orders API contract and
+  lock order, authorization (`markPaid` = two permissions; `invoices.create` for the button when
+  issuing), `order_payments` legacy note, custom-role release note.
+
+### Verified
+
+- FD-1..FD-15 against the code: signature unchanged; guards cancelled -> out_of_date ->
+  refunded_blocked -> already_paid, pre-read and re-run on the locked row; `create` authorized
+  before the transaction and re-authorized inside on a race; issue before the invoices locking
+  read; collaborator `ValidationException`s rethrown on `payment_status` inside the closure; no
+  `order_payments` write, no mail; S-3 empty-list refusal; returns `$order->refresh()`.
+- `OrderPolicy::markPaid` = `orders.edit` AND `invoices.collect`; both callers' `canMarkPaid`
+  follow FD-8 exactly; Index adds `withSum` to its existing query and rows carry `debt` /
+  `needsInvoice`; both dialogs use `dialog_amount_due` + `debt()`, `dialog_body_collect`, and
+  the notice only when an invoice is needed; FD-15 toasts in both callers.
+- `Order::paymentLine()` (S-1 fix) null-safe; `GetSalesSeries` income = `SUM(collected_amount)`
+  over non-cancelled orders, one aggregate; FD-14 keys added in en/es, `dialog_body` /
+  `dialog_amount` removed with no remaining reference; `OrderFactory::paidViaInvoice()`.
+- Tests: every Gherkin scenario and T-1..T-33 has a matching test (T-11a see N-13). Phase 2
+  N-9..N-12 folded in; Phase 4 S-1/S-3 regression tests present and green.
+- Conventions: explicit types, PHPDoc array shapes updated, class-based Livewire, no new public
+  writable property.
+
+**Verdict: REJECTED** — fix R-1 with regression tests and record R-2, then re-run the full suite.
+Re-review is limited to the R-1 diff, the R-2 record and the full-suite counts.
 
 ## Phase 4 security audit (appsec-auditor, 2026-11-30) — REJECTED, return to Phase 3
 
