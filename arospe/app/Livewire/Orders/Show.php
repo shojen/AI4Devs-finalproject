@@ -213,7 +213,7 @@ class Show extends Component
     public function order(): Order
     {
         return Order::query()
-            ->with(['customer' => fn ($query) => $query->withTrashed(), 'items', 'paymentMethod', 'salesRegion', 'shippingRate', 'payment.recordedBy', 'latestCollectedInvoice.collectedBy'])
+            ->with(['customer' => fn ($query) => $query->withTrashed(), 'items', 'paymentMethod', 'salesRegion', 'shippingRate', 'payment.recordedBy', 'latestCollectedInvoice.collectedBy', 'latestCollectedInvoice.collectionPaymentMethod'])
             ->withSum('invoices', 'total')
             ->findOrFail($this->orderId);
     }

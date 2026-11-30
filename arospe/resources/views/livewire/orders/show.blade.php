@@ -76,18 +76,13 @@
 
             {{-- Story 0085: who recorded the payment and when. A paid order with no payment row
                  (legacy) shows the badge only; a null recorder omits the "recorded by" part. --}}
-            @php($collectedInvoice = $order->latestCollectedInvoice)
-            @php($legacyPayment = $collectedInvoice ? null : $order->payment)
-            @if ($collectedInvoice || $legacyPayment)
-                @php($isPartial = in_array($order->payment_status->value, ['pending_payment', 'partially_paid'], true))
-                @php($paymentAt = $collectedInvoice ? $collectedInvoice->collected_at : $legacyPayment->paid_at)
-                @php($paymentTypeLabel = $collectedInvoice ? \App\Enums\OrderPaymentType::from((string) $collectedInvoice->collection_type)->label() : $legacyPayment->type->label())
-                @php($paymentUser = $collectedInvoice ? $collectedInvoice->collectedBy : $legacyPayment->recordedBy)
-                @php($paymentArgs = ['date' => $paymentAt->format('d/m/Y H:i'), 'type' => $paymentTypeLabel])
-                @php($infoKey = $isPartial ? 'orders.payment.info_partial' : 'orders.payment.info')
+            @php($paymentLine = $order->paymentLine())
+            @if ($paymentLine)
+                @php($infoKey = $paymentLine['partial'] ? 'orders.payment.info_partial' : 'orders.payment.info')
+                @php($paymentArgs = ['date' => $paymentLine['at']->format('d/m/Y H:i'), 'type' => $paymentLine['type']])
                 <flux:text data-test="payment-info">
-                    @if ($paymentUser)
-                        {{ __($infoKey.'_by', [...$paymentArgs, 'user' => $paymentUser->name]) }}
+                    @if ($paymentLine['collector'])
+                        {{ __($infoKey.'_by', [...$paymentArgs, 'user' => $paymentLine['collector']]) }}
                     @else
                         {{ __($infoKey, $paymentArgs) }}
                     @endif

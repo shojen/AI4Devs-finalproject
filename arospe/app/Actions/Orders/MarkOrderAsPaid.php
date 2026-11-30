@@ -39,6 +39,14 @@ use LogicException;
  *    of the invoices, the documented lock order); only then the locking read of the live uncollected standard
  *    invoices and `ApplyInvoiceCollection` over them.
  *
+ * The "must issue" decision reads the balance without locking on purpose: it is the transaction's first
+ * consistent read and runs after the `orders` lock, which every invoice writer takes first, so its snapshot
+ * cannot be older than the last committed invoice. A locking read there would take invoice locks before the
+ * sequence lock and invert the documented lock order. Do not add a read of `invoices` before it, and do not
+ * call this action inside an outer transaction that already read them. When, under the lock, nothing is
+ * uninvoiced and no live uncollected invoice exists, the action refuses with `already_paid` so a success
+ * message always means a collection happened.
+ *
  * A `ValidationException` thrown by a collaborator, under any key, is rethrown inside the transaction on
  * `payment_status` with its first message unchanged, so everything rolls back and the callers need no change.
  * State refusals bind every actor (a Super Admin too) and are not logged; permission refusals are.
@@ -103,6 +111,10 @@ class MarkOrderAsPaid
                     ->lockForUpdate()
                     ->get()
                     ->all());
+
+                if ($invoices === []) {
+                    throw ValidationException::withMessages(['payment_status' => __('orders.payment.already_paid')]);
+                }
 
                 ($this->applyInvoiceCollection)($locked, $invoices, $paymentMethod, $type, $actor);
             } catch (ValidationException $exception) {

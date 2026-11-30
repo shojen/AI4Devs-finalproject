@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Actions\Orders\ToNumericString;
+use App\Enums\OrderPaymentType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use Database\Factories\OrderFactory;
@@ -361,5 +362,37 @@ class Order extends Model
         $invoiced = $this->attributes['invoices_sum_total'] === null ? '0.00' : $toNumeric((string) $this->attributes['invoices_sum_total']);
 
         return bccomp(bcsub($toNumeric($this->billableAmount()), $invoiced, 2), '0.00', 2) > 0;
+    }
+
+    /**
+     * The data of the order detail's payment line (story 0106a, FD-10): the latest collected invoice, falling
+     * back to the legacy `order_payments` row; null when neither exists.
+     *
+     * `invoices.collection_type` is NULL on carried-over collections, so the type label falls back to the
+     * collection payment method's label (and to an empty string when even that is missing). Reads the loaded
+     * `latestCollectedInvoice` / `payment` relations.
+     *
+     * @return array{at: Carbon, type: string, collector: string|null, partial: bool}|null
+     */
+    public function paymentLine(): ?array
+    {
+        $invoice = $this->latestCollectedInvoice;
+        $legacy = $invoice === null ? $this->payment : null;
+
+        if ($invoice === null && $legacy === null) {
+            return null;
+        }
+
+        $partial = in_array($this->payment_status, [PaymentStatus::PendingPayment, PaymentStatus::PartiallyPaid], true);
+
+        if ($invoice !== null) {
+            $type = OrderPaymentType::tryFrom((string) $invoice->collection_type)?->label()
+                ?? $invoice->collectionPaymentMethod?->code->label()
+                ?? '';
+
+            return ['at' => $invoice->collected_at, 'type' => $type, 'collector' => $invoice->collectedBy?->name, 'partial' => $partial];
+        }
+
+        return ['at' => $legacy->paid_at, 'type' => $legacy->type->label(), 'collector' => $legacy->recordedBy?->name, 'partial' => $partial];
     }
 }
