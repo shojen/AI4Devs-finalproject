@@ -66,6 +66,7 @@ use LogicException;
  * @property-read bool $canRefund
  * @property-read bool $isRefundable
  * @property-read bool $canMarkPaid
+ * @property-read bool $needsInvoiceToMarkAsPaid
  * @property-read array<int, array{value: string, label: string}> $statusOptions
  * @property-read array<int, array{id: string, name: string, sku: string}> $productOptions
  * @property-read bool $productCatalogTruncated
@@ -303,7 +304,22 @@ class Show extends Component
     }
 
     /**
-     * Story 0085 -- the "Mark as paid" control: the payment STATE (`Order::isAwaitingPayment()`, the one
+     * Story 0106a -- does marking the order as paid have to issue an invoice first? Loads the invoice-total
+     * aggregate only when the memoised order lacks it (a refused line-item action `refresh()`es the instance
+     * and drops it), so the view and `canMarkPaid` never trip the model's LogicException.
+     */
+    #[Computed]
+    public function needsInvoiceToMarkAsPaid(): bool
+    {
+        if (! array_key_exists('invoices_sum_total', $this->order->getAttributes())) {
+            $this->order->loadSum('invoices', 'total');
+        }
+
+        return $this->order->needsInvoiceToMarkAsPaid();
+    }
+
+    /**
+     * Story 0085 / 0106a -- the "Mark as paid" control: the payment STATE (`Order::isAwaitingPayment()`, the one
      * rule 0084's action also refuses on) and the `markPaid` permission. Absent from the DOM when false.
      */
     #[Computed]
@@ -311,7 +327,7 @@ class Show extends Component
     {
         return $this->order->canMarkAsPaid()
             && Gate::allows('markPaid', $this->order)
-            && (! $this->order->needsInvoiceToMarkAsPaid() || Gate::allows('create', Invoice::class));
+            && (! $this->needsInvoiceToMarkAsPaid || Gate::allows('create', Invoice::class));
     }
 
     /**
@@ -1209,6 +1225,7 @@ class Show extends Component
             $this->canCancel,
             $this->isRefundable,
             $this->canMarkPaid,
+            $this->needsInvoiceToMarkAsPaid,
             $this->statusOptions,
             $this->productOptions,
             $this->productCatalogTruncated,

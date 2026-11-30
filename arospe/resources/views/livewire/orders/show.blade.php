@@ -74,8 +74,8 @@
 
             <flux:text>{{ __('orders.detail.placed_at', ['date' => $order->created_at?->format('d/m/Y H:i') ?? '']) }}</flux:text>
 
-            {{-- Story 0085: who recorded the payment and when. A paid order with no payment row
-                 (legacy) shows the badge only; a null recorder omits the "recorded by" part. --}}
+            {{-- Story 0085 / 0106a: when and how the order was collected, from its latest collected invoice or the
+                 legacy payment row; with neither the badge stands alone, and a null collector omits "recorded by". --}}
             @php($paymentLine = $order->paymentLine())
             @if ($paymentLine)
                 @php($infoKey = $paymentLine['partial'] ? 'orders.payment.info_partial' : 'orders.payment.info')
@@ -478,7 +478,7 @@
             <dt>{{ __('orders.payment.dialog_amount_due') }}</dt>
             <dd class="font-semibold"><x-money :amount="$order->debt()" /></dd>
         </dl>
-        @if ($order->canMarkAsPaid() && $order->needsInvoiceToMarkAsPaid())
+        @if ($order->canMarkAsPaid() && $this->needsInvoiceToMarkAsPaid)
             <flux:text data-test="mark-as-paid-issue-notice">{{ __('orders.payment.dialog_issue_notice') }}</flux:text>
         @endif
     </x-confirm-dialog>
