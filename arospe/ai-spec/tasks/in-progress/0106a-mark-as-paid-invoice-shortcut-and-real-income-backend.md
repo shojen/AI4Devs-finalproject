@@ -684,6 +684,7 @@ collected money, including partial collections, without moving past figures.
 - Phase 5 re-review **approved** on 2026-11-30 (code-reviewer, "Phase 5 re-review" below): R-1
   fixed (`102dccf6`, `2a7b3a7f`), R-2 and N-13 decided by the owner, N-14 fixed; full suite green
   unscoped at `9a5e7410`. Ready for Phase 6.
+- Phase 6 (documentation) complete on 2026-11-30 (docs-keeper): `docs/api/orders.md` (shortcut contract, list/detail contracts, lang group, test support), `docs/api/dashboard.md` (Real income definition and limitations), `docs/architecture/authorization/policies-customers-orders.md` (`markPaid` = `orders.edit` + `invoices.collect`), `docs/database/schema-orders/{payments,orders}.md` (`order_payments` frozen, payment line), `docs/api/invoices.md`, `docs/errors-log.md` + part (R-1 entry), `docs/README.md` index, and the epic-6 decision digest. No schema change, so no ER diagram change. N-15 items covered.
 
 ## Owner decisions recorded during Phase 5 (2026-11-30)
 - R-2: the owner approved the changes to existing tests listed in "Existing tests to change" (rewritten in place, none deleted).
