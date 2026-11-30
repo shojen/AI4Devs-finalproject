@@ -76,16 +76,23 @@ return [
     'payment' => [
         'already_paid' => 'Este pedido ya está pagado.',
         'cancelled_blocked' => 'Un pedido cancelado no se puede marcar como pagado.',
+        // Story 0106a -- las negativas adicionales del atajo y los diálogos reformados.
+        'out_of_date' => 'Este pedido se editó después de emitir sus facturas; regenéralas antes de marcarlo como pagado.',
+        'refunded_blocked' => 'Este pedido tiene reembolsos; si queda algo pendiente, cobra sus facturas una a una desde la pantalla de facturas.',
+        'settled' => 'Pedido :number: todas sus facturas están cobradas. Estado de pago: :status.',
         // Story 0085 -- el control "Marcar como pagado" en el listado y en el detalle del pedido.
         'action' => 'Marcar como pagado',
         'dialog_heading' => '¿Marcar este pedido como pagado?',
-        'dialog_body' => 'Esto registra que el pedido :number se pagó por transferencia bancaria. No se puede deshacer desde aquí.',
-        'dialog_amount' => 'Importe recibido',
+        'dialog_body_collect' => 'Esto marca como cobradas por transferencia bancaria todas las facturas pendientes de cobro del pedido :number. No se puede deshacer desde aquí.',
+        'dialog_amount_due' => 'Importe pendiente',
+        'dialog_issue_notice' => 'Primero se emitirá una factura por el importe aún no facturado.',
         'dialog_confirm' => 'Marcar como pagado',
         'dialog_dismiss' => 'Cancelar',
         'marked' => 'Pedido :number marcado como pagado.',
         'info' => 'Pagado el :date (:type)',
         'info_by' => 'Pagado el :date (:type), registrado por :user',
+        'info_partial' => 'Último cobro el :date (:type)',
+        'info_partial_by' => 'Último cobro el :date (:type), registrado por :user',
         'not_found' => 'Este pedido ya no existe.',
         'types' => [
             'transfer' => 'Transferencia bancaria',

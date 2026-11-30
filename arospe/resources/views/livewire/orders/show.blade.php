@@ -76,14 +76,20 @@
 
             {{-- Story 0085: who recorded the payment and when. A paid order with no payment row
                  (legacy) shows the badge only; a null recorder omits the "recorded by" part. --}}
-            @if ($order->payment)
-                @php($payment = $order->payment)
-                @php($paymentArgs = ['date' => $payment->paid_at->format('d/m/Y H:i'), 'type' => $payment->type->label()])
+            @php($collectedInvoice = $order->latestCollectedInvoice)
+            @php($legacyPayment = $collectedInvoice ? null : $order->payment)
+            @if ($collectedInvoice || $legacyPayment)
+                @php($isPartial = in_array($order->payment_status->value, ['pending_payment', 'partially_paid'], true))
+                @php($paymentAt = $collectedInvoice ? $collectedInvoice->collected_at : $legacyPayment->paid_at)
+                @php($paymentTypeLabel = $collectedInvoice ? \App\Enums\OrderPaymentType::from((string) $collectedInvoice->collection_type)->label() : $legacyPayment->type->label())
+                @php($paymentUser = $collectedInvoice ? $collectedInvoice->collectedBy : $legacyPayment->recordedBy)
+                @php($paymentArgs = ['date' => $paymentAt->format('d/m/Y H:i'), 'type' => $paymentTypeLabel])
+                @php($infoKey = $isPartial ? 'orders.payment.info_partial' : 'orders.payment.info')
                 <flux:text data-test="payment-info">
-                    @if ($payment->recordedBy)
-                        {{ __('orders.payment.info_by', [...$paymentArgs, 'user' => $payment->recordedBy->name]) }}
+                    @if ($paymentUser)
+                        {{ __($infoKey.'_by', [...$paymentArgs, 'user' => $paymentUser->name]) }}
                     @else
-                        {{ __('orders.payment.info', $paymentArgs) }}
+                        {{ __($infoKey, $paymentArgs) }}
                     @endif
                 </flux:text>
             @endif
@@ -466,7 +472,7 @@
         :show="$showMarkPaidConfirm"
         model="showMarkPaidConfirm"
         :heading="__('orders.payment.dialog_heading')"
-        :body="__('orders.payment.dialog_body', ['number' => $order->order_number])"
+        :body="__('orders.payment.dialog_body_collect', ['number' => $order->order_number])"
         :confirm-label="__('orders.payment.dialog_confirm')"
         :dismiss-label="__('orders.payment.dialog_dismiss')"
         confirm-action="markAsPaid"
@@ -474,9 +480,12 @@
         test-prefix="mark-as-paid"
     >
         <dl class="flex items-center justify-between gap-4">
-            <dt>{{ __('orders.payment.dialog_amount') }}</dt>
-            <dd class="font-semibold"><x-money :amount="$order->total" /></dd>
+            <dt>{{ __('orders.payment.dialog_amount_due') }}</dt>
+            <dd class="font-semibold"><x-money :amount="$order->debt()" /></dd>
         </dl>
+        @if ($order->canMarkAsPaid() && $order->needsInvoiceToMarkAsPaid())
+            <flux:text data-test="mark-as-paid-issue-notice">{{ __('orders.payment.dialog_issue_notice') }}</flux:text>
+        @endif
     </x-confirm-dialog>
 
     @php($stockRow = $showStockConfirm ? ($this->stockPreview[0] ?? null) : null)

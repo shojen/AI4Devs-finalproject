@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 /**
  * An order: a customer plus one or more priced line items, with the price
@@ -327,5 +328,38 @@ class Order extends Model
     {
         return in_array($this->payment_status, [PaymentStatus::PendingPayment, PaymentStatus::PartiallyPaid], true)
             && $this->status !== OrderStatus::Cancelled;
+    }
+
+    /**
+     * Can the "Mark as paid" shortcut run on this order, as far as its stored state goes (story 0106a, FD-8)?
+     *
+     * Awaiting payment, something still owed and not out of date; stored columns only, no query. A pending
+     * order with refunds recorded is offered on purpose. Says nothing about the ACTOR.
+     */
+    public function canMarkAsPaid(): bool
+    {
+        return $this->isAwaitingPayment()
+            && bccomp(app(ToNumericString::class)($this->debt()), '0.00', 2) > 0
+            && ! $this->isInvoiceOutOfDate();
+    }
+
+    /**
+     * Must the shortcut issue an invoice first, i.e. is some billable amount not yet invoiced (story 0106a, FD-8)?
+     *
+     * Reads the pre-loaded `invoices_sum_total` aggregate (`loadSum('invoices', 'total')` or `withSum`); a null
+     * sum counts as 0.00. No query of its own.
+     *
+     * @throws LogicException when the aggregate was not loaded
+     */
+    public function needsInvoiceToMarkAsPaid(): bool
+    {
+        if (! array_key_exists('invoices_sum_total', $this->attributes)) {
+            throw new LogicException('Load the invoice total aggregate (withSum/loadSum of invoices.total) before asking whether an invoice is needed.');
+        }
+
+        $toNumeric = app(ToNumericString::class);
+        $invoiced = $this->attributes['invoices_sum_total'] === null ? '0.00' : $toNumeric((string) $this->attributes['invoices_sum_total']);
+
+        return bccomp(bcsub($toNumeric($this->billableAmount()), $invoiced, 2), '0.00', 2) > 0;
     }
 }

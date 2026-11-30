@@ -144,7 +144,7 @@
         :show="$showMarkPaidConfirm"
         model="showMarkPaidConfirm"
         :heading="__('orders.payment.dialog_heading')"
-        :body="__('orders.payment.dialog_body', ['number' => $this->confirmingPaidRow['orderNumber'] ?? ''])"
+        :body="__('orders.payment.dialog_body_collect', ['number' => $this->confirmingPaidRow['orderNumber'] ?? ''])"
         :confirm-label="__('orders.payment.dialog_confirm')"
         :dismiss-label="__('orders.payment.dialog_dismiss')"
         confirm-action="markAsPaid"
@@ -153,9 +153,12 @@
     >
         @if ($this->confirmingPaidRow)
             <dl class="flex items-center justify-between gap-4">
-                <dt>{{ __('orders.payment.dialog_amount') }}</dt>
-                <dd class="font-semibold"><x-money :amount="$this->confirmingPaidRow['total']" /></dd>
+                <dt>{{ __('orders.payment.dialog_amount_due') }}</dt>
+                <dd class="font-semibold"><x-money :amount="$this->confirmingPaidRow['debt']" /></dd>
             </dl>
+            @if ($this->confirmingPaidRow['needsInvoice'])
+                <flux:text data-test="mark-as-paid-issue-notice">{{ __('orders.payment.dialog_issue_notice') }}</flux:text>
+            @endif
         @endif
     </x-confirm-dialog>
 </div>

@@ -3,130 +3,143 @@
 namespace App\Actions\Orders;
 
 use App\Actions\Auth\LogRefusedPrivilegedAttempt;
+use App\Actions\Invoices\ApplyInvoiceCollection;
+use App\Actions\Invoices\ComputeOrderInvoiceBalance;
+use App\Actions\Invoices\IssueInvoiceForOrder;
+use App\Enums\InvoiceType;
 use App\Enums\OrderPaymentType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Models\Invoice;
 use App\Models\Order;
-use App\Models\OrderPayment;
 use App\Models\PaymentMethod;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 
 /**
- * Story 0084 -- manually mark an order as paid (PRD: manual payment status).
+ * Story 0106a (reworking story 0084) -- "Mark as paid" as the invoice shortcut: it issues one invoice for
+ * whatever is not yet invoiced and collects every live uncollected invoice of the order, in one transaction,
+ * so the order's payment status is derived (`SyncOrderCollection`): `Paid`, or the refund state for a pending
+ * order that already has refunds recorded. It never writes `payment_status` itself, never writes
+ * `order_payments` and never sends mail.
  *
- * The only writer of `payment_status = Paid` and of `order_payments` rows in
- * the app. The moment is always "now" (the click), so `__invoke()` takes no
- * date parameter; the payment method and type are the caller's choice and are
- * stored on the payment row, never on `orders`, together with `recorded_by`
- * (the authenticated user, `Auth::id()`). `LogRefusedPrivilegedAttempt`
- * is constructor-injected to keep the public contract to three parameters.
+ * Order of work:
  *
- * Performs, in this exact order:
+ * 1. Authorize `markPaid` (`orders.edit` and `invoices.collect`) through the refusal-logging wrapper.
+ * 2. Load the invoice-total aggregate on the caller's order and run the advisory state guards on it (outside
+ *    the transaction): cancelled, out of date, stored refund state, not awaiting payment or nothing owed. When
+ *    an invoice has to be issued, authorize `create` on invoices, still before any lock.
+ * 3. One transaction: lock the `orders` row first and re-run the guards on it; decide "must issue" with a
+ *    plain balance read (safe under the order lock); when it must issue, re-authorize `create` if the pre-read
+ *    did not need it and call `IssueInvoiceForOrder` (settings and sequence locks before its own locking read
+ *    of the invoices, the documented lock order); only then the locking read of the live uncollected standard
+ *    invoices and `ApplyInvoiceCollection` over them.
  *
- * 1. Authorize `markPaid` through the refusal-logging wrapper, so the
- *    permission refusal always wins, reveals nothing about the order's
- *    state, and is recorded. This deliberately deviates from
- *    `CancelOrder`'s bare `Gate::authorize`.
- * 2. Refuse if `payment_status` is not `PendingPayment` (paid, partially
- *    refunded, refunded) -- a `ValidationException` on `payment_status`.
- * 3. Refuse if the order is `Cancelled` -- same field, different message.
- *    Checked AFTER already-paid, so `cancelled + refunded` reports "already
- *    paid". Both are direct throws (no second Gate check), so they bind a
- *    Super Admin too, and neither is logged: a state refusal is not a
- *    privilege attempt.
- * 4. One `DB::transaction()` holding (a) the compare-and-set `UPDATE` on
- *    `orders`, which matches only a still-pending, not-cancelled row, and (b)
- *    only when exactly one row was affected, the `order_payments` INSERT. A
- *    lost race writes nothing; a unique violation on `order_id` (a data
- *    anomaly) propagates uncaught and rolls the `UPDATE` back. The two clauses
- *    are read separately above because the refusals differ; do not collapse
- *    them into `Order::isAwaitingPayment()`.
- *
- * A query-builder `update()` fires no model events; there is no `Order`
- * observer today, and any future author adding one must account for that. The
- * caller's instance is synced in memory (no second write, no `refresh()`).
+ * A `ValidationException` thrown by a collaborator, under any key, is rethrown inside the transaction on
+ * `payment_status` with its first message unchanged, so everything rolls back and the callers need no change.
+ * State refusals bind every actor (a Super Admin too) and are not logged; permission refusals are.
  */
 class MarkOrderAsPaid
 {
     public function __construct(
         private readonly LogRefusedPrivilegedAttempt $logRefusedPrivilegedAttempt,
+        private readonly IssueInvoiceForOrder $issueInvoiceForOrder,
+        private readonly ApplyInvoiceCollection $applyInvoiceCollection,
+        private readonly ComputeOrderInvoiceBalance $computeOrderInvoiceBalance,
     ) {}
 
     /**
+     * @throws AuthorizationException
      * @throws ValidationException
      */
     public function __invoke(Order $order, PaymentMethod $paymentMethod, OrderPaymentType $type): Order
     {
         $this->logRefusedPrivilegedAttempt->authorize('markPaid', $order, targetType: 'order', targetId: $order->id);
 
-        $this->assertNotAlreadyPaid($order->payment_status);
+        $actor = Auth::user();
 
-        if ($order->status === OrderStatus::Cancelled) {
-            throw $this->cancelledRefusal();
+        if (! $actor instanceof User) {
+            throw new AuthorizationException('This action is unauthorized.');
         }
 
-        $now = $order->freshTimestamp()->startOfSecond();
+        $order->loadSum('invoices', 'total');
 
-        $payment = DB::transaction(function () use ($order, $paymentMethod, $type, $now): ?OrderPayment {
-            $affected = Order::query()
-                ->whereKey($order->getKey())
-                ->where('payment_status', PaymentStatus::PendingPayment->value)
-                ->where('status', '!=', OrderStatus::Cancelled->value)
-                ->update([
-                    'payment_status' => PaymentStatus::Paid->value,
-                    'updated_at' => $now,
-                ]);
+        $this->assertMarkable($order);
 
-            if ($affected !== 1) {
-                return null;
+        $authorizedToIssue = $order->needsInvoiceToMarkAsPaid();
+
+        if ($authorizedToIssue) {
+            $this->authorizeIssuing();
+        }
+
+        DB::transaction(function () use ($order, $paymentMethod, $type, $actor, $authorizedToIssue): void {
+            $locked = Order::query()->lockForUpdate()->findOrFail($order->getKey());
+
+            if (! $locked instanceof Order) {
+                throw new LogicException('The order row could not be locked.');
             }
 
-            return OrderPayment::query()->forceCreate([
-                'order_id' => $order->getKey(),
-                'payment_method_id' => $paymentMethod->getKey(),
-                'type' => $type,
-                'paid_at' => $now,
-                'recorded_by' => Auth::id(),
-            ]);
+            $this->assertMarkable($locked);
+
+            try {
+                if (bccomp(($this->computeOrderInvoiceBalance)($locked)['uninvoiced'], '0.00', 2) > 0) {
+                    if (! $authorizedToIssue) {
+                        $this->authorizeIssuing();
+                    }
+
+                    ($this->issueInvoiceForOrder)($locked, null, $actor);
+                }
+
+                $invoices = array_values(Invoice::query()
+                    ->where('order_id', $locked->getKey())
+                    ->where('type', InvoiceType::Standard->value)
+                    ->whereNull('voided_at')
+                    ->whereNull('collected_at')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->all());
+
+                ($this->applyInvoiceCollection)($locked, $invoices, $paymentMethod, $type, $actor);
+            } catch (ValidationException $exception) {
+                $message = collect($exception->errors())->flatten()->first();
+
+                throw ValidationException::withMessages(['payment_status' => [is_string($message) ? $message : __('orders.payment.already_paid')]]);
+            }
         });
 
-        if ($payment !== null) {
-            $order->setAttribute('payment_status', PaymentStatus::Paid);
-            $order->setAttribute('updated_at', $now);
-            $order->syncOriginalAttributes(['payment_status', 'updated_at']);
-            $order->setRelation('payment', $payment);
-
-            return $order;
-        }
-
-        $current = Order::query()
-            ->whereKey($order->getKey())
-            ->select(['id', 'payment_status', 'status'])
-            ->firstOrFail();
-
-        $this->assertNotAlreadyPaid($current->payment_status);
-
-        throw $this->cancelledRefusal();
+        return $order->refresh();
     }
 
     /**
-     * @throws ValidationException
+     * @throws AuthorizationException
      */
-    private function assertNotAlreadyPaid(PaymentStatus $paymentStatus): void
+    private function authorizeIssuing(): void
     {
-        if ($paymentStatus !== PaymentStatus::PendingPayment) {
-            throw ValidationException::withMessages([
-                'payment_status' => __('orders.payment.already_paid'),
-            ]);
-        }
+        $this->logRefusedPrivilegedAttempt->authorize('create', Invoice::class, targetType: 'invoice');
     }
 
-    private function cancelledRefusal(): ValidationException
+    /**
+     * The state guards, first match wins; they bind every actor and are not logged.
+     *
+     * @throws ValidationException
+     */
+    private function assertMarkable(Order $order): void
     {
-        return ValidationException::withMessages([
-            'payment_status' => __('orders.payment.cancelled_blocked'),
-        ]);
+        $key = match (true) {
+            $order->status === OrderStatus::Cancelled => 'cancelled_blocked',
+            $order->isInvoiceOutOfDate() => 'out_of_date',
+            in_array($order->payment_status, [PaymentStatus::PartiallyRefunded, PaymentStatus::Refunded], true) => 'refunded_blocked',
+            ! $order->canMarkAsPaid() => 'already_paid',
+            default => null,
+        };
+
+        if ($key !== null) {
+            throw ValidationException::withMessages(['payment_status' => __('orders.payment.'.$key)]);
+        }
     }
 }

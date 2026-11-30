@@ -6,7 +6,9 @@ use App\Actions\Orders\MarkOrderAsPaid;
 use App\Concerns\ResolvesFlagReasonLabel;
 use App\Enums\OrderPaymentType;
 use App\Enums\PaymentMethodCode;
+use App\Enums\PaymentStatus;
 use App\Models\Customer;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use Flux\Flux;
@@ -40,8 +42,8 @@ use Livewire\Component;
  * such scope -- without it `customerName` would fatal on a null.
  *
  * @property-read bool $canViewCustomers
- * @property-read array<int, array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, paymentStatusLabel: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, canMarkPaid: bool}> $orders
- * @property-read array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, paymentStatusLabel: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, canMarkPaid: bool}|null $confirmingPaidRow
+ * @property-read array<int, array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, paymentStatusLabel: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, debt: string, needsInvoice: bool, canMarkPaid: bool}> $orders
+ * @property-read array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, paymentStatusLabel: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, debt: string, needsInvoice: bool, canMarkPaid: bool}|null $confirmingPaidRow
  */
 #[Title('Orders')]
 class Index extends Component
@@ -83,34 +85,44 @@ class Index extends Component
      * this path (D-7). `paymentStatusLabel` is resolved from the lang file directly because
      * `PaymentStatus` carries no `label()` and `app/Enums/**` is out of this story's scope.
      *
-     * @return array<int, array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, paymentStatusLabel: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, canMarkPaid: bool}>
+     * @return array<int, array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, paymentStatusLabel: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, debt: string, needsInvoice: bool, canMarkPaid: bool}>
      */
     #[Computed]
     public function orders(): array
     {
         $canLinkCustomers = $this->canViewCustomers;
+        $canCreateInvoices = Gate::allows('create', Invoice::class);
 
         return Order::query()
             ->with(['customer' => fn ($query) => $query->withTrashed()])
+            ->withSum('invoices', 'total')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get()
-            ->map(fn (Order $order): array => [
-                'id' => $order->id,
-                'orderNumber' => $order->order_number,
-                'customerId' => $order->customer_id,
-                'customerName' => $order->customer->name,
-                'customerLinkable' => $canLinkCustomers && ! $order->customer->trashed(),
-                'status' => $order->status->value,
-                'statusLabel' => $order->status->label(),
-                'paymentStatus' => $order->payment_status->value,
-                'paymentStatusLabel' => __('orders.payment_statuses.'.$order->payment_status->value),
-                'total' => $order->total,
-                'createdAt' => $order->created_at?->format('d/m/Y H:i') ?? '',
-                'isFlagged' => $order->flagged_for_review,
-                'flagReasonLabel' => $order->flagged_for_review ? $this->flagReasonLabel($order->flag_reason) : null,
-                'canMarkPaid' => $order->isAwaitingPayment() && Gate::allows('markPaid', $order),
-            ])
+            ->map(function (Order $order) use ($canLinkCustomers, $canCreateInvoices): array {
+                $needsInvoice = $order->needsInvoiceToMarkAsPaid();
+
+                return [
+                    'id' => $order->id,
+                    'orderNumber' => $order->order_number,
+                    'customerId' => $order->customer_id,
+                    'customerName' => $order->customer->name,
+                    'customerLinkable' => $canLinkCustomers && ! $order->customer->trashed(),
+                    'status' => $order->status->value,
+                    'statusLabel' => $order->status->label(),
+                    'paymentStatus' => $order->payment_status->value,
+                    'paymentStatusLabel' => __('orders.payment_statuses.'.$order->payment_status->value),
+                    'total' => $order->total,
+                    'createdAt' => $order->created_at?->format('d/m/Y H:i') ?? '',
+                    'isFlagged' => $order->flagged_for_review,
+                    'flagReasonLabel' => $order->flagged_for_review ? $this->flagReasonLabel($order->flag_reason) : null,
+                    'debt' => $order->debt(),
+                    'needsInvoice' => $needsInvoice,
+                    'canMarkPaid' => $order->canMarkAsPaid()
+                        && Gate::allows('markPaid', $order)
+                        && (! $needsInvoice || $canCreateInvoices),
+                ];
+            })
             ->all();
     }
 
@@ -129,7 +141,7 @@ class Index extends Component
      * The row the open dialog refers to: the server-built row whose id is `confirmingPaidOrderId`
      * AND which may be marked as paid. Null for no id, an unknown id or an ineligible row.
      *
-     * @return array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, paymentStatusLabel: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, canMarkPaid: bool}|null
+     * @return array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, paymentStatusLabel: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, debt: string, needsInvoice: bool, canMarkPaid: bool}|null
      */
     #[Computed]
     public function confirmingPaidRow(): ?array
@@ -185,7 +197,7 @@ class Index extends Component
         $paymentMethod = PaymentMethod::query()->where('code', PaymentMethodCode::BankTransfer)->firstOrFail();
 
         try {
-            $markOrderAsPaid($order, $paymentMethod, OrderPaymentType::Transfer);
+            $marked = $markOrderAsPaid($order, $paymentMethod, OrderPaymentType::Transfer);
         } catch (ValidationException $exception) {
             $this->closeMarkPaidConfirm();
             Flux::toast(variant: 'danger', text: (string) $exception->validator->errors()->first());
@@ -194,7 +206,9 @@ class Index extends Component
         }
 
         $this->closeMarkPaidConfirm();
-        Flux::toast(variant: 'success', text: __('orders.payment.marked', ['number' => $order->order_number]));
+        Flux::toast(variant: 'success', text: $marked->payment_status === PaymentStatus::Paid
+            ? __('orders.payment.marked', ['number' => $order->order_number])
+            : __('orders.payment.settled', ['number' => $order->order_number, 'status' => __('orders.payment_statuses.'.$marked->payment_status->value)]));
     }
 
     /**

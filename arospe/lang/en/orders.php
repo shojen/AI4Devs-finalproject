@@ -109,16 +109,23 @@ return [
     'payment' => [
         'already_paid' => 'This order has already been paid.',
         'cancelled_blocked' => 'A cancelled order cannot be marked as paid.',
+        // Story 0106a -- the shortcut's extra refusals and the reworked dialogs.
+        'out_of_date' => 'This order was edited after its invoices were issued; regenerate them before marking it as paid.',
+        'refunded_blocked' => 'This order has refunds; collect its invoices one by one from the invoices screen if anything is still owed.',
+        'settled' => 'Order :number: every invoice is collected. Payment status: :status.',
         // Story 0085 -- the "Mark as paid" control on the orders list and the order detail.
         'action' => 'Mark as paid',
         'dialog_heading' => 'Mark this order as paid?',
-        'dialog_body' => 'This records that order :number was paid by bank transfer. It cannot be undone from here.',
-        'dialog_amount' => 'Amount received',
+        'dialog_body_collect' => 'This marks every uncollected invoice of order :number as collected by bank transfer. It cannot be undone from here.',
+        'dialog_amount_due' => 'Amount due',
+        'dialog_issue_notice' => 'An invoice for the amount not yet invoiced will be issued first.',
         'dialog_confirm' => 'Mark as paid',
         'dialog_dismiss' => 'Cancel',
         'marked' => 'Order :number marked as paid.',
         'info' => 'Paid on :date (:type)',
         'info_by' => 'Paid on :date (:type), recorded by :user',
+        'info_partial' => 'Last collection on :date (:type)',
+        'info_partial_by' => 'Last collection on :date (:type), recorded by :user',
         'not_found' => 'This order no longer exists.',
         'types' => [
             'transfer' => 'Bank transfer',

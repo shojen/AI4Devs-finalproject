@@ -149,8 +149,9 @@ class OrderPolicy
     /**
      * Determine whether the user can manually mark the order as paid.
      *
-     * Story 0084's seventh ability: flat `orders.edit`, same shape as
-     * transitionStatus(), with the unused `$order` kept for the same reason.
+     * Story 0084's seventh ability, widened by story 0106a: `orders.edit` AND `invoices.collect`
+     * (the shortcut collects invoices), with the unused `$order` kept for the same reason as
+     * transitionStatus(). The extra `invoices.create` an issuing run needs is checked by the action.
      * Deliberately NO state clause (unlike cancel()): inside a Gate-mediated
      * check it would turn "already paid"/"cancelled" for an ordinary actor
      * into an AuthorizationException, and it would be inert for a Super Admin
@@ -160,6 +161,7 @@ class OrderPolicy
      */
     public function markPaid(User $actor, Order $order): bool
     {
-        return $actor->hasPermissionTo(self::EDIT_PERMISSION);
+        return $actor->hasPermissionTo(self::EDIT_PERMISSION)
+            && $actor->hasPermissionTo(InvoicePolicy::COLLECT_PERMISSION);
     }
 }

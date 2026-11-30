@@ -13,11 +13,13 @@ use App\Concerns\ResolvesFlagReasonLabel;
 use App\Enums\OrderPaymentType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethodCode;
+use App\Enums\PaymentStatus;
 use App\Enums\ProductStatus;
 use App\Exceptions\OrderCancellationBlockedException;
 use App\Exceptions\OrderNotEditableException;
 use App\Exceptions\OrderStatusRegressionRequiresConfirmationException;
 use App\Models\Customer;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PaymentMethod;
@@ -211,7 +213,8 @@ class Show extends Component
     public function order(): Order
     {
         return Order::query()
-            ->with(['customer' => fn ($query) => $query->withTrashed(), 'items', 'paymentMethod', 'salesRegion', 'shippingRate', 'payment.recordedBy'])
+            ->with(['customer' => fn ($query) => $query->withTrashed(), 'items', 'paymentMethod', 'salesRegion', 'shippingRate', 'payment.recordedBy', 'latestCollectedInvoice.collectedBy'])
+            ->withSum('invoices', 'total')
             ->findOrFail($this->orderId);
     }
 
@@ -306,7 +309,9 @@ class Show extends Component
     #[Computed]
     public function canMarkPaid(): bool
     {
-        return $this->order->isAwaitingPayment() && Gate::allows('markPaid', $this->order);
+        return $this->order->canMarkAsPaid()
+            && Gate::allows('markPaid', $this->order)
+            && (! $this->order->needsInvoiceToMarkAsPaid() || Gate::allows('create', Invoice::class));
     }
 
     /**
@@ -1093,7 +1098,7 @@ class Show extends Component
         $paymentMethod = PaymentMethod::query()->where('code', PaymentMethodCode::BankTransfer)->firstOrFail();
 
         try {
-            $markOrderAsPaid($this->order, $paymentMethod, OrderPaymentType::Transfer);
+            $marked = $markOrderAsPaid($this->order, $paymentMethod, OrderPaymentType::Transfer);
         } catch (ValidationException $exception) {
             $this->showMarkPaidConfirm = false;
             $this->refreshOrderState();
@@ -1107,7 +1112,9 @@ class Show extends Component
         $this->showMarkPaidConfirm = false;
         $this->refreshOrderState();
 
-        Flux::toast(variant: 'success', text: __('orders.payment.marked', ['number' => $number]));
+        Flux::toast(variant: 'success', text: $marked->payment_status === PaymentStatus::Paid
+            ? __('orders.payment.marked', ['number' => $number])
+            : __('orders.payment.settled', ['number' => $number, 'status' => __('orders.payment_statuses.'.$marked->payment_status->value)]));
     }
 
     // ---------------------------------------------------------------------
