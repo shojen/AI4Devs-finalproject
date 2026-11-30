@@ -673,6 +673,76 @@ collected money, including partial collections, without moving past figures.
 - Phase 2 second re-review (INVEST) **approved** on 2026-11-22 (code-reviewer, "Phase 2 second
   re-review" below): B-3, B-4, N-5..N-8 resolved; no blocking finding; N-9..N-12 are
   non-blocking and may be folded in at the start of Phase 3. Ready for Phase 3.
+- Phase 4 (security audit) **rejected** on 2026-11-30 (appsec-auditor, "Phase 4 security audit"
+  below): one blocking finding (S-1, Medium); S-2..S-4 non-blocking.
+
+## Phase 4 security audit (appsec-auditor, 2026-11-30) — REJECTED, return to Phase 3
+
+Scope: `git diff 319e8808 07774d63` (production) and `01d21b4a` (tests). Read-only review; no
+code changed.
+
+### Blocking
+
+- **S-1 — Medium — Error handling / availability (CWE-755).** `resources/views/livewire/orders/show.blade.php`
+  payment line: `\App\Enums\OrderPaymentType::from((string) $collectedInvoice->collection_type)`.
+  `invoices.collection_type` is nullable and is legitimately NULL on carried-over collections: the
+  0106 backfill (`2026_11_21_215305_add_collected_amount_to_orders_table.php`, legacy paid order with
+  no `order_payments` row) and `CreateStandardInvoice::legacyCollection()` (`$payment?->type->value`)
+  both write `collected_at` with a NULL type — `LegacyInvoicingTest` and `CollectedAmountMigrationTest`
+  assert exactly that. For such an order `from('')` throws `ValueError`, so the order detail page
+  returns 500 for every legacy paid order invoiced without a payment row; the administrator also loses
+  every write on that screen (refund, cancel, status, items). No test covers a collected invoice with a
+  NULL type (T-9b uses factory `collected()`, which always sets Transfer).
+  **Recommendation:** resolve the type null-safely (`OrderPaymentType::tryFrom((string) $collectedInvoice->collection_type)?->label()`),
+  and when it is null render a type-less line — new `info*_untyped` keys, or the invoice's
+  collection payment method name as the `:type` — copy choice for the product owner
+  (recommended: fall back to the payment method name, no new keys). Add a Feature test: a
+  carried-over invoice with `collection_type = null` renders the detail page and its payment line.
+  Prefer moving the resolution out of `@php` in the view into a Show computed/`Order` helper so it is
+  testable and typed.
+
+### Non-blocking
+
+- **S-2 — Low — Concurrency fragility (CWE-367).** `MarkOrderAsPaid` decides "must issue" with a
+  plain `ComputeOrderInvoiceBalance($locked)` read. It is correct today only because that SELECT is
+  the transaction's first consistent read and runs after the `orders` lock (every invoice writer
+  locks the order first), and because `CreateStandardInvoice` re-checks the cap under its own locking
+  read. A future non-locking read added before it in the transaction, or a caller wrapping the action
+  in an outer transaction, would freeze an older snapshot. Recommendation: pass `locking: true`
+  (cheap, already under the order lock and consistent with the documented lock order orders →
+  invoices), or document the invariant in the PHPDoc.
+- **S-3 — Low — Business logic.** If inside the lock nothing is uninvoiced and no live uncollected
+  standard invoice exists (only reachable with a drifted `collected_amount`), the action calls
+  `ApplyInvoiceCollection` with an empty list, writes nothing beyond the sync and the callers show a
+  success ("settled") toast. Recommendation: refuse with `already_paid` when `$invoices === []` after
+  the issuing step, so a success toast always means a collection happened.
+- **S-4 — Informational — Scalability.** `Orders\Index::orders()` is unpaginated and now adds a
+  `withSum` and per-row `markPaid` Gate checks (pre-existing shape). No action for this story.
+
+### Verified (no issue)
+
+- Authorization order: `markPaid` (now `orders.edit` AND `invoices.collect`) through
+  `LogRefusedPrivilegedAttempt` before any read of state; `invoices.create` authorized before any lock
+  when the pre-read needs it, and re-authorized inside the transaction when the locked re-check needs
+  it but the pre-read did not (TOCTOU closed; refusal rolls everything back, the log is `Log::warning`
+  so it survives the rollback). Unauthenticated actor refused. Super Admin via `Gate::before` only.
+- State guards re-run on the locked row; state refusals bind every actor and are unlogged by design.
+  Collaborator `ValidationException`s are rethrown inside the closure on `payment_status` (full
+  rollback, nested `IssueInvoiceForOrder` savepoint included); messages are lang strings only.
+- Lock order orders → sequence/settings → invoices matches `CollectInvoice`/`IssueInvoice`; no
+  inverted pair found, so no new deadlock path. `ApplyInvoiceCollection` rejects foreign invoices.
+- Livewire: `Index::$confirmingPaidOrderId` and `Show::$orderId` are `#[Locked]`; the order is re-loaded
+  server-side and the payment method/type are server-resolved; no new public writable property; the
+  row arrays expose only fields the viewer already sees (`debt`, `needsInvoice`). No IDOR: the
+  permission model is flat and the action authorizes on every call.
+- Output: dialog body, payment line (collector name), toasts — all escaped (`{{ }}` / Flux toast
+  text); translator replacements are server values (order number, lang labels).
+- `GetSalesSeries`: the raw expression interpolates only `OrderStatus::Cancelled->value` and the
+  closed-enum date format; no input reaches SQL; authorization unchanged.
+- `OrderFactory::paidViaInvoice()` is test-only.
+
+**Verdict: REJECTED** — fix S-1 (with its regression test) in Phase 3; S-2/S-3 recommended in the
+same pass. Re-audit is limited to the S-1..S-3 diff.
 
 ## Phase 2 second re-review (code-reviewer, 2026-11-22) — APPROVED, proceed to Phase 3
 
