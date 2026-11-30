@@ -195,14 +195,14 @@ No route and no screen yet (the UI is stories 0109b/0110a): two self-authorizing
 | --- | --- |
 | `CollectInvoice` | `__invoke(Invoice $invoice, PaymentMethod $method, OrderPaymentType $type): Invoice`. Logged `authorize('collect')` first, then one transaction: `orders` row `FOR UPDATE`, `AssertInvoicesAreCurrent`, invoice row `FOR UPDATE`, refusals, then `ApplyInvoiceCollection`. Collection is whole-invoice (no amount); the actor is the authenticated user, the moment the server clock, `collection_carried_over = false`. Returns the invoice refreshed with `order` loaded (new debt and payment status). `Log::info`. |
 | `UndoInvoiceCollection` | `__invoke(Invoice $invoice): Invoice`. Logged `authorize('uncollect')`, same locks, clears the five columns, then `SyncOrderCollection`. `Log::warning` (a financial reversal). |
-| `ApplyInvoiceCollection` | `__invoke(Order $lockedOrder, list<Invoice> $lockedInvoices, PaymentMethod $method, OrderPaymentType $type, User $actor): void`. Ungated collaborator (reused by story 0106a); writes the columns and syncs the order. |
+| `ApplyInvoiceCollection` | `__invoke(Order $lockedOrder, list<Invoice> $lockedInvoices, PaymentMethod $method, OrderPaymentType $type, User $actor): void`. Ungated collaborator (reused by `MarkOrderAsPaid`, story 0106a, which settles an order through it: [shortcut contract](orders.md#markorderaspaid--the-action-contract-story-0084-no-route)); writes the columns and syncs the order. |
 | `ComputeOrderInvoiceBalance` | gains `netCollected`, `debt` and `isLegacy` in its result. |
 
 - **Refusals** are `ValidationException`s keyed `invoice` (keys under `invoices.errors.*`, en/es parity). Collect: `collect_voided`, `collect_corrective` (a corrective is collected together with the invoice it corrects), `already_collected`, `collection_cancelled`, and the out-of-date guard. Undo: `not_collected`, `collect_voided`, `undo_has_corrective`, `undo_has_refund`, `collection_cancelled`, out-of-date. A missing payment method is keyed `payment_method` (`payment_method_missing`). Authorization always comes first.
 - **Net collected** = signed sum of collected standard invoices plus correctives of collected invoices; correctives carry no collection columns of their own.
 - **Permission:** both abilities share `invoices.collect` (`InvoicePolicy::COLLECT_PERMISSION`); see [authorization catalog](../architecture/authorization/overview-catalog-seeding.md#permission-catalog). Refusals are logged with `target_type = invoice`.
 - **Legacy invoicing.** `IssueInvoiceForOrder` on an order with no invoice and a paid-like stored status may only invoice the whole uninvoiced amount (error on `amount`) and the invoice is born collected (`collection_carried_over = true`).
-- **Order model additions:** `collected_amount` cast, `debt(): string`, `latestCollectedInvoice()` (feeds the order's payment line); `Invoice::collectedBy()`, `collectionPaymentMethod()`, `isCollected()`, scopes `collected()` / `uncollected()`.
+- **Order model additions:** `collected_amount` cast, `debt(): string`, `latestCollectedInvoice()` and `paymentLine()` (feed the order's payment line); `canMarkAsPaid()` / `needsInvoiceToMarkAsPaid()` (story 0106a); `Invoice::collectedBy()`, `collectionPaymentMethod()`, `isCollected()`, scopes `collected()` / `uncollected()`.
 
 ## Order model additions
 
@@ -212,4 +212,4 @@ No route and no screen yet (the UI is stories 0109b/0110a): two self-authorizing
 
 The issuing lock order and its rationale are in [orders.md](orders.md#lock-order-convention-project-wide).
 
-_Last updated: 2026-11-21 — Story 0106: collect/undo actions, `ApplyInvoiceCollection`, refusal keys, `invoices.collect` and legacy invoicing; the stories 0101b-0105 contracts are unchanged._
+_Last updated: 2026-11-30 — Story 0106a: `ApplyInvoiceCollection` is reused by the "Mark as paid" shortcut and `Order::paymentLine()` joins the model additions; collect/undo contracts from story 0106 and the 0101b-0105 contracts unchanged._

@@ -44,7 +44,7 @@ Model: [`App\Models\Order`](../../../app/Models/Order.php). Columns in real phys
 
 All twelve address columns mirror [`customers`](../schema-other/customers.md#customers) column-for-column in both name and length — deliberately, since they exist to hold an exact copy of a `Customer` row's own address at the moment an order is created.
 
-**Payment.** An order's payment (method, type, moment) is not a column here: it is the single `order_payments` row reached through `Order::payment()` — see [`order_payments`](payments.md#order_payments).
+**Payment.** An order's payment (method, type, moment) is not a column here: for new orders it is the collection data on its invoices (`Order::latestCollectedInvoice()`, `Order::paymentLine()`), and for legacy orders the single frozen `order_payments` row reached through `Order::payment()` — see [`order_payments`](payments.md#order_payments).
 
 **No `deleted_at`.** Orders are never deleted this phase; `Cancelled` is a `status` value PRD §3.2 defines, not a soft delete.
 

@@ -90,19 +90,18 @@ The two series actions take `(SalesGranularity $granularity, CarbonInterface $fr
 | Measure | Definition |
 | --- | --- |
 | **Sales** | `SUM(total)` of orders whose status is in the selected set; gross (tax and shipping included), refunds **not** netted, unpaid orders counted. |
-| **Real income** | `SUM(total - refunded_amount)` of those orders that are also `paid` or `partially_refunded` **and** not cancelled; a cancelled order never counts even when `cancelled` is selected. |
+| **Real income** | `SUM(collected_amount)` of those orders that are not cancelled (story 0106a): money actually collected through invoices, so collections on `pending_payment` / `partially_paid` orders count and refund correctives (story 0107) will lower it. For every legacy-shaped order `collected_amount` equals the old `total - refunded_amount`, so past reports do not move. A non-cancelled `refunded` order keeps the amount it collected. A cancelled order never counts even when `cancelled` is selected. The card hint `dashboard.income_hint` reads "Income is counted once invoices are collected". |
 | **Orders** | The number of orders per bucket and per status; an order counts once, never once per line. |
 
-All three are bucketed by `orders.created_at`, even though `order_payments.paid_at` (story 0084) now records when a payment was marked; switching the bucketing to it is a separate follow-up.
+All three are bucketed by `orders.created_at`, so income is attributed to the order's creation day, not to the collection date (documented limitation; a follow-up may change it).
 
 ## Known limitations and follow-ups
 
-- **Real income reads 0 in a real store today:** `payment_status` only becomes `paid` through [`MarkOrderAsPaid`](orders.md#markorderaspaid--the-action-contract-story-0084-no-route) (story 0084), whose UI is story 0085, so income stays 0 until an administrator marks an order as paid.
-- `refunded_amount` is merchandise-only, so a partially refunded order would overstate income by the refund's tax/shipping share — unobservable while tax and shipping are `0.00`.
+- **Real income follows collection:** it stays 0 until an invoice is collected (individually, or through the order's "Mark as paid" shortcut, which issues and collects in one step).
 - **`orders.created_at` and `blog_posts.created_at` are unindexed** (second resolution). Fine at back-office scale; add `index(created_at)` on `orders` (a `database-expert` story) if the table passes roughly 10^5 rows. No schema change shipped with this story — see [Orders schema](../database/schema-orders.md).
 - **Shipped consumers:** story 0083 consumes `GetDashboardCounters`, `GetLatestBlogPosts`, `GetLowStockProducts` and `GetLatestOrders`; the two series actions are consumed by story 0086's `SalesOverview`.
 - **Cost:** about ten queries per dashboard load, no caching; each accepted filter change runs the two aggregate scans once (memoised per request).
 - **Accepted Low risk (0086 L-2):** one `/livewire/update` can carry up to 50 calls, so an `orders.view` actor can trigger up to about 100 order scans in one request; there is no rate limiter. Tracked with the unindexed `created_at` above (R-9).
 - **Badge `match` without default:** `<x-blog-status-badge>` has no `default` arm, so a new `BlogPostStatus` case would throw `UnhandledMatchError` and 500 the dashboard and the blog list until the map is updated (the order badge falls back to zinc).
 
-_Last updated: 2026-11-06 — Story 0076: `GetLowStockProducts` resolves names through `product_translations` in the store default language. Earlier content current from stories 0082-0086 (the `SalesOverview` card contract, counters, series)._
+_Last updated: 2026-11-30 — Story 0106a: Real income is `SUM(collected_amount)` over non-cancelled orders (the old payment-status formula and its two limitations are gone). Earlier content current from stories 0076, 0082-0086._
