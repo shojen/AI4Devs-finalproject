@@ -81,6 +81,11 @@ final class SalesOverviewUi
             'status' => $status,
             'payment_status' => $payment,
             'refunded_amount' => $refunded,
+            // Story 0106a: Real income is the sum of collected_amount. A legacy-shaped order (paid or refunded) carries the
+            // migration's backfill, `total - refunded_amount`; every other state has collected nothing.
+            'collected_amount' => in_array($payment, [PaymentStatus::Paid, PaymentStatus::PartiallyRefunded, PaymentStatus::Refunded], true)
+                ? bcsub($total, $refunded, 2)
+                : '0.00',
         ])->create();
     }
 

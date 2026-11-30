@@ -9,6 +9,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolePermissionSeeder;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Dashboard\SalesOverviewUi;
 
 // Story 0082 (D-6): day/month/year grouping of the money series. See
 // GetSalesSeriesTest for the shared-fixture note (function_exists-guarded global helpers).
@@ -51,14 +52,8 @@ if (! function_exists('seriesActor')) {
         PaymentStatus $payment = PaymentStatus::PendingPayment,
         string $refunded = '0.00',
     ): Order {
-        return Order::factory()->state([
-            'created_at' => $createdAt,
-            'updated_at' => $createdAt,
-            'total' => $total,
-            'status' => $status,
-            'payment_status' => $payment,
-            'refunded_amount' => $refunded,
-        ])->create();
+        // One shared builder (tests/Support/Dashboard/SalesOverviewUi.php) so every co-loaded file sets collected_amount alike (story 0106a).
+        return SalesOverviewUi::order($createdAt, $total, $status, $payment, $refunded);
     }
 }
 

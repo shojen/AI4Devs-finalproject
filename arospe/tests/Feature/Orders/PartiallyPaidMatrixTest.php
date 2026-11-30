@@ -1,20 +1,18 @@
 <?php
 
 // Story 0106 (T-9, T-31, T-32, FD-7, FD-13) -- the payment-status / order-status matrix with the new
-// "Partially paid" status, its effect on TransitionOrderStatus, and the pin that MarkOrderAsPaid still
-// refuses a partially paid order (changed by story 0106a).
+// "Partially paid" status, its effect on TransitionOrderStatus, and (rewritten in place by story 0106a, T-32) the pin
+// that the shortcut now marks a partially paid order with debt as paid.
 
-use App\Actions\Orders\MarkOrderAsPaid;
 use App\Actions\Orders\TransitionOrderStatus;
-use App\Enums\OrderPaymentType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
-use App\Models\PaymentMethod;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Orders\Shortcut;
 
 beforeEach(function () {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -103,16 +101,22 @@ test('the refusal of a move from a partially paid order is the payment-state ref
 });
 
 // T-32
-test('MarkOrderAsPaid still refuses a partially paid order; story 0106a changes this (T-32)', function () {
-    $editor = User::factory()->create();
-    $editor->givePermissionTo('orders.edit');
-    $this->actingAs($editor);
-    $order = Order::factory()->partiallyPaid()->create();
+test('MarkOrderAsPaid now marks a partially paid order with debt as paid, collecting its uncollected invoices; story 0106a replaces the 0106 pin that it was refused (T-32)', function () {
+    Shortcut::prepare();
+    Shortcut::actor('orders.edit', 'invoices.collect');
+    $order = Shortcut::situation(4);
 
-    expect(fn () => app(MarkOrderAsPaid::class)($order, PaymentMethod::query()->first() ?? PaymentMethod::factory()->create(), OrderPaymentType::Transfer))
-        ->toThrow(ValidationException::class)
-        ->and($order->fresh()->payment_status)->toBe(PaymentStatus::PartiallyPaid)
-        ->and($order->payment()->exists())->toBeFalse();
+    expect($order->payment_status)->toBe(PaymentStatus::PartiallyPaid)
+        ->and($order->debt())->toBe('400.00');
+
+    Shortcut::run($order);
+
+    $fresh = $order->fresh();
+    expect($fresh->payment_status)->toBe(PaymentStatus::Paid)
+        ->and($fresh->collected_amount)->toBe('1000.00')
+        ->and($fresh->debt())->toBe('0.00')
+        ->and($fresh->invoices()->whereNull('collected_at')->count())->toBe(0)
+        ->and($fresh->payment()->exists())->toBeFalse();
 });
 
 test('isAwaitingPayment is true for pending payment and partially paid, false once cancelled (FD-8)', function (string $payment, OrderStatus $status, bool $expected) {
