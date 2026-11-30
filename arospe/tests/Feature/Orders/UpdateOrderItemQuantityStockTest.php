@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Correcting;
 
 // Story 0090: UpdateOrderItemQuantity gains `bool $adjustStock = false`. With true the stock follows
 // the change (D-2/D-3), the counters follow 0088's rules in both modes, and AdjustOrderStock runs
@@ -69,6 +70,7 @@ function quantityStockFixture(
 
     $item = $factory->create(['quantity' => $quantity, ...$itemAttributes]);
     OrderItem::factory()->for($order)->create(['quantity' => 1]);
+    Correcting::settleLegacyGoods($order);
 
     return ['order' => $order, 'item' => $item, 'stocked' => $variant ?? $product];
 }

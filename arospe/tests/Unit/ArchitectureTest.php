@@ -443,7 +443,7 @@ test('only the issuing core and the named later writers reference CreateStandard
         ->and($referencing)->toContain('IssueInvoiceForOrder.php');
 });
 
-test('only CreateStandardInvoice creates Invoice or InvoiceLine rows under app/ (F-2)', function () {
+test('only CreateStandardInvoice and CreateCorrectiveInvoice create Invoice or InvoiceLine rows under app/ (F-2)', function () {
     $offenders = [];
     $writers = [];
 
@@ -457,13 +457,14 @@ test('only CreateStandardInvoice creates Invoice or InvoiceLine rows under app/ 
         $isUnsavedSampleBuilder = basename($path) === 'PreviewInvoicePdf.php'
             && preg_match('/->(?:save|saveQuietly|push|saveOrFail)\(|::(?:create|forceCreate|insert)\(|->(?:create|forceCreate)\(/', $source) !== 1;
 
-        if (basename($path) !== 'CreateStandardInvoice.php' && ! $isUnsavedSampleBuilder) {
+        if (! in_array(basename($path), ['CreateStandardInvoice.php', 'CreateCorrectiveInvoice.php'], true) && ! $isUnsavedSampleBuilder) {
             $offenders[] = $path;
         }
     }
 
-    expect($offenders)->toBe([], 'Invoice rows may only be created by CreateStandardInvoice (the 0103 sample preview builds unsaved models and never persists): '.implode(', ', $offenders))
-        ->and($writers)->toContain('CreateStandardInvoice.php');
+    expect($offenders)->toBe([], 'Invoice rows may only be created by CreateStandardInvoice and CreateCorrectiveInvoice (the 0103 sample preview builds unsaved models and never persists): '.implode(', ', $offenders))
+        ->and($writers)->toContain('CreateStandardInvoice.php')
+        ->and($writers)->toContain('CreateCorrectiveInvoice.php');
 });
 
 test('no Livewire component, view or route file references the ungated issuing core (T-25b)', function () {

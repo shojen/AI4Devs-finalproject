@@ -150,7 +150,7 @@ test('invoices has exactly those six foreign keys', function () {
 test('the invoice_lines table has exactly the specified columns, in order', function () {
     expect(Schema::hasTable('invoice_lines'))->toBeTrue()
         ->and(collect(Schema::getColumns('invoice_lines'))->pluck('name')->all())->toBe([
-            'id', 'invoice_id', 'order_item_id', 'position', 'kind', 'description', 'sku', 'quantity',
+            'id', 'invoice_id', 'order_item_id', 'refund_id', 'position', 'kind', 'description', 'sku', 'quantity',
             'unit_price', 'tax_rate', 'line_subtotal', 'tax_amount', 'line_total', 'created_at', 'updated_at',
         ]);
 });
@@ -163,6 +163,7 @@ test('invoice_lines column types and nullability follow the spec', function (str
         ->and($definition['nullable'])->toBe($nullable);
 })->with([
     ['order_item_id', 'char(36)', true],
+    ['refund_id', 'char(36)', true],
     ['position', 'smallint unsigned', false],
     ['kind', 'varchar(20)', false],
     ['description', 'varchar(255)', false],
@@ -175,15 +176,18 @@ test('invoice_lines column types and nullability follow the spec', function (str
     ['line_total', 'decimal(10,2)', false],
 ]);
 
-test('invoice_lines.invoice_id restricts deletion and invoice_lines.order_item_id nulls on delete', function () {
+test('invoice_lines.invoice_id and invoice_lines.refund_id restrict deletion and invoice_lines.order_item_id nulls on delete', function () {
     $invoiceKey = invoiceSchemaForeignKey('invoice_lines', 'invoice_id');
     $itemKey = invoiceSchemaForeignKey('invoice_lines', 'order_item_id');
+    $refundKey = invoiceSchemaForeignKey('invoice_lines', 'refund_id');
 
     expect($invoiceKey['foreign_table'])->toBe('invoices')
         ->and(strtolower($invoiceKey['on_delete']))->toBe('restrict')
         ->and($itemKey['foreign_table'])->toBe('order_items')
         ->and(strtolower($itemKey['on_delete']))->toBe('set null')
-        ->and(Schema::getForeignKeys('invoice_lines'))->toHaveCount(2);
+        ->and($refundKey['foreign_table'])->toBe('refunds')
+        ->and(strtolower($refundKey['on_delete']))->toBe('restrict')
+        ->and(Schema::getForeignKeys('invoice_lines'))->toHaveCount(3);
 });
 
 test('orders gains a nullable invoice_out_of_date_at timestamp right after collected_amount (which follows refunded_amount)', function () {

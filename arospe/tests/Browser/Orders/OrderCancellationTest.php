@@ -66,11 +66,18 @@ test('the cancel control is not clickable on a shipped order', function () {
         ->assertMissing('@confirm-dialog-cancel-order');
 });
 
-test('the cancel control is not clickable on a partially refunded processing order', function () {
-    $order = Order::factory()->withItems(1)->create(['status' => OrderStatus::Processing, 'payment_status' => PaymentStatus::PartiallyRefunded]);
+test('the cancel control is not clickable on a partially refunded processing order that still carries collected money', function () {
+    $order = Order::factory()->withItems(1)->create(['status' => OrderStatus::Processing, 'payment_status' => PaymentStatus::PartiallyRefunded, 'collected_amount' => '50.00']);
 
     visit('/orders/'.$order->id)
         ->assertDisabled('@cancel-order');
+});
+
+test('the cancel control is clickable on a partially refunded processing order with nothing collected', function () {
+    $order = Order::factory()->withItems(1)->create(['status' => OrderStatus::Processing, 'payment_status' => PaymentStatus::PartiallyRefunded, 'collected_amount' => '0.00']);
+
+    visit('/orders/'.$order->id)
+        ->assertEnabled('@cancel-order');
 });
 
 /**

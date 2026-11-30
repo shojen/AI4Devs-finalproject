@@ -190,17 +190,26 @@ test('cancel returns false for a holder of exactly one of the two required permi
     'neither' => [[]],
 ]);
 
-test('cancel returns false for a both-holder against a Shipped order and against a PartiallyRefunded one', function (OrderStatus $status, PaymentStatus $paymentStatus) {
+test('cancel returns false for a both-holder against a Shipped order and against a PartiallyRefunded one with money still collected', function (OrderStatus $status, PaymentStatus $paymentStatus) {
     $actor = User::factory()->create();
     $actor->givePermissionTo(['orders.edit', 'orders.refund']);
 
-    $target = Order::factory()->create(['status' => $status, 'payment_status' => $paymentStatus]);
+    $target = Order::factory()->create(['status' => $status, 'payment_status' => $paymentStatus, 'collected_amount' => '50.00']);
 
     expect(Gate::forUser($actor)->allows('cancel', $target))->toBeFalse();
 })->with([
     'Shipped' => [OrderStatus::Shipped, PaymentStatus::Paid],
     'PartiallyRefunded' => [OrderStatus::Pending, PaymentStatus::PartiallyRefunded],
 ]);
+
+test('cancel returns true for a both-holder against a PartiallyRefunded order with nothing collected', function () {
+    $actor = User::factory()->create();
+    $actor->givePermissionTo(['orders.edit', 'orders.refund']);
+
+    $target = Order::factory()->create(['status' => OrderStatus::Pending, 'payment_status' => PaymentStatus::PartiallyRefunded, 'collected_amount' => '0.00']);
+
+    expect(Gate::forUser($actor)->allows('cancel', $target))->toBeTrue();
+});
 
 // Documented as the bypass it is, not as correct behaviour -- the real enforcement is
 // CancelOrder's own direct throw (see tests/Feature/Orders/CancelOrderTest.php's

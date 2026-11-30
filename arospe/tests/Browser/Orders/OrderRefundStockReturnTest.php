@@ -12,6 +12,7 @@ use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Pest\Browser\Execution;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Correcting;
 
 beforeEach(function () {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -40,6 +41,7 @@ function refundStockBrowserOrder(): array
     $product = Product::factory()->active()->named('Mug')->create(['price' => '10.00', 'stock' => 10]);
     $order = Order::factory()->paid()->create(['status' => OrderStatus::Processing]);
     $item = OrderItem::factory()->for($order)->create(['product_id' => $product->id, 'quantity' => 4]);
+    Correcting::settleLegacyGoods($order);
 
     return [$order, $item, $product];
 }

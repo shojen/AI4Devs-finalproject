@@ -14,6 +14,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Correcting;
 
 // Story 0092a: RecordRefund must acquire its row locks in the same order as the line-item
 // actions (orders -> order_items), otherwise a concurrent refund and line edit can deadlock.
@@ -58,6 +59,7 @@ test('a refund records the same result as before', function () {
         'quantity' => 4,
     ]);
 
+    Correcting::settleLegacyGoods($order);
     $result = app(RecordRefund::class)($order, [$item->id => 2]);
 
     expect($result->payment_status)->toBe(PaymentStatus::PartiallyRefunded)
@@ -81,6 +83,7 @@ test('a refund locks the order before its lines, in the same order a line edit d
         'quantity' => 1,
     ]);
 
+    Correcting::settleLegacyGoods($refundOrder);
     $refundLocks = lockedTablesInOrder(fn () => app(RecordRefund::class)($refundOrder, [$refundItem->id => 2]));
     $editLocks = lockedTablesInOrder(fn () => app(UpdateOrderItemQuantity::class)($editOrder, $editItem->id, 3));
 

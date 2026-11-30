@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Correcting;
 
 // Story 0092b: RecordRefund gains `array $stockReturns = []` (order item id => units to put back in
 // stock). Default: no stock moves. Each listed line returns at most min(units refunded now, R) where
@@ -152,6 +153,7 @@ test('a refund moves no stock by default', function (string $target) {
     $order = Order::factory()->paid()->create();
     $line = refundStockLine($order, $target);
 
+    Correcting::settleLegacyGoods($order);
     app(RecordRefund::class)($order, [$line['item']->id => 2]);
 
     $item = $line['item']->fresh();
@@ -169,6 +171,7 @@ test('a refund with an empty stock return list or a zero entry moves no stock', 
     $line = refundStockLine($order);
     $itemId = $line['item']->id;
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$itemId => 2], $returns === [] ? [] : [$itemId => 0]);
 
     expect(Refund::query()->count())->toBe(1)
@@ -181,6 +184,7 @@ test('returning all refunded units to stock raises the stock and the refunded-no
     $order = Order::factory()->paid()->create();
     $line = refundStockLine($order, $target);
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$line['item']->id => 2], [$line['item']->id => 2]);
 
     $item = $line['item']->fresh();
@@ -198,6 +202,7 @@ test('returning only part of the refunded units of one line leaves the other lin
     $mug = refundStockLine($order, 'product', 4);
     $variant = refundStockLine($order, 'variant', 2);
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$mug['item']->id => 3, $variant['item']->id => 2], [$mug['item']->id => 1]);
 
     expect($mug['stocked']->fresh()->stock)->toBe(11)
@@ -213,6 +218,7 @@ test('a second refund of different units of a line may return its own units agai
     $line = refundStockLine($order, 'product', 4);
     $id = $line['item']->id;
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$id => 2], [$id => 2]);
     recordStockRefund($order, [$id => 2], [$id => 2]);
 
@@ -227,6 +233,7 @@ test('a refund of a line whose variant was deleted records the refund but moves 
     $orphan = refundStockLine($order, 'product', 4, itemAttributes: ['product_variant_id' => null, 'ordered_as_variant' => true]);
     $before = refundStockSnapshot();
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$orphan['item']->id => 1], [$orphan['item']->id => 1]);
 
     $after = refundStockSnapshot();
@@ -244,6 +251,7 @@ test('an administrator who may not refund cannot refund or move stock', function
     $line = refundStockLine($order);
     $before = refundStockSnapshot();
 
+    Correcting::settleLegacyGoods($order);
     expect(fn () => recordStockRefund($order, [$line['item']->id => 2], [$line['item']->id => 2]))
         ->toThrow(AuthorizationException::class);
 
@@ -257,6 +265,7 @@ test('the last refunded unit cancels the order automatically without moving more
     $order = Order::factory()->paid()->create(['status' => OrderStatus::Pending]);
     $line = refundStockLine($order, 'product', 2);
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$line['item']->id => 2], [$line['item']->id => 2]);
 
     expect($line['stocked']->fresh()->stock)->toBe(12)
@@ -271,6 +280,7 @@ test('OrderFullyRefunded is dispatched only when the refund leaves the order ful
     $line = refundStockLine($order, 'product', 4);
     $id = $line['item']->id;
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$id => 2], [$id => 2]);
     Event::assertNotDispatched(OrderFullyRefunded::class);
 
@@ -286,6 +296,7 @@ test('returning more units than the refund covers is refused as a whole', functi
     $line = refundStockLine($order, 'product', 4);
     $before = refundStockSnapshot();
 
+    Correcting::settleLegacyGoods($order);
     expectRefundStockRefused(
         fn () => recordStockRefund($order, [$line['item']->id => 2], [$line['item']->id => 3]),
         $before,
@@ -301,6 +312,7 @@ test('returning units of a line that is not part of this refund is refused', fun
     $plate = refundStockLine($order, 'product', 2);
     $before = refundStockSnapshot();
 
+    Correcting::settleLegacyGoods($order);
     expectRefundStockRefused(
         fn () => recordStockRefund($order, [$mug['item']->id => 2], [$plate['item']->id => 1]),
         $before,
@@ -317,6 +329,8 @@ test('returning units of a line of another order is refused as not part of this 
     $foreign = refundStockLine($second, 'product', 4);
     $before = refundStockSnapshot();
 
+    Correcting::settleLegacyGoods($first);
+    Correcting::settleLegacyGoods($second);
     expectRefundStockRefused(
         fn () => recordStockRefund($first, [$mine['item']->id => 2], [$foreign['item']->id => 1]),
         $before,
@@ -331,6 +345,7 @@ test('returning units of an unknown line id is refused as not part of this refun
     $line = refundStockLine($order, 'product', 4);
     $before = refundStockSnapshot();
 
+    Correcting::settleLegacyGoods($order);
     expectRefundStockRefused(
         fn () => recordStockRefund($order, [$line['item']->id => 2], ['01900000-0000-7000-8000-000000000000' => 1]),
         $before,
@@ -346,6 +361,7 @@ test('a zero entry for a key that is not in the refund is still refused, the key
     $plate = refundStockLine($order, 'product', 2);
     $before = refundStockSnapshot();
 
+    Correcting::settleLegacyGoods($order);
     expectRefundStockRefused(
         fn () => recordStockRefund($order, [$mug['item']->id => 2], [$plate['item']->id => 0]),
         $before,
@@ -361,6 +377,7 @@ test('units already returned on cancellation are not returned again by a refund'
     $line = refundStockLine($order, 'product', 4, itemAttributes: ['stock_undeducted_quantity' => 4]);
     $before = refundStockSnapshot();
 
+    Correcting::settleLegacyGoods($order);
     expectRefundStockRefused(
         fn () => recordStockRefund($order, [$line['item']->id => 4], [$line['item']->id => 4]),
         $before,
@@ -375,6 +392,7 @@ test('a legacy lines refunded units cannot be returned to stock', function () {
     $line = refundStockLine($order, 'product', 4, legacy: true);
     $before = refundStockSnapshot();
 
+    Correcting::settleLegacyGoods($order);
     expectRefundStockRefused(
         fn () => recordStockRefund($order, [$line['item']->id => 2], [$line['item']->id => 2]),
         $before,
@@ -391,6 +409,7 @@ test('units added without deducting cannot come back through a refund, only the 
     $id = $line['item']->id;
     $before = refundStockSnapshot();
 
+    Correcting::settleLegacyGoods($order);
     expectRefundStockRefused(
         fn () => recordStockRefund($order, [$id => 3], [$id => 3]),
         $before,
@@ -413,6 +432,7 @@ test('exceeding both the refunded units and the returnable units reports the ref
     $line = refundStockLine($order, 'product', 4, legacy: true);
     $before = refundStockSnapshot();
 
+    Correcting::settleLegacyGoods($order);
     expectRefundStockRefused(
         fn () => recordStockRefund($order, [$line['item']->id => 1], [$line['item']->id => 3]),
         $before,
@@ -430,6 +450,7 @@ test('a non-integer or negative stock return entry is refused on its own key and
     $id = $line['item']->id;
     $before = refundStockSnapshot();
 
+    Correcting::settleLegacyGoods($order);
     expectRefundStockRefused(
         fn () => recordStockRefund($order, [$id => 2], [$id => $badValue]),
         $before,
@@ -458,6 +479,7 @@ test('refusals that are not about stock returns move no stock even when a stock 
         'exceeds outstanding' => [[$id => 5], 'items'],
     };
 
+    Correcting::settleLegacyGoods($order);
     expectRefundStockRefused(
         fn () => recordStockRefund($order, $items, [$id => 1]),
         $before,
@@ -477,6 +499,7 @@ test('the over transfer runs for every refunded line, including null-target line
     // Unlisted line: Q 3, U 2 -> R = 1. Refund 3 without restock: over = 2.
     $unlisted = refundStockLine($order, 'product', 3, itemAttributes: ['stock_undeducted_quantity' => 2]);
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$orphan['item']->id => 4, $unlisted['item']->id => 3], [$orphan['item']->id => 3]);
 
     $orphanItem = $orphan['item']->fresh();
@@ -495,6 +518,7 @@ test('a raise without deducting then a refund returning the two units that were 
     $line = refundStockLine($order, 'product', 4, stock: 8, itemAttributes: ['stock_undeducted_quantity' => 2]);
     $id = $line['item']->id;
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$id => 2], [$id => 2]);
 
     $item = $line['item']->fresh();
@@ -511,6 +535,7 @@ test('0088 sequence 9 with two units: the over transfer adds to the restocked un
     $line = refundStockLine($order, 'product', 5, stock: 8, itemAttributes: ['stock_undeducted_quantity' => 3]);
     $id = $line['item']->id;
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$id => 3], [$id => 2]);
 
     $item = $line['item']->fresh();
@@ -526,6 +551,7 @@ test('the two counter sequence keeps the out-of-stock accounting consistent', fu
     $line = refundStockLine($order, 'product', 5, stock: 10);
     $id = $line['item']->id;
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$id => 2], []);
 
     // Raise to 7 without deducting: two more undeducted units.
@@ -549,6 +575,7 @@ test('after a refund without restock on a raised line no later refund may restoc
     $line = refundStockLine($order, 'product', 5, stock: 10, itemAttributes: ['stock_undeducted_quantity' => 3]);
     $id = $line['item']->id;
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$id => 3], []);
 
     $item = $line['item']->fresh();
@@ -582,6 +609,7 @@ test('stock is returned after the product and variant locks and before any order
     DB::flushQueryLog();
     DB::enableQueryLog();
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund(
         $order,
         [$product['item']->id => 2, $variant['item']->id => 2],
@@ -611,6 +639,7 @@ test('without stock returns the order is locked before its items and no stock lo
     DB::flushQueryLog();
     DB::enableQueryLog();
 
+    Correcting::settleLegacyGoods($order);
     recordStockRefund($order, [$line['item']->id => 2], []);
 
     $tags = refundStockLockTags(DB::getQueryLog());
@@ -627,6 +656,7 @@ test('a locked re-read whose counters differ from the first read refuses the cal
     actingRefundStockAdmin();
     $order = Order::factory()->paid()->create();
     $line = refundStockLine($order, 'product', 4);
+    Correcting::settleLegacyGoods($order);
     $itemId = $line['item']->id;
     $armed = true;
 
@@ -659,11 +689,15 @@ test('a refunded line missing from the locked re-read refuses the call and rolls
     actingRefundStockAdmin();
     $order = Order::factory()->paid()->create();
     $line = refundStockLine($order, 'product', 4);
+    Correcting::settleLegacyGoods($order);
     $itemId = $line['item']->id;
     $armed = true;
+    $retrievals = 0;
 
-    Event::listen('eloquent.retrieved: '.OrderItem::class, function (OrderItem $model) use (&$armed, $itemId): void {
-        if ($armed && $model->id === $itemId) {
+    // The line is read twice before the locked re-read (the plain read and the refundable-amount read), so it vanishes
+    // right after the second one.
+    Event::listen('eloquent.retrieved: '.OrderItem::class, function (OrderItem $model) use (&$armed, &$retrievals, $itemId): void {
+        if ($armed && $model->id === $itemId && ++$retrievals === 2) {
             $armed = false;
             DB::table('order_items')->where('id', $itemId)->delete();
         }

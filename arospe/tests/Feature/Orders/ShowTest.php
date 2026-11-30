@@ -19,6 +19,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Correcting;
 use Tests\Support\Orders\OrdersUi;
 
 beforeEach(function () {
@@ -193,6 +194,7 @@ test('an actor holding orders.refund but not orders.edit can record a refund and
     $item = OrderItem::factory()->for($order)->create(['quantity' => 1]);
     $this->actingAs(OrdersUi::actor(['orders.view', 'orders.refund']));
 
+    Correcting::settleLegacyGoods($order);
     Livewire::test(Show::class, ['order' => $order])
         ->set("refundQuantities.{$item->id}", 1)
         ->call('recordRefund')

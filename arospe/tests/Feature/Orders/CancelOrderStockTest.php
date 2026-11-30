@@ -287,7 +287,7 @@ test('an ordinary administrator is refused by the policy for a blocked order and
     expect(cancelStockSnapshot())->toBe($before)
         ->and($fixture['order']->fresh()->status->value)->toBe($orderAttributes['status']->value);
 })->with([
-    'partially refunded' => [['status' => OrderStatus::Processing, 'payment_status' => PaymentStatus::PartiallyRefunded], ['refunded_quantity' => 2]],
+    'partially refunded with money still collected' => [['status' => OrderStatus::Processing, 'payment_status' => PaymentStatus::PartiallyRefunded, 'collected_amount' => '50.00'], ['refunded_quantity' => 2]],
     'shipped' => [['status' => OrderStatus::Shipped], []],
     'already cancelled' => [['status' => OrderStatus::Cancelled], ['stock_undeducted_quantity' => 5]],
 ]);
@@ -327,7 +327,7 @@ test('a super administrator cancelling an already cancelled order is refused and
     expect(cancelStockSnapshot())->toBe($before);
 });
 
-test('a super administrator cancelling a shipped or partially refunded order is refused and no stock moves', function (array $orderAttributes, array $itemAttributes) {
+test('a super administrator cancelling a shipped or partially refunded order with money still collected is refused and no stock moves', function (array $orderAttributes, array $itemAttributes) {
     actingCancelStockSuperAdmin();
     $fixture = cancelStockFixture('product', quantity: 5, itemAttributes: $itemAttributes, orderAttributes: $orderAttributes);
     $before = cancelStockSnapshot();
@@ -338,7 +338,7 @@ test('a super administrator cancelling a shipped or partially refunded order is 
         ->and($fixture['order']->fresh()->status)->toBe($orderAttributes['status']);
 })->with([
     'shipped' => [['status' => OrderStatus::Shipped], []],
-    'partially refunded' => [['status' => OrderStatus::Processing, 'payment_status' => PaymentStatus::PartiallyRefunded], ['refunded_quantity' => 2]],
+    'partially refunded with money still collected' => [['status' => OrderStatus::Processing, 'payment_status' => PaymentStatus::PartiallyRefunded, 'collected_amount' => '50.00'], ['refunded_quantity' => 2]],
 ]);
 
 // --- Concurrency: the order lock serializes two cancellations ---
