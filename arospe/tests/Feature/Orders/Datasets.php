@@ -34,9 +34,12 @@ dataset('blocked_order_statuses', [
 // implements would make the dataset a mirror of the code instead of an independent statement of
 // it. The third value is the expected outcome of marking the order as paid:
 //   'marked'       -- the write happens (pending payment, any non-cancelled status);
-//   'cancelled'    -- refused with orders.payment.cancelled_blocked (pending payment + cancelled);
-//   'already_paid' -- refused with orders.payment.already_paid (every non-pending payment state,
-//                     including cancelled + refunded: already-paid is checked BEFORE cancelled).
+//   'cancelled'    -- refused with orders.payment.cancelled_blocked (every cancelled order, whatever its
+//                     payment state: story 0106a checks cancelled FIRST, so each refusal names the
+//                     most specific reason; story 0084 checked already-paid before cancelled);
+//   'refunded_blocked' -- refused with orders.payment.refunded_blocked (a stored partially refunded /
+//                     refunded payment state on a non-cancelled order, with or without debt);
+//   'already_paid' -- refused with orders.payment.already_paid (paid, non-cancelled).
 $markAsPaidStateGrid = [
     'pending payment / pending' => [PaymentStatus::PendingPayment, OrderStatus::Pending, 'marked'],
     'pending payment / processing' => [PaymentStatus::PendingPayment, OrderStatus::Processing, 'marked'],
@@ -47,17 +50,17 @@ $markAsPaidStateGrid = [
     'paid / processing' => [PaymentStatus::Paid, OrderStatus::Processing, 'already_paid'],
     'paid / shipped' => [PaymentStatus::Paid, OrderStatus::Shipped, 'already_paid'],
     'paid / delivered' => [PaymentStatus::Paid, OrderStatus::Delivered, 'already_paid'],
-    'paid / cancelled' => [PaymentStatus::Paid, OrderStatus::Cancelled, 'already_paid'],
-    'partially refunded / pending' => [PaymentStatus::PartiallyRefunded, OrderStatus::Pending, 'already_paid'],
-    'partially refunded / processing' => [PaymentStatus::PartiallyRefunded, OrderStatus::Processing, 'already_paid'],
-    'partially refunded / shipped' => [PaymentStatus::PartiallyRefunded, OrderStatus::Shipped, 'already_paid'],
-    'partially refunded / delivered' => [PaymentStatus::PartiallyRefunded, OrderStatus::Delivered, 'already_paid'],
-    'partially refunded / cancelled' => [PaymentStatus::PartiallyRefunded, OrderStatus::Cancelled, 'already_paid'],
-    'refunded / pending' => [PaymentStatus::Refunded, OrderStatus::Pending, 'already_paid'],
-    'refunded / processing' => [PaymentStatus::Refunded, OrderStatus::Processing, 'already_paid'],
-    'refunded / shipped' => [PaymentStatus::Refunded, OrderStatus::Shipped, 'already_paid'],
-    'refunded / delivered' => [PaymentStatus::Refunded, OrderStatus::Delivered, 'already_paid'],
-    'refunded / cancelled' => [PaymentStatus::Refunded, OrderStatus::Cancelled, 'already_paid'],
+    'paid / cancelled' => [PaymentStatus::Paid, OrderStatus::Cancelled, 'cancelled'],
+    'partially refunded / pending' => [PaymentStatus::PartiallyRefunded, OrderStatus::Pending, 'refunded_blocked'],
+    'partially refunded / processing' => [PaymentStatus::PartiallyRefunded, OrderStatus::Processing, 'refunded_blocked'],
+    'partially refunded / shipped' => [PaymentStatus::PartiallyRefunded, OrderStatus::Shipped, 'refunded_blocked'],
+    'partially refunded / delivered' => [PaymentStatus::PartiallyRefunded, OrderStatus::Delivered, 'refunded_blocked'],
+    'partially refunded / cancelled' => [PaymentStatus::PartiallyRefunded, OrderStatus::Cancelled, 'cancelled'],
+    'refunded / pending' => [PaymentStatus::Refunded, OrderStatus::Pending, 'refunded_blocked'],
+    'refunded / processing' => [PaymentStatus::Refunded, OrderStatus::Processing, 'refunded_blocked'],
+    'refunded / shipped' => [PaymentStatus::Refunded, OrderStatus::Shipped, 'refunded_blocked'],
+    'refunded / delivered' => [PaymentStatus::Refunded, OrderStatus::Delivered, 'refunded_blocked'],
+    'refunded / cancelled' => [PaymentStatus::Refunded, OrderStatus::Cancelled, 'cancelled'],
 ];
 
 dataset('mark_as_paid_state_grid', $markAsPaidStateGrid);
@@ -65,6 +68,8 @@ dataset('mark_as_paid_state_grid', $markAsPaidStateGrid);
 // Readable slices of the grid, so each outcome gets its own test with its own name.
 dataset('mark_as_paid_markable_cells', array_filter($markAsPaidStateGrid, fn (array $cell): bool => $cell[2] === 'marked'));
 dataset('mark_as_paid_cancelled_cells', array_filter($markAsPaidStateGrid, fn (array $cell): bool => $cell[2] === 'cancelled'));
+dataset('mark_as_paid_already_paid_cells', array_filter($markAsPaidStateGrid, fn (array $cell): bool => $cell[2] === 'already_paid'));
+dataset('mark_as_paid_refunded_blocked_cells', array_filter($markAsPaidStateGrid, fn (array $cell): bool => $cell[2] === 'refunded_blocked'));
 
 // Story 0085 (D-1) -- whether the "Mark as paid" button is VISIBLE to an `orders.view + orders.edit` actor,
 // for the same 4 x 5 grid, written out literally (never derived from Order::isAwaitingPayment(), which
@@ -91,4 +96,22 @@ dataset('mark_as_paid_button_visibility_grid', [
     'refunded / shipped' => [PaymentStatus::Refunded, OrderStatus::Shipped, false],
     'refunded / delivered' => [PaymentStatus::Refunded, OrderStatus::Delivered, false],
     'refunded / cancelled' => [PaymentStatus::Refunded, OrderStatus::Cancelled, false],
+]);
+
+// Story 0106a -- the ten starting situations of the shortcut (built by Tests\Support\Orders\Shortcut::situation()),
+// written out literally: [situation, canMarkAsPaid(), needsInvoiceToMarkAsPaid(), refusal message key of
+// MarkOrderAsPaid under orders.payment.* or null when the shortcut settles it]. Situation 6 (a legacy paid
+// order without an invoice) "needs an invoice" by the predicate's own definition (billable minus invoiced
+// is 1000.00) although the state refuses it first.
+dataset('mark_as_paid_situations', [
+    '1 no invoice, pending' => [1, true, true, null],
+    '2 partly invoiced' => [2, true, true, null],
+    '3 fully invoiced, nothing collected' => [3, true, false, null],
+    '4 fully invoiced, partly collected' => [4, true, false, null],
+    '5 fully collected' => [5, false, false, 'already_paid'],
+    '6 legacy paid, no invoice' => [6, false, true, 'already_paid'],
+    '7 cancelled' => [7, false, false, 'cancelled_blocked'],
+    '8 partially refunded with debt' => [8, false, false, 'refunded_blocked'],
+    '9 invoiced, out of date' => [9, false, false, 'out_of_date'],
+    '10 pending with refunds recorded' => [10, true, true, null],
 ]);

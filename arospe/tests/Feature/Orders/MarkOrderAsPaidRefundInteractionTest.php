@@ -10,23 +10,23 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PaymentMethod;
 use App\Models\Product;
-use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Invoicing;
+use Tests\Support\Orders\Shortcut;
 
-// Story 0084 (reworked), Phase 3 red step: the three-parameter MarkOrderAsPaid and order_payments do not exist yet. The REAL RecordRefund and
-// CancelOrder are used (never mocked) -- this file is the proof that marking as paid is what
-// unlocks refunds on real orders.
+// Story 0084 reworked by story 0106a. The REAL RecordRefund and CancelOrder are used (never mocked) -- this file is the
+// proof that marking as paid (through invoices now) is what unlocks refunds on real orders, and that the refund states
+// it leaves behind are refused by the shortcut (FD-5) with the most specific reason (cancelled first, B-4 / N-9).
 
 beforeEach(function () {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     $this->seed(RolePermissionSeeder::class);
+    Shortcut::prepare();
 
-    $actor = User::factory()->create();
-    $actor->givePermissionTo(['orders.edit', 'orders.refund']);
-    test()->actingAs($actor);
+    Shortcut::actor('orders.edit', 'orders.refund', 'invoices.collect', 'invoices.create');
 });
 
 function markPaidRefundRun(Order $order): Order
@@ -36,9 +36,9 @@ function markPaidRefundRun(Order $order): Order
     return app(MarkOrderAsPaid::class)($order, $method, OrderPaymentType::Transfer);
 }
 
-function markPaidRefundPaymentCount(Order $order): int
+function markPaidRefundCollectedInvoiceCount(Order $order): int
 {
-    return DB::table('order_payments')->where('order_id', $order->id)->count();
+    return DB::table('invoices')->where('order_id', $order->id)->whereNotNull('collected_at')->count();
 }
 
 /**
@@ -46,9 +46,9 @@ function markPaidRefundPaymentCount(Order $order): int
  */
 function markPaidRefundOrder(): Order
 {
-    $order = Order::factory()->create();
+    $order = Invoicing::order([['Ceramic mug', 'MUG-1', 2, '10.00']], null);
     $product = Product::factory()->create(['price' => '10.00']);
-    OrderItem::factory()->for($order)->create(['product_id' => $product->id, 'quantity' => 2]);
+    OrderItem::query()->where('order_id', $order->id)->update(['product_id' => $product->id]);
 
     return $order->fresh();
 }
@@ -68,10 +68,10 @@ test('marking an order as paid makes a partial refund acceptable', function () {
     $result = app(RecordRefund::class)($order->fresh(), [$item->id => 1]);
 
     expect($result->payment_status)->toBe(PaymentStatus::PartiallyRefunded)
-        ->and(markPaidRefundPaymentCount($order))->toBe(1);
+        ->and(markPaidRefundCollectedInvoiceCount($order))->toBe(1);
 });
 
-test('mark, then fully refund (which auto-cancels), then mark again is refused as already paid', function () {
+test('mark, then fully refund (which auto-cancels), then mark again is refused as cancelled, not already paid (B-4, N-9)', function () {
     $order = markPaidRefundOrder();
     $item = $order->items()->firstOrFail();
 
@@ -81,16 +81,36 @@ test('mark, then fully refund (which auto-cancels), then mark again is refused a
 
     expect($settled->payment_status)->toBe(PaymentStatus::Refunded)
         ->and($settled->status)->toBe(OrderStatus::Cancelled)
-        ->and(markPaidRefundPaymentCount($order))->toBe(1);
+        ->and(markPaidRefundCollectedInvoiceCount($order))->toBe(1);
 
     try {
         markPaidRefundRun($settled);
         $this->fail('Expected a ValidationException.');
     } catch (ValidationException $e) {
-        expect($e->errors()['payment_status'])->toBe([__('orders.payment.already_paid')]);
+        expect($e->errors()['payment_status'])->toBe([__('orders.payment.cancelled_blocked')]);
     }
 
-    expect(markPaidRefundPaymentCount($order))->toBe(1);
+    expect(markPaidRefundCollectedInvoiceCount($order))->toBe(1);
+});
+
+test('mark, then a partial refund leaves a stored refund state that the shortcut refuses as refunded-blocked, even if something were still owed (FD-5)', function () {
+    $order = markPaidRefundOrder();
+    $item = $order->items()->firstOrFail();
+
+    markPaidRefundRun($order);
+    app(RecordRefund::class)($order->fresh(), [$item->id => 1]);
+    $settled = $order->fresh();
+
+    expect($settled->payment_status)->toBe(PaymentStatus::PartiallyRefunded);
+
+    try {
+        markPaidRefundRun($settled);
+        $this->fail('Expected a ValidationException.');
+    } catch (ValidationException $e) {
+        expect($e->errors()['payment_status'])->toBe([__('orders.payment.refunded_blocked')]);
+    }
+
+    expect(markPaidRefundCollectedInvoiceCount($order))->toBe(1);
 });
 
 test('cancelling a pending order and then marking it as paid is refused as cancelled', function () {
@@ -106,5 +126,5 @@ test('cancelling a pending order and then marking it as paid is refused as cance
     }
 
     expect($order->fresh()->payment_status)->toBe(PaymentStatus::PendingPayment)
-        ->and(markPaidRefundPaymentCount($order))->toBe(0);
+        ->and(markPaidRefundCollectedInvoiceCount($order))->toBe(0);
 });

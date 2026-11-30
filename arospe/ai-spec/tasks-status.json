@@ -1,45 +1,7 @@
 {
-  "generated_at": "2026-11-21T21:00:00Z",
+  "generated_at": "2026-11-30T00:00:00Z",
   "note": "Lightweight claim registry for two parallel Claude Code sessions working ai-spec/tasks/. Covers PENDING tasks only (done tasks are irrelevant to claiming and are never listed here). See ai-spec/tasks-map.md for the human-readable dependency diagram and analysis this file's depends_on/conflict_risk_with data is derived from, and ai-spec/tasks-coordination.md for the protocol that reads and writes this file. Keep both in sync: if tasks-map.md's dependency graph changes, this file's depends_on/status must be regenerated to match, and vice versa.",
   "tasks": [
-    {
-      "id": "0106a",
-      "slug": "0106a-mark-as-paid-invoice-shortcut-and-real-income-backend",
-      "title": "\"Mark as paid\" as the invoice shortcut, and the dashboard Real income (backend)",
-      "depends_on": [],
-      "status": "ready",
-      "claimed_by": null,
-      "claimed_at": null,
-      "touches": [
-        "app/Actions/Orders/MarkOrderAsPaid.php",
-        "app/Policies/OrderPolicy.php",
-        "app/Models/Order.php",
-        "app/Livewire/Orders/Index.php",
-        "app/Livewire/Orders/Show.php",
-        "resources/views/livewire/orders/show.blade.php",
-        "app/Actions/Dashboard/GetSalesSeries.php",
-        "lang/en/orders.php",
-        "lang/es/orders.php",
-        "lang/en/dashboard.php",
-        "lang/es/dashboard.php",
-        "database/factories/OrderFactory.php",
-        "tests/Feature/Orders/MarkOrderAsPaidInvoiceShortcutTest.php",
-        "tests/Feature/Dashboard/GetSalesSeriesRealIncomeTest.php",
-        "tests/Feature/Orders/MarkOrderAsPaidTest.php",
-        "tests/Feature/Orders/IndexMarkAsPaidTest.php",
-        "tests/Feature/Orders/ShowMarkAsPaidTest.php",
-        "tests/Browser/Orders/MarkAsPaidTest.php",
-        "tests/Feature/Dashboard/GetSalesSeriesTest.php"
-      ],
-      "conflict_risk_with": [
-        "0095",
-        "0107",
-        "0108",
-        "0109a",
-        "0109b",
-        "0109c"
-      ]
-    },
     {
       "id": "0107",
       "slug": "0107-corrective-invoice-on-refund-and-cancellation-backend",
@@ -74,7 +36,6 @@
       ],
       "conflict_risk_with": [
         "0095",
-        "0106a",
         "0108",
         "0109a",
         "0109b",
@@ -118,7 +79,6 @@
       ],
       "conflict_risk_with": [
         "0095",
-        "0106a",
         "0107",
         "0109a",
         "0109b",
@@ -132,7 +92,6 @@
       "slug": "0109a-orders-list-invoice-send-ui",
       "title": "Orders list: invoice send button, and the order invoicing read side (frontend)",
       "depends_on": [
-        "0106a",
         "0107",
         "0108"
       ],
@@ -152,7 +111,6 @@
       ],
       "conflict_risk_with": [
         "0095",
-        "0106a",
         "0107",
         "0108",
         "0109b",
@@ -194,7 +152,6 @@
       ],
       "conflict_risk_with": [
         "0095",
-        "0106a",
         "0107",
         "0108",
         "0109a",
@@ -229,7 +186,6 @@
       ],
       "conflict_risk_with": [
         "0095",
-        "0106a",
         "0107",
         "0108",
         "0109a",

@@ -1,9 +1,11 @@
 <?php
 
 // Story 0085 (D-1, D-3, D-4, D-5) -- the "Mark as paid" button, confirmation dialog and payment header
-// line on the order detail (App\Livewire\Orders\Show). Phase 3 red step: showMarkPaidConfirm,
-// canMarkPaid, confirmMarkAsPaid, dismissMarkAsPaid, markAsPaid, the button, the dialog, the
-// `payment` error slot and the `payment-info` line do not exist yet.
+// line on the order detail (App\Livewire\Orders\Show), reworked by story 0106a: the shortcut settles the order through
+// invoices (FD-8 visibility: orders.edit + invoices.collect, plus invoices.create when an invoice must be issued), the
+// dialog shows debt() under `dialog_amount_due` (FD-13, covered in ShowMarkAsPaidDialogTest), and the success toast is
+// state-aware (FD-15). Every success path now issues an invoice, so every arrangement has complete issuer settings and an
+// actor holding the three permissions (N-12).
 //
 // Probes are by data-test hook (`mark-as-paid`, `payment-info`, `record-refund`), never by badge markup.
 // Helpers are prefixed `markPaidShow` (global Pest helpers collide across this directory).
@@ -12,6 +14,7 @@ use App\Enums\OrderPaymentType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Livewire\Orders\Show;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Models\PaymentMethod;
@@ -25,12 +28,16 @@ use Livewire\Attributes\Renderless;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Collecting;
+use Tests\Support\Invoices\Invoicing;
 use Tests\Support\Orders\MarkAsPaidUi;
 use Tests\Support\Orders\OrdersUi;
+use Tests\Support\Orders\Shortcut;
 
 beforeEach(function () {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     $this->seed(RolePermissionSeeder::class);
+    Shortcut::prepare();
 });
 
 afterEach(function () {
@@ -39,7 +46,7 @@ afterEach(function () {
 
 function markPaidShowEditor(array $extra = []): User
 {
-    $actor = MarkAsPaidUi::actor(['orders.view', 'orders.edit', ...$extra]);
+    $actor = MarkAsPaidUi::actor(['orders.view', 'orders.edit', 'invoices.collect', 'invoices.create', ...$extra]);
     test()->actingAs($actor);
 
     return $actor;
@@ -47,7 +54,7 @@ function markPaidShowEditor(array $extra = []): User
 
 function markPaidShowPending(array $attributes = []): Order
 {
-    return Order::factory()->withItems(1)->create(['status' => OrderStatus::Processing, ...$attributes]);
+    return Invoicing::order(overrides: ['status' => OrderStatus::Processing, ...$attributes]);
 }
 
 function markPaidShowToast(Testable $component, string $variant, string $text): Testable
@@ -61,7 +68,7 @@ function markPaidShowToast(Testable $component, string $variant, string $text): 
 
 test('the detail shows the button only where the literal grid says so, and canMarkPaid agrees with the rendered button', function (PaymentStatus $payment, OrderStatus $status, bool $visible) {
     markPaidShowEditor();
-    $order = Order::factory()->withItems(1)->create(['status' => $status, 'payment_status' => $payment]);
+    $order = Invoicing::order(overrides: ['status' => $status, 'payment_status' => $payment]);
 
     $component = Livewire::test(Show::class, ['order' => $order]);
 
@@ -69,7 +76,7 @@ test('the detail shows the button only where the literal grid says so, and canMa
         ->and($component->instance()->canMarkPaid)->toBe($visible);
 })->with('mark_as_paid_button_visibility_grid');
 
-test('the button follows the actor permissions on a pending-payment order', function (array $permissions, bool $visible) {
+test('the button follows the actor permissions on a pending-payment order that needs an invoice issued (FD-8, Q-P2-2 (b))', function (array $permissions, bool $visible) {
     $this->actingAs(MarkAsPaidUi::actor($permissions));
     $order = markPaidShowPending();
 
@@ -80,8 +87,10 @@ test('the button follows the actor permissions on a pending-payment order', func
 })->with([
     'orders.view only is hidden' => [['orders.view'], false],
     'orders.view + orders.refund is hidden' => [['orders.view', 'orders.refund'], false],
-    'orders.view + orders.edit is shown' => [['orders.view', 'orders.edit'], true],
-    'orders.view + orders.edit + orders.refund is shown' => [['orders.view', 'orders.edit', 'orders.refund'], true],
+    'orders.view + orders.edit is hidden (story 0106a: invoices.collect is required too)' => [['orders.view', 'orders.edit'], false],
+    'orders.view + orders.edit + invoices.collect is hidden: the order needs an invoice issued' => [['orders.view', 'orders.edit', 'invoices.collect'], false],
+    'orders.view + orders.edit + invoices.collect + invoices.create is shown' => [['orders.view', 'orders.edit', 'invoices.collect', 'invoices.create'], true],
+    'with orders.refund as well is shown' => [['orders.view', 'orders.edit', 'invoices.collect', 'invoices.create', 'orders.refund'], true],
 ]);
 
 test('a Super Admin is shown the button on a pending-payment order but not on a cancelled one (the state rule beats Gate::before)', function () {
@@ -117,7 +126,7 @@ test('the button opens the confirmation and sits in the totals section, after th
 test('asking to mark opens a dialog that names the order, states bank transfer and shows the amount, and writes nothing', function () {
     markPaidShowEditor();
     // No withItems(): it recomputes the total from the generated lines and would overwrite the 45.60.
-    $order = Order::factory()->create(['status' => OrderStatus::Processing, 'order_number' => 'ORD-DET-777', 'total' => '45.60']);
+    $order = Order::factory()->create(['status' => OrderStatus::Processing, 'order_number' => 'ORD-DET-777', 'subtotal' => '45.60', 'total' => '45.60']);
 
     $component = Livewire::test(Show::class, ['order' => $order])->call('confirmMarkAsPaid');
     $dialog = MarkAsPaidUi::dialog($component->html());
@@ -126,10 +135,10 @@ test('asking to mark opens a dialog that names the order, states bank transfer a
 
     expect($dialog)->toContain('ORD-DET-777')
         ->toContain('by bank transfer')
-        ->toContain(__('orders.payment.dialog_amount'))
+        ->toContain(e(__('orders.payment.dialog_amount_due')))
         ->toContain('€ 45.60')
         ->and($order->fresh()->payment_status)->toBe(PaymentStatus::PendingPayment)
-        ->and(OrderPayment::query()->count())->toBe(0);
+        ->and(Invoice::query()->count())->toBe(0);
 });
 
 test('Cancel, Esc, the backdrop and the X all reach dismissMarkAsPaid, which closes the dialog', function () {
@@ -150,7 +159,7 @@ test('Cancel, Esc, the backdrop and the X all reach dismissMarkAsPaid, which clo
     expect($order->fresh()->payment_status)->toBe(PaymentStatus::PendingPayment);
 });
 
-test('confirming marks the order paid by bank transfer, recorded by the actor, and the page reflects it without a reload', function () {
+test('confirming issues and collects the invoice by bank transfer, collected by the actor, and the page reflects it without a reload', function () {
     $actor = markPaidShowEditor();
     $order = markPaidShowPending(['order_number' => 'ORD-DET-123']);
 
@@ -160,12 +169,13 @@ test('confirming marks the order paid by bank transfer, recorded by the actor, a
     $component->assertSet('showMarkPaidConfirm', false)->assertHasNoErrors();
     markPaidShowToast($component, 'success', __('orders.payment.marked', ['number' => 'ORD-DET-123']));
 
-    $payment = $order->payment()->first();
+    $invoice = Invoice::query()->where('order_id', $order->id)->sole();
 
     expect($order->fresh()->payment_status)->toBe(PaymentStatus::Paid)
-        ->and($payment->type)->toBe(OrderPaymentType::Transfer)
-        ->and($payment->payment_method_id)->toBe(MarkAsPaidUi::bankTransfer()->id)
-        ->and($payment->recorded_by)->toBe($actor->id)
+        ->and($invoice->collection_type)->toBe('transfer')
+        ->and($invoice->collection_payment_method_id)->toBe(MarkAsPaidUi::bankTransfer()->id)
+        ->and($invoice->collected_by)->toBe($actor->id)
+        ->and($order->payment()->exists())->toBeFalse()
         ->and(OrdersUi::present($html, 'mark-as-paid'))->toBeFalse()
         ->and(MarkAsPaidUi::dialog($html))->toBe('')
         ->and($html)->toContain(__('orders.payment_statuses.paid'))
@@ -268,7 +278,7 @@ test('a paid order with no payment row shows the badge only: no line and no erro
         ->and(OrdersUi::present($html, 'payment-info'))->toBeFalse();
 });
 
-test('the order eager-loads payment.recordedBy so the line causes no lazy load, before and after marking', function () {
+test('the order eager-loads the latest collected invoice (with its collector) and payment.recordedBy so the line causes no lazy load, before and after marking (FD-10)', function () {
     markPaidShowEditor();
     $olga = User::factory()->create();
     $paid = markPaidShowPaidOrder($olga);
@@ -276,14 +286,16 @@ test('the order eager-loads payment.recordedBy so the line causes no lazy load, 
     $order = Livewire::test(Show::class, ['order' => $paid])->instance()->order;
 
     expect($order->relationLoaded('payment'))->toBeTrue()
-        ->and($order->payment->relationLoaded('recordedBy'))->toBeTrue();
+        ->and($order->payment->relationLoaded('recordedBy'))->toBeTrue()
+        ->and($order->relationLoaded('latestCollectedInvoice'))->toBeTrue();
 
     $pending = markPaidShowPending();
     $component = Livewire::test(Show::class, ['order' => $pending])->call('confirmMarkAsPaid')->call('markAsPaid');
     $reloaded = $component->instance()->order;
 
     expect($reloaded->relationLoaded('payment'))->toBeTrue()
-        ->and($reloaded->payment->relationLoaded('recordedBy'))->toBeTrue();
+        ->and($reloaded->relationLoaded('latestCollectedInvoice'))->toBeTrue()
+        ->and($reloaded->latestCollectedInvoice->relationLoaded('collectedBy'))->toBeTrue();
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -297,8 +309,8 @@ test('a stale page whose order another admin paid first reports already paid in 
 
     $component = Livewire::test(Show::class, ['order' => $order])->call('confirmMarkAsPaid')->assertSet('showMarkPaidConfirm', true);
 
-    Order::query()->whereKey($order->id)->update(['payment_status' => PaymentStatus::Paid->value]);
-    OrderPayment::factory()->create(['order_id' => $order->id, 'recorded_by' => $omar->id, 'paid_at' => Carbon::parse('2026-01-02 09:30:00', config('app.timezone'))]);
+    Order::query()->whereKey($order->id)->update(['payment_status' => PaymentStatus::Paid->value, 'collected_amount' => $order->total]);
+    Collecting::invoice($order, $order->total, true, ['collected_by' => $omar->id, 'collected_at' => '2026-01-02 09:30:00']);
 
     $component->call('markAsPaid')->assertSet('showMarkPaidConfirm', false)->assertHasErrors(['payment']);
     $html = $component->html();
@@ -306,7 +318,7 @@ test('a stale page whose order another admin paid first reports already paid in 
     expect($html)->toContain(e(__('orders.payment.already_paid')))
         ->and(OrdersUi::present($html, 'mark-as-paid'))->toBeFalse()
         ->and(MarkAsPaidUi::text($html, 'payment-info'))->toContain('02/01/2026 09:30')->toContain('Omar Ruiz')
-        ->and(OrderPayment::query()->where('order_id', $order->id)->count())->toBe(1);
+        ->and(Invoice::query()->where('order_id', $order->id)->count())->toBe(1);
 });
 
 test('an order cancelled meanwhile is reported in the payment slot and nothing is written', function () {
@@ -321,7 +333,7 @@ test('an order cancelled meanwhile is reported in the payment slot and nothing i
 
     expect($component->html())->toContain(e(__('orders.payment.cancelled_blocked')))
         ->and($order->fresh()->payment_status)->toBe(PaymentStatus::PendingPayment)
-        ->and(OrderPayment::query()->count())->toBe(0);
+        ->and(Invoice::query()->count())->toBe(0);
 });
 
 test('a later successful attempt clears the previous payment error', function () {
@@ -360,7 +372,7 @@ test('losing orders.edit after the dialog opened is refused and logged, and the 
         ->once();
 
     expect($order->fresh()->payment_status)->toBe(PaymentStatus::PendingPayment)
-        ->and(OrderPayment::query()->count())->toBe(0);
+        ->and(Invoice::query()->count())->toBe(0);
 });
 
 test('a view-only actor forging showMarkPaidConfirm and markAsPaid is refused and the refusal is logged exactly once', function () {
@@ -381,7 +393,7 @@ test('a view-only actor forging showMarkPaidConfirm and markAsPaid is refused an
         ->once();
 
     expect($order->fresh()->payment_status)->toBe(PaymentStatus::PendingPayment)
-        ->and(OrderPayment::query()->count())->toBe(0);
+        ->and(Invoice::query()->count())->toBe(0);
 });
 
 test('rendering the detail logs no refusal, for a view-only actor and for an edit actor alike', function (array $permissions) {
@@ -412,7 +424,7 @@ test('with no bank-transfer payment method the request fails with ModelNotFoundE
 
     expect(fn () => $component->call('markAsPaid'))->toThrow(ModelNotFoundException::class)
         ->and($order->fresh()->payment_status)->toBe(PaymentStatus::PendingPayment)
-        ->and(OrderPayment::query()->count())->toBe(0);
+        ->and(Invoice::query()->count())->toBe(0);
 });
 
 test('the only new public property is the dialog bool, and no public property can change the payment method or type', function () {
@@ -434,7 +446,7 @@ test('the only new public property is the dialog bool, and no public property ca
 // ---------------------------------------------------------------------------------------------
 
 test('a Spanish administrator gets the button on the page in Spanish', function () {
-    $this->actingAs(MarkAsPaidUi::actor(['orders.view', 'orders.edit'], 'es'));
+    $this->actingAs(MarkAsPaidUi::actor(['orders.view', 'orders.edit', 'invoices.collect', 'invoices.create'], 'es'));
     $order = markPaidShowPending();
 
     $html = $this->get(route('orders.show', $order))->assertOk()->getContent();
@@ -445,7 +457,7 @@ test('a Spanish administrator gets the button on the page in Spanish', function 
 });
 
 test('a Spanish administrator gets the dialog, the toast, the payment line and a refusal from the Spanish lang file', function () {
-    $actor = MarkAsPaidUi::actor(['orders.view', 'orders.edit'], 'es');
+    $actor = MarkAsPaidUi::actor(['orders.view', 'orders.edit', 'invoices.collect', 'invoices.create'], 'es');
     $this->actingAs($actor);
     // Livewire::test() runs without middleware, so SetUiLocale never executes: apply the locale it would.
     app()->setLocale($actor->ui_locale);
@@ -455,9 +467,11 @@ test('a Spanish administrator gets the dialog, the toast, the payment line and a
     $dialog = MarkAsPaidUi::dialog($component->html());
 
     expect($dialog)->toContain('¿Marcar este pedido como pagado?')
-        ->toContain('Esto registra que el pedido ORD-ES-1 se pagó por transferencia bancaria.')
-        ->toContain('Importe recibido')
-        ->not->toContain('Amount received');
+        ->toContain('Esto marca como cobradas por transferencia bancaria todas las facturas pendientes de cobro del pedido ORD-ES-1. No se puede deshacer desde aquí.')
+        ->toContain('Importe pendiente')
+        ->toContain('Primero se emitirá una factura por el importe aún no facturado.')
+        ->not->toContain('Amount due')
+        ->not->toContain('Importe recibido');
 
     $component->call('markAsPaid');
     markPaidShowToast($component, 'success', 'Pedido ORD-ES-1 marcado como pagado.');
@@ -480,3 +494,22 @@ test('dismissing the dialog is renderless so it cannot wipe the payment error a 
 
     expect($attributes)->toHaveCount(1);
 });
+
+// ---------------------------------------------------------------------------------------------
+// State-aware success toast (FD-15)
+// ---------------------------------------------------------------------------------------------
+
+test('a settled pending order that ends in a refund state toasts the settled message with the derived status label, never the paid message (T-5, FD-15)', function (string $arrangement, string $statusValue) {
+    markPaidShowEditor();
+    $order = $arrangement === 'partial' ? Shortcut::situation(10) : Shortcut::situationTenFullyRefunded();
+
+    $component = Livewire::test(Show::class, ['order' => $order])->call('confirmMarkAsPaid')->call('markAsPaid');
+
+    markPaidShowToast($component, 'success', __('orders.payment.settled', ['number' => $order->order_number, 'status' => __('orders.payment_statuses.'.$statusValue)]));
+    $component->assertNotDispatched('toast-show', dataset: ['variant' => 'success'], slots: ['text' => __('orders.payment.marked', ['number' => $order->order_number])]);
+
+    expect($order->fresh()->payment_status->value)->toBe($statusValue);
+})->with([
+    'some lines refunded' => ['partial', 'partially_refunded'],
+    'every line refunded, shipping left' => ['full', 'refunded'],
+]);

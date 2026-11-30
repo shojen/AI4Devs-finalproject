@@ -13,11 +13,13 @@ use App\Concerns\ResolvesFlagReasonLabel;
 use App\Enums\OrderPaymentType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethodCode;
+use App\Enums\PaymentStatus;
 use App\Enums\ProductStatus;
 use App\Exceptions\OrderCancellationBlockedException;
 use App\Exceptions\OrderNotEditableException;
 use App\Exceptions\OrderStatusRegressionRequiresConfirmationException;
 use App\Models\Customer;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PaymentMethod;
@@ -64,6 +66,7 @@ use LogicException;
  * @property-read bool $canRefund
  * @property-read bool $isRefundable
  * @property-read bool $canMarkPaid
+ * @property-read bool $needsInvoiceToMarkAsPaid
  * @property-read array<int, array{value: string, label: string}> $statusOptions
  * @property-read array<int, array{id: string, name: string, sku: string}> $productOptions
  * @property-read bool $productCatalogTruncated
@@ -211,7 +214,8 @@ class Show extends Component
     public function order(): Order
     {
         return Order::query()
-            ->with(['customer' => fn ($query) => $query->withTrashed(), 'items', 'paymentMethod', 'salesRegion', 'shippingRate', 'payment.recordedBy'])
+            ->with(['customer' => fn ($query) => $query->withTrashed(), 'items', 'paymentMethod', 'salesRegion', 'shippingRate', 'payment.recordedBy', 'latestCollectedInvoice.collectedBy', 'latestCollectedInvoice.collectionPaymentMethod'])
+            ->withSum('invoices', 'total')
             ->findOrFail($this->orderId);
     }
 
@@ -300,13 +304,30 @@ class Show extends Component
     }
 
     /**
-     * Story 0085 -- the "Mark as paid" control: the payment STATE (`Order::isAwaitingPayment()`, the one
+     * Story 0106a -- does marking the order as paid have to issue an invoice first? Loads the invoice-total
+     * aggregate only when the memoised order lacks it (a refused line-item action `refresh()`es the instance
+     * and drops it), so the view and `canMarkPaid` never trip the model's LogicException.
+     */
+    #[Computed]
+    public function needsInvoiceToMarkAsPaid(): bool
+    {
+        if (! array_key_exists('invoices_sum_total', $this->order->getAttributes())) {
+            $this->order->loadSum('invoices', 'total');
+        }
+
+        return $this->order->needsInvoiceToMarkAsPaid();
+    }
+
+    /**
+     * Story 0085 / 0106a -- the "Mark as paid" control: the payment STATE (`Order::isAwaitingPayment()`, the one
      * rule 0084's action also refuses on) and the `markPaid` permission. Absent from the DOM when false.
      */
     #[Computed]
     public function canMarkPaid(): bool
     {
-        return $this->order->isAwaitingPayment() && Gate::allows('markPaid', $this->order);
+        return $this->order->canMarkAsPaid()
+            && Gate::allows('markPaid', $this->order)
+            && (! $this->needsInvoiceToMarkAsPaid || Gate::allows('create', Invoice::class));
     }
 
     /**
@@ -1093,7 +1114,7 @@ class Show extends Component
         $paymentMethod = PaymentMethod::query()->where('code', PaymentMethodCode::BankTransfer)->firstOrFail();
 
         try {
-            $markOrderAsPaid($this->order, $paymentMethod, OrderPaymentType::Transfer);
+            $marked = $markOrderAsPaid($this->order, $paymentMethod, OrderPaymentType::Transfer);
         } catch (ValidationException $exception) {
             $this->showMarkPaidConfirm = false;
             $this->refreshOrderState();
@@ -1107,7 +1128,9 @@ class Show extends Component
         $this->showMarkPaidConfirm = false;
         $this->refreshOrderState();
 
-        Flux::toast(variant: 'success', text: __('orders.payment.marked', ['number' => $number]));
+        Flux::toast(variant: 'success', text: $marked->payment_status === PaymentStatus::Paid
+            ? __('orders.payment.marked', ['number' => $number])
+            : __('orders.payment.settled', ['number' => $number, 'status' => __('orders.payment_statuses.'.$marked->payment_status->value)]));
     }
 
     // ---------------------------------------------------------------------
@@ -1202,6 +1225,7 @@ class Show extends Component
             $this->canCancel,
             $this->isRefundable,
             $this->canMarkPaid,
+            $this->needsInvoiceToMarkAsPaid,
             $this->statusOptions,
             $this->productOptions,
             $this->productCatalogTruncated,

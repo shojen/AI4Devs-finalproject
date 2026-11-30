@@ -9,19 +9,50 @@
 // are rebuilt inside the closure so a retry starts from a clean state. Never networkidle.
 
 use App\Enums\PaymentStatus;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\OrderPayment;
 use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\StoreLanguageSeeder;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Invoicing;
 use Tests\Support\Orders\MarkAsPaidUi;
 
 beforeEach(function () {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     $this->seed(RolePermissionSeeder::class);
-    // A non-Super-Admin holding orders.edit (mark as paid) and orders.refund (so the refund control is
-    // offered once the order is paid).
-    $this->actingAs(MarkAsPaidUi::actor(['orders.view', 'orders.edit', 'orders.refund']));
+    // Story 0106a: the shortcut issues an invoice and collects it, so the arrangement has complete issuer
+    // settings and the default store language, and the actor holds orders.edit + invoices.collect +
+    // invoices.create (plus orders.refund, so the refund control is offered once the order is paid).
+    $this->seed(StoreLanguageSeeder::class);
+    Invoicing::defaultStoreLanguage('en');
+    Invoicing::settings();
+    $this->actingAs(MarkAsPaidUi::actor(['orders.view', 'orders.edit', 'orders.refund', 'invoices.collect', 'invoices.create']));
 });
+
+/**
+ * Clear the previous attempt's orders, payments and invoices (a retry re-runs the arrangement; invoices
+ * restrict deleting their order, so they go first).
+ */
+function markPaidBrowserReset(): void
+{
+    foreach (['invoice_deliveries', 'invoice_lines', 'invoices'] as $table) {
+        DB::table($table)->delete();
+    }
+
+    OrderPayment::query()->delete();
+    Order::query()->delete();
+}
+
+/**
+ * A pending-payment order whose single untaxed line makes `total` the amount due, with the billing data an
+ * invoice needs.
+ */
+function markPaidBrowserOrder(string $number, string $amount, string $createdAt): Order
+{
+    return Invoicing::order([['Browser item', 'BRW-1', 1, $amount]], null, '0.00', ['order_number' => $number, 'created_at' => $createdAt]);
+}
 
 /**
  * Three pending-payment orders, oldest first: the list renders C, B, A, so B is the SECOND row.
@@ -31,15 +62,15 @@ beforeEach(function () {
 function markPaidBrowserThreeOrders(): array
 {
     return [
-        Order::factory()->create(['order_number' => 'ORD-AAA-111', 'total' => '11.11', 'created_at' => '2026-03-01 09:00:00']),
-        Order::factory()->create(['order_number' => 'ORD-BBB-222', 'total' => '22.22', 'created_at' => '2026-03-02 09:00:00']),
-        Order::factory()->create(['order_number' => 'ORD-CCC-333', 'total' => '33.33', 'created_at' => '2026-03-03 09:00:00']),
+        markPaidBrowserOrder('ORD-AAA-111', '11.11', '2026-03-01 09:00:00'),
+        markPaidBrowserOrder('ORD-BBB-222', '22.22', '2026-03-02 09:00:00'),
+        markPaidBrowserOrder('ORD-CCC-333', '33.33', '2026-03-03 09:00:00'),
     ];
 }
 
 test('the list dialog names the clicked row, and Escape closes it without paying anything', function () {
     retry(3, function () {
-        Order::query()->delete();
+        markPaidBrowserReset();
         [$a, $b, $c] = markPaidBrowserThreeOrders();
 
         visit('/orders')
@@ -47,7 +78,9 @@ test('the list dialog names the clicked row, and Escape closes it without paying
             ->click('@mark-as-paid-'.$b->id)
             ->assertVisible('@confirm-dialog-mark-as-paid')
             ->assertSeeIn('@confirm-dialog-mark-as-paid', 'ORD-BBB-222')
+            ->assertSeeIn('@confirm-dialog-mark-as-paid', __('orders.payment.dialog_amount_due'))
             ->assertSeeIn('@confirm-dialog-mark-as-paid', '€ 22.22')
+            ->assertSeeIn('@confirm-dialog-mark-as-paid', __('orders.payment.dialog_issue_notice'))
             ->keys('@confirm-dialog-mark-as-paid-dismiss', 'Escape')
             ->assertMissing('@confirm-dialog-mark-as-paid')
             ->assertNoJavaScriptErrors();
@@ -61,7 +94,7 @@ test('the list dialog names the clicked row, and Escape closes it without paying
 
 test('confirming on the list flips only that row to paid in place', function () {
     retry(3, function () {
-        Order::query()->delete();
+        markPaidBrowserReset();
         [$a, $b, $c] = markPaidBrowserThreeOrders();
 
         $page = visit('/orders')->assertNoJavaScriptErrors();
@@ -84,15 +117,16 @@ test('confirming on the list flips only that row to paid in place', function () 
         expect($b->fresh()->payment_status)->toBe(PaymentStatus::Paid)
             ->and($a->fresh()->payment_status)->toBe(PaymentStatus::PendingPayment)
             ->and($c->fresh()->payment_status)->toBe(PaymentStatus::PendingPayment)
-            ->and(OrderPayment::query()->where('order_id', $b->id)->count())->toBe(1);
+            ->and($b->fresh()->collected_amount)->toBe('22.22')
+            ->and(Invoice::query()->where('order_id', $b->id)->count())->toBe(1)
+            ->and(Invoice::query()->where('order_id', '!=', $b->id)->count())->toBe(0);
     }, 250);
 });
 
 test('confirming on the detail shows the payment info and the refund control without navigating', function () {
     retry(3, function () {
-        Order::query()->delete();
-        OrderPayment::query()->delete();
-        $order = Order::factory()->withItems(1)->create(['order_number' => 'ORD-DET-444']);
+        markPaidBrowserReset();
+        $order = markPaidBrowserOrder('ORD-DET-444', '50.00', '2026-03-04 09:00:00');
 
         visit('/orders/'.$order->id)
             ->assertNoJavaScriptErrors()
@@ -100,6 +134,8 @@ test('confirming on the detail shows the payment info and the refund control wit
             ->assertMissing('@record-refund')
             ->click('@mark-as-paid')
             ->assertVisible('@confirm-dialog-mark-as-paid')
+            ->assertSeeIn('@confirm-dialog-mark-as-paid', __('orders.payment.dialog_amount_due'))
+            ->assertSeeIn('@confirm-dialog-mark-as-paid', '€ 50.00')
             ->click('@confirm-dialog-mark-as-paid-confirm')
             ->assertVisible('@payment-info')
             ->assertVisible('@record-refund')
@@ -109,15 +145,15 @@ test('confirming on the detail shows the payment info and the refund control wit
             ->assertNoJavaScriptErrors();
 
         expect($order->fresh()->payment_status)->toBe(PaymentStatus::Paid)
-            ->and(OrderPayment::query()->where('order_id', $order->id)->count())->toBe(1);
+            ->and($order->fresh()->collected_amount)->toBe('50.00')
+            ->and(Invoice::query()->where('order_id', $order->id)->count())->toBe(1);
     }, 250);
 });
 
 test('confirming on a stale page shows the already-paid message instead of an error page', function () {
     retry(3, function () {
-        Order::query()->delete();
-        OrderPayment::query()->delete();
-        $order = Order::factory()->withItems(1)->create(['order_number' => 'ORD-STALE-555']);
+        markPaidBrowserReset();
+        $order = markPaidBrowserOrder('ORD-STALE-555', '50.00', '2026-03-04 09:00:00');
 
         $page = visit('/orders/'.$order->id)
             ->assertNoJavaScriptErrors();
@@ -144,9 +180,8 @@ test('confirming on a stale page shows the already-paid message instead of an er
 
 test('cancelling the dialog on the detail closes it without paying the order', function () {
     retry(3, function () {
-        Order::query()->delete();
-        OrderPayment::query()->delete();
-        $order = Order::factory()->withItems(1)->create(['order_number' => 'ORD-CANCEL-666']);
+        markPaidBrowserReset();
+        $order = markPaidBrowserOrder('ORD-CANCEL-666', '50.00', '2026-03-04 09:00:00');
 
         visit('/orders/'.$order->id)
             ->assertNoJavaScriptErrors()

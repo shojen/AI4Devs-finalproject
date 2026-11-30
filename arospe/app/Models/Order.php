@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Actions\Orders\ToNumericString;
+use App\Enums\OrderPaymentType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use Database\Factories\OrderFactory;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 /**
  * An order: a customer plus one or more priced line items, with the price
@@ -327,5 +329,70 @@ class Order extends Model
     {
         return in_array($this->payment_status, [PaymentStatus::PendingPayment, PaymentStatus::PartiallyPaid], true)
             && $this->status !== OrderStatus::Cancelled;
+    }
+
+    /**
+     * Can the "Mark as paid" shortcut run on this order, as far as its stored state goes (story 0106a, FD-8)?
+     *
+     * Awaiting payment, something still owed and not out of date; stored columns only, no query. A pending
+     * order with refunds recorded is offered on purpose. Says nothing about the ACTOR.
+     */
+    public function canMarkAsPaid(): bool
+    {
+        return $this->isAwaitingPayment()
+            && bccomp(app(ToNumericString::class)($this->debt()), '0.00', 2) > 0
+            && ! $this->isInvoiceOutOfDate();
+    }
+
+    /**
+     * Must the shortcut issue an invoice first, i.e. is some billable amount not yet invoiced (story 0106a, FD-8)?
+     *
+     * Reads the pre-loaded `invoices_sum_total` aggregate (`loadSum('invoices', 'total')` or `withSum`); a null
+     * sum counts as 0.00. No query of its own.
+     *
+     * @throws LogicException when the aggregate was not loaded
+     */
+    public function needsInvoiceToMarkAsPaid(): bool
+    {
+        if (! array_key_exists('invoices_sum_total', $this->attributes)) {
+            throw new LogicException('Load the invoice total aggregate (withSum/loadSum of invoices.total) before asking whether an invoice is needed.');
+        }
+
+        $toNumeric = app(ToNumericString::class);
+        $invoiced = $this->attributes['invoices_sum_total'] === null ? '0.00' : $toNumeric((string) $this->attributes['invoices_sum_total']);
+
+        return bccomp(bcsub($toNumeric($this->billableAmount()), $invoiced, 2), '0.00', 2) > 0;
+    }
+
+    /**
+     * The data of the order detail's payment line (story 0106a, FD-10): the latest collected invoice, falling
+     * back to the legacy `order_payments` row; null when neither exists.
+     *
+     * `invoices.collection_type` is NULL on carried-over collections, so the type label falls back to the
+     * collection payment method's label (and to an empty string when even that is missing). Reads the loaded
+     * `latestCollectedInvoice` / `payment` relations.
+     *
+     * @return array{at: Carbon, type: string, collector: string|null, partial: bool}|null
+     */
+    public function paymentLine(): ?array
+    {
+        $invoice = $this->latestCollectedInvoice;
+        $legacy = $invoice === null ? $this->payment : null;
+
+        if ($invoice === null && $legacy === null) {
+            return null;
+        }
+
+        $partial = in_array($this->payment_status, [PaymentStatus::PendingPayment, PaymentStatus::PartiallyPaid], true);
+
+        if ($invoice !== null) {
+            $type = OrderPaymentType::tryFrom((string) $invoice->collection_type)?->label()
+                ?? $invoice->collectionPaymentMethod?->code->label()
+                ?? '';
+
+            return ['at' => $invoice->collected_at, 'type' => $type, 'collector' => $invoice->collectedBy?->name, 'partial' => $partial];
+        }
+
+        return ['at' => $legacy->paid_at, 'type' => $legacy->type->label(), 'collector' => $legacy->recordedBy?->name, 'partial' => $partial];
     }
 }

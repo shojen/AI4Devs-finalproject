@@ -37,16 +37,17 @@ test('the orders.payment keys exist in both locales, are non-empty and interpola
         ->and($message)->not->toContain(':');
 })->with(function () {
     foreach (['en', 'es'] as $locale) {
-        foreach (['payment.already_paid', 'payment.cancelled_blocked', 'payment.types.transfer', 'payment.types.card', 'payment.types.paypal'] as $key) {
+        foreach (['payment.already_paid', 'payment.cancelled_blocked', 'payment.out_of_date', 'payment.refunded_blocked', 'payment.types.transfer', 'payment.types.card', 'payment.types.paypal'] as $key) {
             yield "$locale $key" => [$locale, $key];
         }
     }
 });
 
-test('the two orders.payment refusal messages differ within each locale', function (string $locale) {
+test('the four orders.payment refusal messages differ from each other within each locale', function (string $locale) {
     $messages = require lang_path($locale.'/orders.php');
+    $refusals = array_map(fn (string $key): string => Arr::get($messages, 'payment.'.$key), ['already_paid', 'cancelled_blocked', 'out_of_date', 'refunded_blocked']);
 
-    expect(Arr::get($messages, 'payment.already_paid'))->not->toBe(Arr::get($messages, 'payment.cancelled_blocked'));
+    expect(array_unique($refusals))->toHaveCount(4);
 })->with(['en', 'es']);
 
 test('the three orders.payment.types labels differ from each other within each locale', function (string $locale) {
@@ -62,8 +63,12 @@ test('the three orders.payment.types labels differ from each other within each l
 dataset('mark_as_paid_copy_keys', [
     'payment.action' => ['payment.action', []],
     'payment.dialog_heading' => ['payment.dialog_heading', []],
-    'payment.dialog_body' => ['payment.dialog_body', ['number']],
-    'payment.dialog_amount' => ['payment.dialog_amount', []],
+    'payment.dialog_body_collect' => ['payment.dialog_body_collect', ['number']],
+    'payment.dialog_amount_due' => ['payment.dialog_amount_due', []],
+    'payment.dialog_issue_notice' => ['payment.dialog_issue_notice', []],
+    'payment.settled' => ['payment.settled', ['number', 'status']],
+    'payment.info_partial' => ['payment.info_partial', ['date', 'type']],
+    'payment.info_partial_by' => ['payment.info_partial_by', ['date', 'type', 'user']],
     'payment.dialog_confirm' => ['payment.dialog_confirm', []],
     'payment.dialog_dismiss' => ['payment.dialog_dismiss', []],
     'payment.marked' => ['payment.marked', ['number']],
@@ -94,9 +99,38 @@ test('each mark-as-paid copy key is translated, not copied, between en and es', 
 
     expect($en)->toBeString()->and($es)->toBeString()->and($es)->not->toBe($en);
 })->with([
-    'payment.action', 'payment.dialog_heading', 'payment.dialog_body', 'payment.dialog_amount', 'payment.dialog_confirm',
-    'payment.dialog_dismiss', 'payment.marked', 'payment.info', 'payment.info_by', 'payment.not_found',
+    'payment.action', 'payment.dialog_heading', 'payment.dialog_body_collect', 'payment.dialog_amount_due', 'payment.dialog_issue_notice',
+    'payment.dialog_confirm', 'payment.dialog_dismiss', 'payment.marked', 'payment.settled', 'payment.info', 'payment.info_by',
+    'payment.info_partial', 'payment.info_partial_by', 'payment.not_found', 'payment.out_of_date', 'payment.refunded_blocked',
 ]);
+
+// Story 0106a (T-33, FD-14) -- the keys the shortcut removed are gone from both locales, `payment.nothing_outstanding` was
+// never added, and no view or class still references a removed key (a dead key would keep this parity test meaningless).
+test('the removed orders.payment keys do not exist in either locale and nothing under app/ or resources/views references them', function (string $key) {
+    foreach (['en', 'es'] as $locale) {
+        expect(Arr::has(require lang_path($locale.'/orders.php'), $key))->toBeFalse("$locale still has $key");
+    }
+
+    $pattern = '/orders\.'.preg_quote($key, '/').'[\'"]/';
+
+    foreach ([app_path(), resource_path('views')] as $root) {
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
+            if (! in_array($file->getExtension(), ['php'], true)) {
+                continue;
+            }
+
+            expect(preg_match($pattern, (string) file_get_contents($file->getPathname())))->toBe(0, $file->getPathname().' references orders.'.$key);
+        }
+    }
+})->with(['payment.dialog_body', 'payment.dialog_amount', 'payment.nothing_outstanding']);
+
+test('the dashboard income_hint is translated and says income is counted once invoices are collected (FD-12)', function () {
+    $en = Arr::get(require lang_path('en/dashboard.php'), 'sales.kpi.income_hint');
+    $es = Arr::get(require lang_path('es/dashboard.php'), 'sales.kpi.income_hint');
+
+    expect($en)->toBe('Income is counted once invoices are collected')
+        ->and($es)->toBeString()->not->toBe($en)->toContain('factura');
+});
 
 // Story 0106 -- the new payment status label exists in both locales.
 test('the partially_paid payment status label exists in both locales and differs from the other labels', function (string $locale) {

@@ -57,7 +57,7 @@ return [
             'income_definition' => 'Money actually collected in the period, net of refunds.',
             'orders_definition' => 'Number of orders placed in the period.',
             'collected' => 'Collected: :percent% of sales',
-            'income_hint' => 'Income is counted once orders are paid',
+            'income_hint' => 'Income is counted once invoices are collected',
         ],
         'filters_label' => 'Sales overview filters',
         'granularity' => [

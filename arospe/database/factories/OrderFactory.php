@@ -7,6 +7,7 @@ use App\Enums\OrderPaymentType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Models\PaymentMethod;
@@ -128,6 +129,28 @@ class OrderFactory extends Factory
                 'type' => OrderPaymentType::Transfer,
                 'paid_at' => $order->created_at ?? now(),
             ]);
+        });
+    }
+
+    /**
+     * Indicate that the order has been paid through an invoice (story 0106a): `payment_status` Paid,
+     * `collected_amount` = total - refunded_amount, and exactly one collected standard invoice for that amount,
+     * with no `order_payments` row.
+     */
+    public function paidViaInvoice(): static
+    {
+        return $this->state(fn (): array => [
+            'payment_status' => PaymentStatus::Paid,
+        ])->afterCreating(function (Order $order): void {
+            $amount = bcsub(
+                app(ToNumericString::class)($order->total),
+                app(ToNumericString::class)($order->refunded_amount ?? '0.00'),
+                2,
+            );
+
+            $order->forceFill(['collected_amount' => $amount])->save();
+
+            Invoice::factory()->standard()->forOrder($order)->collected()->create(['total' => $amount]);
         });
     }
 

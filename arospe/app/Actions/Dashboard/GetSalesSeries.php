@@ -5,7 +5,6 @@ namespace App\Actions\Dashboard;
 use App\Actions\Auth\LogRefusedPrivilegedAttempt;
 use App\Actions\Orders\ToNumericString;
 use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
 use App\Enums\SalesGranularity;
 use App\Models\Order;
 use Carbon\CarbonImmutable;
@@ -23,17 +22,14 @@ use Illuminate\Support\Facades\DB;
  *
  * - Sales: `SUM(total)` of the orders whose status is in `$statuses` -- gross (tax and shipping
  *   included, refunds NOT netted), unpaid orders counted.
- * - Real income: `SUM(total - refunded_amount)` of those orders that are also `paid` or
- *   `partially_refunded` and not cancelled -- money actually collected, net of refunds. A cancelled
- *   order never counts, even when `cancelled` is among the statuses.
+ * - Real income (story 0106a): `SUM(collected_amount)` of those orders that are not cancelled -- the money
+ *   actually collected through invoices (collections of pending and partially paid orders count; refund
+ *   correctives of story 0107 will lower it). For every legacy-shaped order `collected_amount` equals the old
+ *   `total - refunded_amount`, so past reports do not move. A cancelled order never counts, even when
+ *   `cancelled` is among the statuses.
  *
- * Both are bucketed by `orders.created_at`, so income is attributed to the order's creation day
- * even though `order_payments.paid_at` (story 0084) now records when the payment was made; switching
- * the bucketing to it is a separate follow-up. Known limitations, accepted: (a) `refunded_amount` is
- * merchandise-only, so a partially refunded order would overstate income by the tax/shipping share
- * of the refund -- unobservable today, tax and shipping being 0.00 on every order; (b) `payment_status`
- * only becomes `paid` through `App\Actions\Orders\MarkOrderAsPaid`, so Real income reads 0 until an
- * administrator marks an order as paid.
+ * Both are bucketed by `orders.created_at`, so income is attributed to the order's creation day, not to the
+ * collection date (documented limitation; a follow-up may change it).
  *
  * One aggregate query, grouped by `DATE_FORMAT(created_at, <format>)`; the format string and the
  * enum values are interpolated from closed enums, never from input. Money stays decimal strings
@@ -58,8 +54,6 @@ class GetSalesSeries
         $resolved = ($this->resolveSalesBuckets)($granularity, $from, $to, $statuses);
 
         $format = $granularity->sqlFormat();
-        $paid = PaymentStatus::Paid->value;
-        $partiallyRefunded = PaymentStatus::PartiallyRefunded->value;
         $cancelled = OrderStatus::Cancelled->value;
 
         $rows = Order::query()
@@ -67,7 +61,7 @@ class GetSalesSeries
             ->select([
                 DB::raw("DATE_FORMAT(created_at, '{$format}') AS bucket"),
                 DB::raw('SUM(total) AS sales'),
-                DB::raw("SUM(CASE WHEN payment_status IN ('{$paid}', '{$partiallyRefunded}') AND status <> '{$cancelled}' THEN total - refunded_amount ELSE 0 END) AS income"),
+                DB::raw("SUM(CASE WHEN status <> '{$cancelled}' THEN collected_amount ELSE 0 END) AS income"),
             ])
             ->whereIn('status', array_map(fn (OrderStatus $status): string => $status->value, $resolved['statuses']))
             ->where('created_at', '>=', $resolved['start'])

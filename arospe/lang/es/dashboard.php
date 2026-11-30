@@ -57,7 +57,7 @@ return [
             'income_definition' => 'Dinero realmente cobrado en el periodo, descontando reembolsos.',
             'orders_definition' => 'Número de pedidos realizados en el periodo.',
             'collected' => 'Cobrado: :percent% de las ventas',
-            'income_hint' => 'Los ingresos se cuentan cuando los pedidos se pagan',
+            'income_hint' => 'Los ingresos se cuentan cuando se cobran las facturas',
         ],
         'filters_label' => 'Filtros del resumen de ventas',
         'granularity' => [
