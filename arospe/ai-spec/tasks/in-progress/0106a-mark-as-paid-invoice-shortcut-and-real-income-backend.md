@@ -681,6 +681,9 @@ collected money, including partial collections, without moving past figures.
 - Phase 5 (final code review) **rejected** on 2026-11-30 (code-reviewer, "Phase 5 final code
   review" below): full suite has one genuine failure (R-1); owner approval of the existing-test
   changes is not recorded (R-2). Return to Phase 3.
+- Phase 5 re-review **approved** on 2026-11-30 (code-reviewer, "Phase 5 re-review" below): R-1
+  fixed (`102dccf6`, `2a7b3a7f`), R-2 and N-13 decided by the owner, N-14 fixed; full suite green
+  unscoped at `9a5e7410`. Ready for Phase 6.
 
 ## Owner decisions recorded during Phase 5 (2026-11-30)
 - R-2: the owner approved the changes to existing tests listed in "Existing tests to change" (rewritten in place, none deleted).
@@ -775,6 +778,43 @@ Full suite, unscoped, one pest process at a time on `testing_0106a_mark_as_paid_
 
 **Verdict: REJECTED** — fix R-1 with regression tests and record R-2, then re-run the full suite.
 Re-review is limited to the R-1 diff, the R-2 record and the full-suite counts.
+
+### Phase 5 re-review (code-reviewer, 2026-11-30) — APPROVED, proceed to Phase 6
+
+Scope: `git diff 19878860..9a5e7410` (`102dccf6` fix, `2a7b3a7f` tests, `9a5e7410` owner
+decisions). Read-only; no code changed.
+
+- **R-1 — resolved.** `Show::needsInvoiceToMarkAsPaid` (computed) loads the invoice-total
+  aggregate only when the memoised order lacks it; `canMarkPaid` and the dialog's issue notice read
+  it; `refreshOrderState()` unsets it; the model's `LogicException` (N-5) is kept. The previously
+  failing `ShowLineItemsTest` case is green. In `ShowRefusedWriteRenderTest` only the refused-add
+  test is a true regression test for R-1 (same arrangement as the failing case: `AddOrderItem`
+  `refresh()`es the memoised order, then refuses, and `addLineItem()` does not catch it). The
+  quantity, removal and refund tests pass with or without the fix (`saveQuantity()` /
+  `removeLine()` already call `refreshOrderState()` on a refusal; `RecordRefund` refuses before
+  touching the caller's instance), so they are regression guards only. My earlier "very likely
+  affected" note on those two paths was wrong.
+- **R-2, N-13 — closed** by the owner decisions recorded above.
+- **N-14 — resolved** (the payment-line Blade comment now describes FD-10).
+- Pint unscoped: passed, no file rewritten. Larastan level 7 (`--memory-limit=-1`): 0 errors.
+
+Full suite at `9a5e7410`, unscoped, one pest process at a time on
+`testing_0106a_mark_as_paid_invoice_shortcut_and_real_inc` (Orders re-split to include the new file):
+
+| Chunk | Scope | Result |
+| --- | --- | --- |
+| A1 | Unit, Policies, Customers, InvoiceSettings | 1133 passed |
+| A2 | ProductCategories, StoreLanguages, Auth, Shipping, Seeders | 580 passed |
+| A3 | the 19 remaining small Feature folders + DashboardTest.php | 889 passed |
+| B1 | Dashboard | 615 passed, 5 todo (pre-existing) |
+| B2 | Models, Users | 456 passed |
+| C1-C3 | Blog | 420 + 436 + 338 passed |
+| D1-D3 | Products | 255 + 262 + 239 passed |
+| E1-E3 | Invoices | 328 + 311 + 273 passed, 2 skipped (opt-in PDF E2E, pre-existing) |
+| F1-F4 | Orders | 406 + 405 + 333 + 284 passed |
+| G1-G2 | Browser | 209 + 132 passed, 3 skipped (GalleryTest, pre-existing) |
+
+No failure. **Verdict: APPROVED** — proceed to Phase 6 (docs-keeper: the N-15 items).
 
 ## Phase 4 security audit (appsec-auditor, 2026-11-30) — REJECTED, return to Phase 3
 
