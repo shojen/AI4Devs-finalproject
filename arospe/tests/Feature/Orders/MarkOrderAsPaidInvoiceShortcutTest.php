@@ -467,3 +467,13 @@ test('a refused mark raises exactly one error key, payment_status, whatever the 
 
     expect(array_keys(Collecting::errors(fn () => Shortcut::run($order))))->toBe(['payment_status']);
 })->with(['issuer incomplete', 'number collision', 'validation in the collection']);
+
+test('with nothing to invoice and no uncollected invoice under the lock the mark is refused as already paid and nothing changes (S-3)', function () {
+    $order = Invoicing::thousandOrder();
+    Collecting::invoice($order, '1000.00', true);
+    $order = $order->fresh();
+    $before = Collecting::snapshot($order);
+
+    expect(Collecting::errors(fn () => Shortcut::run($order)))->toBe(['payment_status' => [__('orders.payment.already_paid')]])
+        ->and(Collecting::snapshot($order))->toBe($before);
+});

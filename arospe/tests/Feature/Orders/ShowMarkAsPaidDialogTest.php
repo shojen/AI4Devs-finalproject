@@ -13,6 +13,7 @@ use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\Support\Invoices\Collecting;
@@ -178,4 +179,15 @@ test('an order with neither a collected invoice nor a legacy payment shows no pa
     $order = Shortcut::situation(3);
 
     expect(OrdersUi::present(Livewire::test(Show::class, ['order' => $order])->html(), 'payment-info'))->toBeFalse();
+});
+
+test('a carried-over collection with a null collection_type renders the detail page and its payment line with the payment method label (S-1)', function () {
+    showDialogActor();
+    $order = Invoicing::thousandOrder(['payment_status' => PaymentStatus::Paid, 'collected_amount' => '1000.00']);
+    $invoice = Collecting::invoice($order, '1000.00', true, ['collection_carried_over' => true, 'collected_by' => null, 'collected_at' => '2026-02-03 11:15:00']);
+    DB::table('invoices')->where('id', $invoice->id)->update(['collection_type' => null]);
+
+    $html = Livewire::test(Show::class, ['order' => $order->fresh()])->assertOk()->html();
+
+    expect(MarkAsPaidUi::text($html, 'payment-info'))->toBe('Paid on 03/02/2026 11:15 (Bank transfer)');
 });
