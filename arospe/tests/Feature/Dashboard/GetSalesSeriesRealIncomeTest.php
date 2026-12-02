@@ -168,7 +168,7 @@ test('the status filter drops the excluded statuses and a partially paid order c
 
 // T-21
 test('Real income reads the stored collected_amount, not total - refunded_amount: a refund after collection leaves it as stored (T-21)', function () {
-    // 0107's correctives will lower collected_amount; until then income equals whatever is stored, never a derived value.
+    // Story 0107's correctives lower collected_amount through SyncOrderCollection; income always equals whatever is stored, never a derived value.
     realIncomeOrder('2026-05-01 10:00:00', '1000.00', PaymentStatus::PartiallyRefunded, '700.00', OrderStatus::Delivered, '100.00');
 
     expect(realIncomeSeries()['totalIncome'])->toBe('700.00');

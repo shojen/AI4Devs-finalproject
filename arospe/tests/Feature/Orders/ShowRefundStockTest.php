@@ -16,6 +16,7 @@ use Database\Seeders\RolePermissionSeeder;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Correcting;
 use Tests\Support\Orders\OrdersUi;
 
 beforeEach(function () {
@@ -33,12 +34,16 @@ function refundStockOrder(int $mugQuantity = 4, int $plateQuantity = 3): array
     $mugProduct = Product::factory()->create(['stock' => 10, 'price' => '10.00']);
     $plateProduct = Product::factory()->create(['stock' => 10, 'price' => '10.00']);
 
+    $mug = OrderItem::factory()->for($order)->state(['product_id' => $mugProduct->id])->create(['quantity' => $mugQuantity]);
+    $plate = OrderItem::factory()->for($order)->state(['product_id' => $plateProduct->id])->create(['quantity' => $plateQuantity]);
+    Correcting::settleLegacyGoods($order);
+
     return [
         'order' => $order,
         'mugProduct' => $mugProduct,
         'plateProduct' => $plateProduct,
-        'mug' => OrderItem::factory()->for($order)->state(['product_id' => $mugProduct->id])->create(['quantity' => $mugQuantity]),
-        'plate' => OrderItem::factory()->for($order)->state(['product_id' => $plateProduct->id])->create(['quantity' => $plateQuantity]),
+        'mug' => $mug,
+        'plate' => $plate,
     ];
 }
 

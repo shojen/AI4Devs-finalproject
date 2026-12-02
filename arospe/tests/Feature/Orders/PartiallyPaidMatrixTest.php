@@ -131,11 +131,13 @@ test('isAwaitingPayment is true for pending payment and partially paid, false on
     'refunded' => ['refunded', OrderStatus::Pending, false],
 ]);
 
-test('refund and manual cancellation predicates are unchanged by story 0106: they ship in 0107 (FD-11)', function () {
+test('a partially paid order is refundable and a partially refunded one is cancellable only with nothing collected (0107, U-11, U-12)', function () {
     $partiallyPaid = Order::factory()->partiallyPaid()->create(['status' => OrderStatus::Pending]);
-    $partiallyRefunded = Order::factory()->create(['status' => OrderStatus::Pending, 'payment_status' => PaymentStatus::PartiallyRefunded]);
+    $partiallyRefundedCollected = Order::factory()->create(['status' => OrderStatus::Pending, 'payment_status' => PaymentStatus::PartiallyRefunded, 'collected_amount' => '50.00']);
+    $partiallyRefundedEmpty = Order::factory()->create(['status' => OrderStatus::Pending, 'payment_status' => PaymentStatus::PartiallyRefunded, 'collected_amount' => '0.00']);
 
-    expect($partiallyPaid->isRefundable())->toBeFalse()
-        ->and($partiallyRefunded->isManuallyCancellable())->toBeFalse()
+    expect($partiallyPaid->isRefundable())->toBeTrue()
+        ->and($partiallyRefundedCollected->isManuallyCancellable())->toBeFalse()
+        ->and($partiallyRefundedEmpty->isManuallyCancellable())->toBeTrue()
         ->and($partiallyPaid->isManuallyCancellable())->toBeTrue();
 });

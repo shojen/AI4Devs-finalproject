@@ -68,6 +68,8 @@ return [
 
     'lines' => [
         'payment_on_account' => 'Pago a cuenta del pedido :number',
+        'refund_on_order' => 'Reembolso del pedido :number',
+        'order_cancelled' => 'Cancelación del pedido :number',
     ],
 
     // Story 0105: texto de la notificación cuando falla la facturación automática de un pedido nuevo.

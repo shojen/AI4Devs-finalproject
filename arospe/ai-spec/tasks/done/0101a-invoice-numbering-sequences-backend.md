@@ -6,7 +6,7 @@
 > `InvoiceSettingPolicy`). Dependents: [0101b](0101b-issue-standard-invoice-backend.md) (issues
 > standard invoices with these numbers), [0103](0103-invoice-settings-screen-ui.md) (preview and
 > starting counter on the screen),
-> [0107](../0107-corrective-invoice-on-refund-and-cancellation-backend.md) and
+> [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md) and
 > [0108](../0108-regenerate-invoices-after-order-edit-backend.md) (corrective numbers).
 
 ## Description
@@ -382,7 +382,7 @@ settings screen can preview the next numbers and set a starting counter once.
   transaction, adds `UNIQUE(number)`, the collision message and `AssertNumberingFormatIsFree`
   (via `nextCounter()`), and repeats the rollback test with a real insert;
   [0103](0103-invoice-settings-screen-ui.md) calls the preview and the starting counter;
-  [0107](../0107-corrective-invoice-on-refund-and-cancellation-backend.md) /
+  [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md) /
   [0108](../0108-regenerate-invoices-after-order-edit-backend.md) lock both series in one call.
 - Risk: the whole epic's numbering correctness rests on FD-1..FD-3; the concurrency and rollback
   tests are mandatory, not optional.

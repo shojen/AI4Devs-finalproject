@@ -128,4 +128,29 @@ class InvoiceFactory extends Factory
             'order_number' => $order->order_number,
         ]);
     }
+
+    /**
+     * A voided invoice (story 0107): `voided_at` set, as the corrective that zeroes it would leave it.
+     */
+    public function voided(): static
+    {
+        return $this->state(fn (): array => ['voided_at' => now()]);
+    }
+
+    /**
+     * Explicit signed components (story 0107, T-9/T-9a): base, shipping and tax, with `total` their sum.
+     *
+     * @param  numeric-string  $base
+     * @param  numeric-string  $shipping
+     * @param  numeric-string  $tax
+     */
+    public function withAmounts(string $base, string $shipping = '0.00', string $tax = '0.00'): static
+    {
+        return $this->state(fn (): array => [
+            'subtotal' => $base,
+            'shipping_amount' => $shipping,
+            'tax_amount' => $tax,
+            'total' => bcadd(bcadd($base, $shipping, 2), $tax, 2),
+        ]);
+    }
 }

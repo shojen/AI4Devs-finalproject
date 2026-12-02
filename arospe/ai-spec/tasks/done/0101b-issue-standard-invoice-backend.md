@@ -9,7 +9,7 @@
 > [0104](0104-send-invoice-by-email-backend.md),
 > [0105](0105-automatic-invoice-on-order-creation-backend.md),
 > [0106](0106-invoice-collection-order-debt-partially-paid-backend.md),
-> [0107](../0107-corrective-invoice-on-refund-and-cancellation-backend.md),
+> [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md),
 > [0108](../0108-regenerate-invoices-after-order-edit-backend.md),
 > [0110](../0110-billing-section-ui.md).
 
@@ -487,7 +487,7 @@ tables without another migration on `invoices`.
 - Upstream: [0100](0100-invoice-settings-backend.md), [0100a](0100a-customer-tax-id-backend.md),
   [0101a](0101a-invoice-numbering-sequences-backend.md). Downstream: every later invoicing story;
   [0106](0106-invoice-collection-order-debt-partially-paid-backend.md) owns the legacy-order rule
-  and `SyncOrderCollection`; [0107](../0107-corrective-invoice-on-refund-and-cancellation-backend.md)
+  and `SyncOrderCollection`; [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md)
   adds correctives and `invoice_lines.refund_id`;
   [0108](../0108-regenerate-invoices-after-order-edit-backend.md) writes the out-of-date column.
 - Release risk (FD-9, FD-14): between this story and 0107, a refund after invoicing leaves more

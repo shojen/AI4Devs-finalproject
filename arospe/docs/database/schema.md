@@ -40,6 +40,7 @@ erDiagram
     INVOICES ||--o{ INVOICE_DELIVERIES : "invoice_id (restrict)"
     USERS ||--o{ INVOICE_DELIVERIES : "sent_by (restrict, nullable)"
     ORDER_ITEMS |o--o{ INVOICE_LINES : "order_item_id (nullOnDelete)"
+    REFUNDS |o--o{ INVOICE_LINES : "refund_id (restrict, nullable)"
     PRODUCT_MEDIA }o--|| PRODUCTS : product_id
     PRODUCT_MEDIA }o--|| MEDIA : media_id
     PRODUCT_SALES_REGION }o--|| PRODUCTS : product_id
@@ -157,6 +158,7 @@ erDiagram
         uuid id PK
         uuid invoice_id FK
         uuid order_item_id FK
+        uuid refund_id FK
         smallint position
         string kind
         string description
@@ -569,4 +571,4 @@ Split by domain into separate files, per [contracts.md](../contracts/token-and-d
 - For migration authoring conventions (naming, `down()` requirements, real examples), see [database/migrations.md](migrations.md).
 - **UUID (v7) primary keys.** Each table's PK type (`uuid` vs `bigint`) is already visible directly in the ER diagram above, and each per-domain schema file states its own table's status against [ADR 0001](../decisions/0001-uuid-primary-keys.md) at the point that table is documented — so this section no longer restates a consolidated status list. The ADR is the single source of truth for the policy and its full history: which entities it covers, the one named `bigint` exception (`geography_entries`), and every amendment since. The model-side convention (`HasUuids`, `@property string $id`, no restated `$keyType`/`$incrementing`) is in [conventions/base-standards.md](../conventions/base-standards/stack-and-model-conventions.md#uuid-primary-keys); the migration-side pattern is in [database/migrations.md](migrations/uuid-primary-keys.md#uuid-primary-keys).
 
-_Last updated: 2026-11-21 — Story 0106: `orders.collected_amount` added to the ER diagram (invoices, `invoice_lines` and `invoice_deliveries` entities unchanged from stories 0100-0104)._
+_Last updated: 2026-12-01 — Story 0107: `invoice_lines.refund_id` (nullable FK to `refunds`, restrict) added to the ER diagram; every other entity unchanged from the story 0106 revision._

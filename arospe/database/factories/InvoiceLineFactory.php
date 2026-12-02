@@ -33,4 +33,30 @@ class InvoiceLineFactory extends Factory
             'line_total' => '121.00',
         ];
     }
+
+    /**
+     * A concept (adjustment) line of the given signed base amount, quantity 1 and no tax.
+     */
+    public function adjustment(string $base): static
+    {
+        return $this->state(fn (): array => [
+            'kind' => InvoiceLineKind::Adjustment,
+            'order_item_id' => null,
+            'sku' => null,
+            'quantity' => 1,
+            'unit_price' => $base,
+            'tax_rate' => null,
+            'line_subtotal' => $base,
+            'tax_amount' => '0.00',
+            'line_total' => $base,
+        ]);
+    }
+
+    /**
+     * A line settling one refund row (story 0107, FD-5; the `refund_id` column ships with the story).
+     */
+    public function forRefund(string $refundId): static
+    {
+        return $this->state(fn (): array => ['refund_id' => $refundId]);
+    }
 }

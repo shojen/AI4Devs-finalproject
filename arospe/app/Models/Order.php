@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Actions\Orders\ToNumericString;
+use App\Enums\InvoiceType;
 use App\Enums\OrderPaymentType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
@@ -227,7 +228,7 @@ class Order extends Model
     public function debt(): string
     {
         $toNumeric = app(ToNumericString::class);
-        $debt = bcsub($toNumeric($this->billableAmount()), $toNumeric($this->collected_amount), 2);
+        $debt = bcsub($toNumeric($this->billableAmount()), $toNumeric((string) ($this->collected_amount ?? '0.00')), 2);
 
         return bccomp($debt, '0.00', 2) < 0 ? '0.00' : $debt;
     }
@@ -275,7 +276,7 @@ class Order extends Model
      * Is this order in a payment state that can take a refund?
      *
      * Non-throwing predicate (story 0055, D-10): PRD §3.2 accepts a refund from Paid and
-     * PartiallyRefunded only, and refuses PendingPayment and Refunded. App\Actions\Orders\RecordRefund's
+     * PartiallyRefunded, and (story 0107, U-11) PartiallyPaid; it refuses PendingPayment and Refunded. App\Actions\Orders\RecordRefund's
      * state guard and the order-detail screen's refund control both read this ONE method, so the UI
      * (which omits the control entirely in the two refused states) cannot drift from the rule that
      * refuses. Says nothing about the ACTOR -- `orders.refund` is a separate dimension -- and
@@ -283,7 +284,56 @@ class Order extends Model
      */
     public function isRefundable(): bool
     {
-        return in_array($this->payment_status, [PaymentStatus::Paid, PaymentStatus::PartiallyRefunded], true);
+        return in_array($this->payment_status, [PaymentStatus::Paid, PaymentStatus::PartiallyRefunded, PaymentStatus::PartiallyPaid], true);
+    }
+
+    /**
+     * The most a refund may take right now (story 0107, FD-7), a two-decimal string; the ONE place
+     * the cap lives, read by App\Actions\Orders\RecordRefund and by any screen that shows it.
+     *
+     * With any invoice (live or voided): the lower of the value of the still-refundable units and the
+     * remaining BASE of the collected live standard invoices (an invoice voided by a refund therefore
+     * counts for nothing). Without any invoice (legacy): the lower of `collected_amount` and that value.
+     * Plain reads only: call it under the order's row lock.
+     *
+     * @return numeric-string
+     */
+    public function maxRefundableAmount(): string
+    {
+        $toNumeric = app(ToNumericString::class);
+        $units = '0.00';
+
+        foreach ($this->items()->get() as $item) {
+            $units = bcadd($units, bcmul($toNumeric((string) $item->unit_price), (string) ($item->quantity - $item->refunded_quantity), 2), 2);
+        }
+
+        $invoices = $this->invoices()->get();
+
+        if ($invoices->isEmpty()) {
+            $collected = $toNumeric((string) ($this->collected_amount ?? '0.00'));
+
+            return bccomp($collected, $units, 2) < 0 ? $collected : $units;
+        }
+
+        $collectedLiveIds = $invoices
+            ->filter(fn (Invoice $invoice): bool => $invoice->type === InvoiceType::Standard && $invoice->isCollected() && $invoice->voided_at === null)
+            ->pluck('id')
+            ->flip();
+        $remaining = '0.00';
+
+        foreach ($invoices as $invoice) {
+            $chainId = $invoice->type === InvoiceType::Standard ? $invoice->id : $invoice->corrects_invoice_id;
+
+            if ($collectedLiveIds->has($chainId)) {
+                $remaining = bcadd($remaining, $toNumeric((string) $invoice->subtotal), 2);
+            }
+        }
+
+        if (bccomp($remaining, '0.00', 2) < 0) {
+            $remaining = '0.00';
+        }
+
+        return bccomp($remaining, $units, 2) < 0 ? $remaining : $units;
     }
 
     /**
@@ -291,7 +341,7 @@ class Order extends Model
      *
      * Non-throwing predicate over BOTH status dimensions (story 0050, PRD
      * §3.2): permitted only from Pending/Processing, and never while the
-     * payment state is PartiallyRefunded. App\Actions\Orders\CancelOrder's
+     * payment state is PartiallyRefunded unless nothing collected remains (story 0107, U-12). App\Actions\Orders\CancelOrder's
      * guard and OrderPolicy::cancel()'s state clause are both wrappers
      * around exactly this call, so the rule has ONE implementation and a
      * later UI hint cannot drift from the rule that refuses -- the same
@@ -313,7 +363,8 @@ class Order extends Model
     public function isManuallyCancellable(): bool
     {
         return in_array($this->status, [OrderStatus::Pending, OrderStatus::Processing], true)
-            && $this->payment_status !== PaymentStatus::PartiallyRefunded;
+            && ($this->payment_status !== PaymentStatus::PartiallyRefunded
+                || bccomp(app(ToNumericString::class)((string) ($this->collected_amount ?? '0.00')), '0.00', 2) === 0);
     }
 
     /**

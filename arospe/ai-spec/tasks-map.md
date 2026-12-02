@@ -18,6 +18,10 @@ remain the source of truth for any individual story's dependencies; this file on
 and cross-references what those files already state — if the two ever disagree, the individual
 task file is correct and this one needs a refresh.
 
+**Update (2026-12-01): `0107-corrective-invoice-on-refund-and-cancellation-backend.md` completed Phase 7 and moved from `ai-spec/tasks/in-progress/` to `ai-spec/tasks/done/`** (claimed by `worktree-0107-corrective-invoice-on-refund-and-cancellation-backend`; Phases 2-6 approved, Phase 4 finding S-1 and its re-audit fixed, Phase 5 R-1..R-4 fixed). Full-suite evidence (unscoped, one process at a time, in 37 directory chunks): 8445 tests, 8435 passed, 10 skipped (Dashboard 5, Invoices 2 opt-in PDF, Browser 3 `Gallery`; all pre-existing), 0 failed; Pint unscoped clean; Larastan level 7 reports only the known worktree-path error at `SanitizeProductDescription.php:98`. Its node, its four outgoing edges (`P0107 --> P0108/P0109a/P0109c`, `P0107 -.-> P0109b`), `claimed` class membership, inventory row and `tasks-status.json` entry are dropped, and `0107` is removed from every `depends_on` and `conflict_risk_with` list. It joins the flat `done/` inventory under Epic 6 — Invoicing (`done/` holds 137 files). Dependents recomputed from their `depends_on`: `0108` has no pending dependency left and turns `blocked` -> `ready`; `0109a` (now `0108` only) stays `blocked`; `0109c` (`0108`, `0109a`, `0109b`), `0109b`, `0110`, `0110a` and `0112` stay `blocked`; `0111` stays `ready`. No node is `claimed`; `ai-spec/tasks/in-progress/` is removed (empty). Link check, both directions: same-depth move, so the file's own pending-sibling links (`0108`, `0109a`, `0109b`, `0109c`) keep `../` and its `../done/…` links (`0101a`, `0101b`, `0106`, `0106a`) became bare; inbound links in `0108` (2), `0109a` (2) and `0109c` (2) were repointed from `in-progress/0107-…` to `done/0107-…` and in `done/0101a` (2), `done/0101b` (2), `done/0106` (2) and `done/0106a` (1) from `../in-progress/0107-…` to bare `0107-…`; verified with an existence check in both directions, no broken link. The epic digest `_digests/epic-6.md` already covers the story and links no path.
+
+**Update (2026-11-30, superseded by the closure above): `0107-corrective-invoice-on-refund-and-cancellation-backend.md` moved from `ai-spec/tasks/` to `ai-spec/tasks/in-progress/`** (Phase 3 step 0; claimed by `worktree-0107-corrective-invoice-on-refund-and-cancellation-backend`). Still pending work, so it keeps its node and edges; its `tasks-status.json` entry moves `ready` -> `claimed` and its graph class from `ready` to `claimed`. `ai-spec/tasks/in-progress/` now holds exactly this one file. Link check, both directions: the file's own `done/` links became `../done/` and its pending-sibling links (`0108`, `0109a`, `0109b`, `0109c`) gained `../`; inbound links in `0108`, `0109a`, `0109c` were repointed to `in-progress/0107-…` and in `done/0101a`, `done/0101b`, `done/0106`, `done/0106a` to `../in-progress/0107-…`; verified with an existence check, no broken link.
+
 **Update (2026-11-30): `0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md` completed Phase 7 and moved from `ai-spec/tasks/in-progress/` to `ai-spec/tasks/done/`** (claimed by `worktree-0106a`; Phases 2-6 approved, Phase 4 finding S-1 and re-audit S-3 fixed, Phase 5 R-1 fixed and R-2/N-13 decided by the owner). Full-suite evidence (Phase 5 re-review at `9a5e7410`, unscoped, one pest process at a time, in directory chunks): Unit + Policies + Customers + InvoiceSettings 1133; ProductCategories + StoreLanguages + Auth + Shipping + Seeders 580; the 19 remaining small Feature folders + `DashboardTest.php` 889; Dashboard 615 (5 todo, pre-existing); Models + Users 456; Blog 420 + 436 + 338; Products 255 + 262 + 239; Invoices 328 + 311 + 273 (2 skipped, opt-in PDF E2E, pre-existing); Orders 406 + 405 + 333 + 284; Browser 209 + 132 (3 skipped, `GalleryTest`, pre-existing); no failure; Pint unscoped clean; Larastan level 7, 0 errors. Its node, its three outgoing edges (`P0106a --> P0109a`, `P0106a -.-> P0111`, `P0106a -.-> P0109b`), `claimed` class membership, inventory row and `tasks-status.json` entry are dropped, and `0106a` is removed from every `depends_on` and `conflict_risk_with` list. It joins the flat `done/` inventory under Epic 6 — Invoicing (`done/` holds 136 files). Dependents recomputed from their `depends_on`: `0109a` (now `0107`, `0108`) stays `blocked`; `0111` has no pending dependency (its link to `0106a` was only dashed) and stays `ready`, as does `0107`; `0108`, `0109b`, `0109c`, `0110`, `0110a` and `0112` are unchanged and stay `blocked`. No node is `claimed`; `ai-spec/tasks/in-progress/` is removed (empty). Link check, both directions: same-depth move, so the file's own pending-sibling links (`0107`, `0109a`, `0109b`) keep `../` and its `../done/…` links (`0101b`, `0106`) became bare; inbound links in `0109a` (2) and `0111` (1) were repointed from `in-progress/0106a-…` to `done/0106a-…` and in `done/0106` (3) from `../in-progress/0106a-…` to bare `0106a-…`; verified with an existence check, no broken link. The epic digest `_digests/epic-6.md` already covers the story and links no path.
 
 **Update (2026-11-22, superseded by the closure above): `0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md` moved from `ai-spec/tasks/` to `ai-spec/tasks/in-progress/`** (Phase 3 step 0; claimed by `worktree-0106a`). Still pending work, so it keeps its node and edges; its `tasks-status.json` entry is already `claimed` (carried forward unchanged) and its graph class moves from `ready` to `claimed`. `ai-spec/tasks/in-progress/` now holds exactly this one file. Link check, both directions: the file's own `done/` links became `../done/` and its pending-sibling links (`0107`, `0109a`, `0109b`) gained `../`; inbound links in `0109a` (2) and `0111` (1) were repointed to `in-progress/0106a-…` and in `done/0106` (3) to `../in-progress/0106a-…`; verified with an existence check, no broken link.
@@ -514,8 +518,8 @@ graph and from the parallelization analysis below.
 ## Table of contents
 
 - [Inventory](#inventory)
-  - [Done (134) — shipped, out of scope for this graph](#done-134--shipped-out-of-scope-for-this-graph)
-  - [Pending — not started (11 numbered + 1 infra doc)](#pending--not-started-11-numbered--1-infra-doc)
+  - [Done (137) — shipped, out of scope for this graph](#done-137--shipped-out-of-scope-for-this-graph)
+  - [Pending — not started (8 numbered + 1 infra doc)](#pending--not-started-8-numbered--1-infra-doc)
 - [Dependency graph (pending tasks only)](#dependency-graph-pending-tasks-only)
 - [Analysis](#analysis)
   - [Pending tasks that are independent of each other and safe to parallelize](#pending-tasks-that-are-independent-of-each-other-and-safe-to-parallelize)
@@ -525,7 +529,7 @@ graph and from the parallelization analysis below.
 
 ## Inventory
 
-### Done (136) — shipped, out of scope for this graph
+### Done (137) — shipped, out of scope for this graph
 
 Already merged into `main`/`finalproject-ARP` and closed via the workflow's Phase 7; see
 [`ai-spec/tasks/done/`](tasks/done/) for each story's full file. Listed here only as IDs, grouped
@@ -631,7 +635,7 @@ appears as a node in the dependency graph below:
   are new pending files. 0064b — Scheduled post publish failure notification (backend), the tenth to close
   (0063 closed ninth, per the Update note above): it had no hard dependent of its own; `0065` and `0078` drop
   it from `conflict_risk_with`.
-- **Epic 6 — Invoicing (ad-hoc, 6):** 0100 — Invoice settings (backend), closed 2026-11-17: adds the single-row `invoice_settings` table, `InvoiceSetting::current()`, `SaveInvoiceSettings`, `ComposeInvoiceNumber`, the `invoice-settings.view`/`manage` permissions and the shared tax-ID rule; its dependents `0100a` and `0101a` drop it and move to `ready`. 0101a — Invoice numbering sequences (backend), closed 2026-11-18: adds `invoice_sequences` (one row per series), `AllocateInvoiceNumber`, `PeekNextInvoiceNumber` and `SetInvoiceSequenceStart`; `0101b`, `0103` and `0107` drop it and stay `blocked`. 0101b — Issue standard invoice, the invoice core (backend), closed 2026-11-19: adds `invoices`, `invoice_lines`, `orders.invoice_out_of_date_at`, `IssueInvoice`/`IssueInvoiceForOrder`/`CreateStandardInvoice`, `InvoicePolicy` and the `invoices.*` permissions; `0102` and `0106` drop it and move to `ready`, the other Epic 6 dependents stay `blocked`. 0102 — Invoice PDF rendering and two templates (backend), closed 2026-11-19: adds `RenderInvoicePdf`, `BuildInvoicePdfData`, the `classic`/`modern` PDF templates, the `invoices.download` route and the hardened file-based `SafeBrowsershotDriver`; `0103` and `0104` drop it and move to `ready`, `0109b` and `0110` drop it and stay `blocked`. 0104 — Send invoice by e-mail (backend), closed 2026-11-19: adds `invoice_deliveries`, `RecordInvoiceDeliveries`, `SendInvoice`, `SendOrderInvoices`, the `InvoiceSent` notification and the `invoices.send` permission; `0105` drops it and moves to `ready`, `0109a`, `0109b` and `0110` drop it and stay `blocked`. 0105 — Automatic issue and send on order creation (backend), closed 2026-11-21: adds `IssueAutomaticInvoice` (called from `CreateOrder`, never throws) and the `AutomaticInvoiceFailed` notification; no pending task depended on it. 0103 — Invoice settings screen (frontend), closed 2026-11-21: adds `App\Livewire\InvoiceSettings\Index` (`invoice-settings.index`), the pure reads `ReadInvoiceSequenceState` and `PreviewInvoicePdf`, the `invoice-settings.preview` route and the Store settings sidebar item; no dependents, so no status changes. 0106 — Invoice collection, order debt and the "Partially paid" status (backend), closed 2026-11-21: adds `orders.collected_amount`, `PaymentStatus::PartiallyPaid`, `ResolveOrderPaymentStatus`, `SyncOrderCollection`, `AfterOrderTotalsChanged`, `CollectInvoice` / `UndoInvoiceCollection` and the `invoices.collect` permission (catalog 49); `0106a`, `0107` and `0111` drop it and move to `ready`, `0108`, `0109a`, `0109b`, `0110`, `0110a` and `0112` drop it and stay `blocked`. 0106a — "Mark as paid" as the invoice shortcut, and the dashboard Real income (backend), closed 2026-11-30: `MarkOrderAsPaid` now issues and collects invoices (the shortcut), `markPaid` needs `orders.edit` + `invoices.collect`, `order_payments` is frozen, and the dashboard `GetSalesSeries` gains the Real income metric; `0109a` drops it and stays `blocked` on `0107`/`0108`, `0111` stays `ready`.
+- **Epic 6 — Invoicing (ad-hoc, 6):** 0100 — Invoice settings (backend), closed 2026-11-17: adds the single-row `invoice_settings` table, `InvoiceSetting::current()`, `SaveInvoiceSettings`, `ComposeInvoiceNumber`, the `invoice-settings.view`/`manage` permissions and the shared tax-ID rule; its dependents `0100a` and `0101a` drop it and move to `ready`. 0101a — Invoice numbering sequences (backend), closed 2026-11-18: adds `invoice_sequences` (one row per series), `AllocateInvoiceNumber`, `PeekNextInvoiceNumber` and `SetInvoiceSequenceStart`; `0101b`, `0103` and `0107` drop it and stay `blocked`. 0101b — Issue standard invoice, the invoice core (backend), closed 2026-11-19: adds `invoices`, `invoice_lines`, `orders.invoice_out_of_date_at`, `IssueInvoice`/`IssueInvoiceForOrder`/`CreateStandardInvoice`, `InvoicePolicy` and the `invoices.*` permissions; `0102` and `0106` drop it and move to `ready`, the other Epic 6 dependents stay `blocked`. 0102 — Invoice PDF rendering and two templates (backend), closed 2026-11-19: adds `RenderInvoicePdf`, `BuildInvoicePdfData`, the `classic`/`modern` PDF templates, the `invoices.download` route and the hardened file-based `SafeBrowsershotDriver`; `0103` and `0104` drop it and move to `ready`, `0109b` and `0110` drop it and stay `blocked`. 0104 — Send invoice by e-mail (backend), closed 2026-11-19: adds `invoice_deliveries`, `RecordInvoiceDeliveries`, `SendInvoice`, `SendOrderInvoices`, the `InvoiceSent` notification and the `invoices.send` permission; `0105` drops it and moves to `ready`, `0109a`, `0109b` and `0110` drop it and stay `blocked`. 0105 — Automatic issue and send on order creation (backend), closed 2026-11-21: adds `IssueAutomaticInvoice` (called from `CreateOrder`, never throws) and the `AutomaticInvoiceFailed` notification; no pending task depended on it. 0103 — Invoice settings screen (frontend), closed 2026-11-21: adds `App\Livewire\InvoiceSettings\Index` (`invoice-settings.index`), the pure reads `ReadInvoiceSequenceState` and `PreviewInvoicePdf`, the `invoice-settings.preview` route and the Store settings sidebar item; no dependents, so no status changes. 0106 — Invoice collection, order debt and the "Partially paid" status (backend), closed 2026-11-21: adds `orders.collected_amount`, `PaymentStatus::PartiallyPaid`, `ResolveOrderPaymentStatus`, `SyncOrderCollection`, `AfterOrderTotalsChanged`, `CollectInvoice` / `UndoInvoiceCollection` and the `invoices.collect` permission (catalog 49); `0106a`, `0107` and `0111` drop it and move to `ready`, `0108`, `0109a`, `0109b`, `0110`, `0110a` and `0112` drop it and stay `blocked`. 0106a — "Mark as paid" as the invoice shortcut, and the dashboard Real income (backend), closed 2026-11-30: `MarkOrderAsPaid` now issues and collects invoices (the shortcut), `markPaid` needs `orders.edit` + `invoices.collect`, `order_payments` is frozen, and the dashboard `GetSalesSeries` gains the Real income metric; `0109a` drops it and stays `blocked` on `0107`/`0108`, `0111` stays `ready`. 0107 — Corrective invoice on refund and on cancellation (backend), closed 2026-12-01: refunds issue corrective invoices on the collected invoices and cancellation voids or corrects the live ones, with `invoice_lines.refund_id`, `Order::maxRefundableAmount()` and the refund cap; `0108` drops it and moves to `ready`, `0109a` and `0109c` drop it and stay `blocked`.
 - **Standalone (no PRD epic) (8, recounted 2026-11-12: 0081, 0082, 0083, 0084, 0085, 0086, 0093, 0097):** 0081 — Demo data seeder command, closed 2026-09-30, this pass's
   own closure. Requested directly by the project owner rather than derived from a PRD epic; ships
   `database/seeders/DemoDataSeeder.php` and the `php artisan demo:generate-data` console command.
@@ -641,7 +645,11 @@ appears as a node in the dependency graph below:
   dependent, 0085, drops it and moves to `ready`.
   0093 — Confirmation dialog optional second choice (frontend), closed 2026-11-10: `<x-confirm-dialog>` gains `secondary-action` / `secondary-label`; its dependents 0094, 0094a and 0095 drop it from `depends_on` and stay `blocked` on their other pending dependencies.
 
-### Pending — not started (9 numbered + 1 infra doc)
+### Pending — not started (8 numbered + 1 infra doc)
+
+Recounted 2026-12-01 (`0107` closed): `ai-spec/tasks/` holds `0108`–`0112` (8 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` is removed (empty).
+
+Recounted 2026-11-30 (`0107` moved to `in-progress/`): `ai-spec/tasks/` holds `0108`–`0112` (8 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` holds only `0107`.
 
 Recounted 2026-11-30 (`0106a` closed): `ai-spec/tasks/` still holds `0107`–`0112` (9 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` is removed (empty).
 
@@ -665,7 +673,6 @@ Re-derived 2026-11-08 from the files actually present in `ai-spec/tasks/` (`0078
 
 | ID | Title | Epic area |
 | --- | --- | --- |
-| 0107 | Corrective invoice on refund and on cancellation (backend) | Epic 6 — Invoicing |
 | 0108 | Regenerate invoices after an order edit (backend) | Epic 6 — Invoicing |
 | 0109a | Orders list: invoice send button, and the order invoicing read side (frontend) | Epic 6 — Invoicing |
 | 0109b | Order detail: invoices panel with download, send, collect and undo (frontend) | Epic 6 — Invoicing |
@@ -786,7 +793,6 @@ flowchart LR
     %% (P0071 --> P0073/P0075/P0079 dropped: 0071 closed to done/ 2026-10-07.)
     subgraph PEND_INVOICING["Epic 6 — Invoicing"]
         direction TB
-        P0107["0107 Corrective invoices refund/cancel BE"]
         P0108["0108 Regenerate after edit BE"]
         P0109a["0109a Orders list invoice send UI"]
         P0109b["0109b Order detail invoices panel UI"]
@@ -799,14 +805,12 @@ flowchart LR
         P0111["0111 Customer report read side BE"]
         P0112["0112 Customer report screen UI"]
     end
+    %% (P0107 --> P0108/P0109a/P0109c and P0107 -.-> P0109b dropped: 0107 closed to done/ 2026-12-01; 0108 is now ready, no node is `claimed`.)
     %% (P0106a --> P0109a and P0106a -.-> P0111/P0109b dropped: 0106a closed to done/ 2026-11-30; no node is `claimed`.)
     %% (P0101b --> P0102/P0103/P0104/P0105/P0106/P0106a/P0107/P0108/P0110 dropped: 0101b closed to done/ 2026-11-19; 0102 and 0106 are now ready.)
     %% Edges quoted from each task file (2026-11-15). Solid = hard dependency.
-    P0107 --> P0108
-    P0107 --> P0109a
     P0108 --> P0109a
     P0109a --> P0109b
-    P0107 --> P0109c
     P0108 --> P0109c
     P0109a --> P0109c
     P0109b --> P0109c
@@ -817,19 +821,18 @@ flowchart LR
     P0111 --> P0112
     %% Dashed = related, not blocking: 0108 closes 0105's stale-totals limitation; 0109b shows 0107's cancel rules (and sits next to the payment line 0106a shipped); 0111 agrees with the Real income 0106a shipped.
     %% (P0105 -.-> P0108 dropped: 0105 closed to done/ 2026-11-21.)
-    P0107 -.-> P0109b
     %% Shared-file risk with the stock dialogs (no dependency): see the update note at the top.
     %% (P0104 --> P0105/P0109a/P0109b/P0110 dropped: 0104 closed to done/ 2026-11-19; 0105 is now ready, no node is `claimed`.)
     %% (P0102 --> P0103/P0104/P0109b/P0110 dropped: 0102 closed to done/ 2026-11-19; 0103 and 0104 are now ready.)
     %% (P0103 closed to done/ 2026-11-21, P0104 to done/ 2026-11-19 and P0105 to done/ 2026-11-21; no edges touch any of them now; P0106 closed to done/ 2026-11-21 and its eight outgoing edges are dropped.)
-    class P0107,P0111 ready;
-    class P0108,P0109a,P0109b,P0109c,P0110,P0110a,P0112 pending;
+    class P0108,P0111 ready;
+    class P0109a,P0109b,P0109c,P0110,P0110a,P0112 pending;
 ```
 
 Legend: green (`ready`) = unblocked and unclaimed, safe to hand to a new session today; blue
 (`claimed`) = unblocked but a session already has it (per
 [`tasks-status.json`](tasks-status.json)) — do not start it without checking that registry first
-(as of 2026-11-30, after `0106a` closed, no node is `claimed`; `0106a` was the sole `claimed` node from 2026-11-22; as of 2026-11-21, after `0103`, `0104`, `0105` and `0106` closed, no node was `claimed`; `0106` was the sole `claimed` node from its Phase 3 start; `0103` and `0105` were `claimed` nodes from 2026-11-19; as of 2026-11-19, after `0104` closed no node was `claimed`; earlier that day `0104` was the sole `claimed` node (Phase 3 started), and, after `0102` closed, no node was `claimed`; earlier that day `0102` was the sole `claimed` node (Phase 3 started), and after `0101b` closed no node was `claimed`; earlier on 2026-11-18 `0101b` was the sole `claimed` node; after `0100b` closed, no node was `claimed`; earlier on 2026-11-18 `0100b` was the sole `claimed` node (Phase 3 started), and after `0100a` closed, no node was `claimed`; as of 2026-11-17, `0100a` was the sole `claimed` node; as of 2026-11-14, after `0098` closed, no node was `claimed`; `0098` was the sole `claimed` node before; as of 2026-11-13, after its closure, no node was `claimed`; `0087`, the prior sole `claimed` node, closed to `done/` this pass; as of 2026-11-12 no node was `claimed`; `0079`, the prior sole `claimed` node, closed to `done/` this pass; as of 2026-11-07 no node was `claimed`; `0076`, the prior sole `claimed` node, closed to `done/` this pass; earlier: `0067`, the prior sole `claimed` node, closed to
+(as of 2026-12-01, after `0107` closed, no node is `claimed`; `0107` was the sole `claimed` node from 2026-11-30; 2026-11-30, after `0106a` closed, no node is `claimed`; `0106a` was the sole `claimed` node from 2026-11-22; as of 2026-11-21, after `0103`, `0104`, `0105` and `0106` closed, no node was `claimed`; `0106` was the sole `claimed` node from its Phase 3 start; `0103` and `0105` were `claimed` nodes from 2026-11-19; as of 2026-11-19, after `0104` closed no node was `claimed`; earlier that day `0104` was the sole `claimed` node (Phase 3 started), and, after `0102` closed, no node was `claimed`; earlier that day `0102` was the sole `claimed` node (Phase 3 started), and after `0101b` closed no node was `claimed`; earlier on 2026-11-18 `0101b` was the sole `claimed` node; after `0100b` closed, no node was `claimed`; earlier on 2026-11-18 `0100b` was the sole `claimed` node (Phase 3 started), and after `0100a` closed, no node was `claimed`; as of 2026-11-17, `0100a` was the sole `claimed` node; as of 2026-11-14, after `0098` closed, no node was `claimed`; `0098` was the sole `claimed` node before; as of 2026-11-13, after its closure, no node was `claimed`; `0087`, the prior sole `claimed` node, closed to `done/` this pass; as of 2026-11-12 no node was `claimed`; `0079`, the prior sole `claimed` node, closed to `done/` this pass; as of 2026-11-07 no node was `claimed`; `0076`, the prior sole `claimed` node, closed to `done/` this pass; earlier: `0067`, the prior sole `claimed` node, closed to
 `done/` this pass — see the update at the top of this file; `0066` and `0070`, the `claimed` nodes
 before that, both closed to `done/` in an earlier pass, on separate branches reconciled together
 here); yellow (`pending`) = still blocked on at least one open pending dependency.
@@ -845,7 +848,7 @@ more: each closed to `done/` in this or a prior regeneration pass, so per this f
 tasks are omitted from the graph" rule none has a node at all any more. See the note at the top of
 this file.)
 
-- **0107 and 0111 — as of 2026-11-30 (`0106a` closed to `done/` the same day).** Previously **0106a, 0107 and 0111 — as of 2026-11-21.** `0106` closed to `done/`, and each of these had it as its only pending dependency, so all three are `ready` (they touch overlapping files — see the file/merge-conflict risk section — so dispatch them to separate sessions only with that in mind). `0108` waits on `0107`; the UI tasks wait on their backend counterparts.
+- **0108 and 0111 — as of 2026-12-01 (`0107` closed to `done/` the same day).** Previously **0107 and 0111 — as of 2026-11-30.** `0107` closed, and it was `0108`'s only pending dependency, so `0108` is `ready` (alongside `0111`, which has no pending dependency). `0109a` waits on `0108`; the other UI tasks wait on their backend counterparts.
 - **0063 — Blog posts list + editor (UI) and 0064 — Scheduled post auto-publish (backend).** Each had `0061`
   as its only pending dependency, and `0061` is `done/` now, so both are `ready`.
 - **0066 — Admin UI locale preference & resolution (backend) and 0070 — Translatable content

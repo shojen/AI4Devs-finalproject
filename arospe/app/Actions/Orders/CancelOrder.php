@@ -2,11 +2,22 @@
 
 namespace App\Actions\Orders;
 
+use App\Actions\Invoices\AllocateInvoiceNumber;
+use App\Actions\Invoices\IsInvoiceNumberCollision;
+use App\Actions\Invoices\SyncOrderCollection;
+use App\Actions\Invoices\VoidLiveInvoices;
+use App\Enums\InvoiceCorrectionReason;
+use App\Enums\InvoiceType;
 use App\Enums\OrderStatus;
 use App\Exceptions\OrderCancellationBlockedException;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -15,7 +26,9 @@ use LogicException;
 /**
  * Manually cancel an existing order (story 0050, PRD §3.2), permitted only
  * while `Pending`/`Processing` and never while `payment_status` is
- * `PartiallyRefunded` -- refused with no confirmation path in every other
+ * `PartiallyRefunded` with money still collected (story 0107, FD-11: a
+ * partially refunded order with nothing collected may be cancelled), and
+ * never while a live standard invoice is collected -- refused with no confirmation path in every other
  * state.
  *
  * An independent action, not a call into or out of `TransitionOrderStatus`
@@ -58,16 +71,30 @@ use LogicException;
  * 5. Write the status, via `forceFill()` -- `status` is omitted from `Order`'s
  *    `#[Fillable]`.
  *
+ * Story 0107 (U-9, U-12, FD-10, FD-11): after the state guards a PLAIN read of the order's invoices refuses the
+ * cancellation on `status` while any live standard invoice is collected, before any stock moves. After the line
+ * re-verification, when a live invoice was found, the corrective sequence is locked and `VoidLiveInvoices` issues
+ * one full-remaining corrective per live invoice, then `SyncOrderCollection` runs; the out-of-date mark is
+ * cleared in every case. An order with no live invoice behaves exactly as before. Numbering refusals are
+ * re-keyed to `status` with their original message; an `invoices.number` collision is translated after the rollback.
+ *
  * A `DB::transaction()` exists here, unlike `TransitionOrderStatus`'s D-3
  * note: cancellation with stock return performs a second write (catalog
  * stock and line counters) that must commit or roll back together with the
- * status change (story 0091). `payment_status` is read and never written
- * (D-1) -- cancelling triggers no refund; refunding stays
+ * status change (story 0091). `payment_status` is read and, since story 0107,
+ * written only through `SyncOrderCollection` when the order has live invoices (value unchanged in
+ * practice) -- cancelling triggers no refund; refunding stays
  * `App\Actions\Orders\RecordRefund`'s separately-performed operation.
  */
 class CancelOrder
 {
-    public function __construct(private readonly AdjustOrderStock $adjustOrderStock) {}
+    public function __construct(
+        private readonly AdjustOrderStock $adjustOrderStock,
+        private readonly AllocateInvoiceNumber $allocateInvoiceNumber,
+        private readonly VoidLiveInvoices $voidLiveInvoices,
+        private readonly SyncOrderCollection $syncOrderCollection,
+        private readonly IsInvoiceNumberCollision $isInvoiceNumberCollision,
+    ) {}
 
     /**
      * There is no `bool $confirmed` parameter, and its absence is
@@ -83,66 +110,98 @@ class CancelOrder
     {
         Gate::authorize('cancel', $order);
 
-        DB::transaction(function () use ($order, $adjustStock): void {
-            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->first()
-                ?? throw (new ModelNotFoundException)->setModel(Order::class, [$order->id]);
+        $actor = Auth::user();
+        $actor = $actor instanceof User ? $actor : null;
 
-            $this->assertCancellable($lockedOrder);
+        try {
+            DB::transaction(function () use ($order, $adjustStock, $actor): void {
+                $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->first()
+                    ?? throw (new ModelNotFoundException)->setModel(Order::class, [$order->id]);
+                $at = now();
 
-            /** @var array<string, OrderItem> $plainItems */
-            $plainItems = $lockedOrder->items()->get()->keyBy('id')->all();
+                $this->assertCancellable($lockedOrder);
 
-            /** @var list<array{order_item: OrderItem, delta: int}> $deltas */
-            $deltas = [];
+                $liveInvoices = $lockedOrder->invoices()->get()
+                    ->filter(fn (Invoice $invoice): bool => $invoice->type === InvoiceType::Standard && $invoice->voided_at === null);
 
-            if ($adjustStock) {
-                foreach ($plainItems as $item) {
-                    $returnable = $item->returnableStockUnits();
+                if ($liveInvoices->contains(fn (Invoice $invoice): bool => $invoice->isCollected())) {
+                    throw ValidationException::withMessages([
+                        'status' => __('orders.cancellation.collected_invoices'),
+                    ]);
+                }
 
-                    if ($returnable > 0) {
-                        $deltas[] = ['order_item' => $item, 'delta' => $returnable];
+                /** @var array<string, OrderItem> $plainItems */
+                $plainItems = $lockedOrder->items()->get()->keyBy('id')->all();
+
+                /** @var list<array{order_item: OrderItem, delta: int}> $deltas */
+                $deltas = [];
+
+                if ($adjustStock) {
+                    foreach ($plainItems as $item) {
+                        $returnable = $item->returnableStockUnits();
+
+                        if ($returnable > 0) {
+                            $deltas[] = ['order_item' => $item, 'delta' => $returnable];
+                        }
                     }
                 }
-            }
 
-            $appliedIds = $deltas === [] ? [] : ($this->adjustOrderStock)($lockedOrder, $deltas);
+                $appliedIds = $deltas === [] ? [] : ($this->adjustOrderStock)($lockedOrder, $deltas);
 
-            $lockedItems = $lockedOrder->items()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                $lockedItems = $lockedOrder->items()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
-            $lockedIds = $lockedItems->keys()->all();
-            $plainIds = array_keys($plainItems);
-            sort($lockedIds);
-            sort($plainIds);
+                $lockedIds = $lockedItems->keys()->all();
+                $plainIds = array_keys($plainItems);
+                sort($lockedIds);
+                sort($plainIds);
 
-            if ($lockedIds !== $plainIds) {
-                throw new LogicException('The order lines changed while the order was being cancelled.');
-            }
-
-            foreach ($lockedItems as $lockedItem) {
-                $plainItem = $plainItems[$lockedItem->id];
-
-                if (
-                    $lockedItem->quantity !== $plainItem->quantity
-                    || $lockedItem->refunded_quantity !== $plainItem->refunded_quantity
-                    || $lockedItem->stock_undeducted_quantity !== $plainItem->stock_undeducted_quantity
-                ) {
-                    throw new LogicException('The order line changed while the order was being cancelled.');
-                }
-            }
-
-            foreach ($deltas as $entry) {
-                if (! in_array($entry['order_item']->id, $appliedIds, true)) {
-                    continue;
+                if ($lockedIds !== $plainIds) {
+                    throw new LogicException('The order lines changed while the order was being cancelled.');
                 }
 
-                $lockedItem = $lockedItems[$entry['order_item']->id];
-                $lockedItem->forceFill([
-                    'stock_undeducted_quantity' => $lockedItem->stock_undeducted_quantity + $entry['delta'],
-                ])->save();
+                foreach ($lockedItems as $lockedItem) {
+                    $plainItem = $plainItems[$lockedItem->id];
+
+                    if (
+                        $lockedItem->quantity !== $plainItem->quantity
+                        || $lockedItem->refunded_quantity !== $plainItem->refunded_quantity
+                        || $lockedItem->stock_undeducted_quantity !== $plainItem->stock_undeducted_quantity
+                    ) {
+                        throw new LogicException('The order line changed while the order was being cancelled.');
+                    }
+                }
+
+                foreach ($deltas as $entry) {
+                    if (! in_array($entry['order_item']->id, $appliedIds, true)) {
+                        continue;
+                    }
+
+                    $lockedItem = $lockedItems[$entry['order_item']->id];
+                    $lockedItem->forceFill([
+                        'stock_undeducted_quantity' => $lockedItem->stock_undeducted_quantity + $entry['delta'],
+                    ])->save();
+                }
+
+                if ($liveInvoices->isNotEmpty()) {
+                    try {
+                        $this->allocateInvoiceNumber->lock([InvoiceType::Corrective, InvoiceType::Standard], $at);
+                        ($this->voidLiveInvoices)($lockedOrder, InvoiceCorrectionReason::OrderCancelled, false, $actor, $at);
+                        $lockedOrder->forceFill(['invoice_out_of_date_at' => null])->save();
+                        ($this->syncOrderCollection)($lockedOrder);
+                    } catch (ValidationException $exception) {
+                        throw ValidationException::withMessages(['status' => Arr::flatten($exception->errors())]);
+                    }
+                }
+
+                $lockedOrder->forceFill(['status' => OrderStatus::Cancelled, 'invoice_out_of_date_at' => null])->save();
+            });
+        } catch (QueryException $exception) {
+            if (($this->isInvoiceNumberCollision)($exception)) {
+                throw ValidationException::withMessages(['status' => [__('invoices.errors.number_collision')]]);
             }
 
-            $lockedOrder->forceFill(['status' => OrderStatus::Cancelled])->save();
-        });
+            throw $exception;
+        }
 
         $order->forceFill(['status' => OrderStatus::Cancelled])->syncOriginalAttribute('status');
 

@@ -133,14 +133,27 @@ test('cancelling from Shipped or Delivered throws OrderCancellationBlockedExcept
 
 // backend-qa's highest-risk case: a guard copy-adapted from TransitionOrderStatus (status only)
 // would pass every other test in this file and silently miss the payment_status dimension.
-test('cancelling is blocked by PartiallyRefunded even from Pending and from Processing', function (OrderStatus $status) {
+test('cancelling is blocked by PartiallyRefunded with money still collected, even from Pending and from Processing', function (OrderStatus $status) {
     actingSuperAdminCanceller();
-    $order = Order::factory()->create(['status' => $status, 'payment_status' => PaymentStatus::PartiallyRefunded]);
+    $order = Order::factory()->create(['status' => $status, 'payment_status' => PaymentStatus::PartiallyRefunded, 'collected_amount' => '50.00']);
 
     expect(fn () => app(CancelOrder::class)($order))
         ->toThrow(OrderCancellationBlockedException::class);
 
     expect($order->fresh()->status)->toBe($status);
+})->with([
+    'Pending' => [OrderStatus::Pending],
+    'Processing' => [OrderStatus::Processing],
+]);
+
+test('cancelling a PartiallyRefunded order with nothing collected succeeds from Pending and from Processing', function (OrderStatus $status) {
+    actingOrderCanceller();
+    $order = Order::factory()->create(['status' => $status, 'payment_status' => PaymentStatus::PartiallyRefunded, 'collected_amount' => '0.00']);
+
+    app(CancelOrder::class)($order);
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Cancelled)
+        ->and($order->fresh()->payment_status)->toBe(PaymentStatus::PartiallyRefunded);
 })->with([
     'Pending' => [OrderStatus::Pending],
     'Processing' => [OrderStatus::Processing],

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Correcting;
 
 // Story 0051, Phase 3 (TDD "red" step): App\Actions\Orders\RecordRefund does not exist yet --
 // every test below is expected to fail until backend-expert implements it.
@@ -45,7 +46,10 @@ function paidOrderWithItem(string $price = '10.00', int $quantity = 3): OrderIte
     $order = Order::factory()->paid()->create();
     $product = Product::factory()->create(['price' => $price]);
 
-    return OrderItem::factory()->for($order)->create(['product_id' => $product->id, 'quantity' => $quantity]);
+    $item = OrderItem::factory()->for($order)->create(['product_id' => $product->id, 'quantity' => $quantity]);
+    Correcting::settleLegacyGoods($order);
+
+    return $item;
 }
 
 // --- Recording a refund — happy paths ---
@@ -83,6 +87,7 @@ test('a two-line order with the first line fully refunded and the second untouch
     $itemA = OrderItem::factory()->for($order)->create(['product_id' => $productA->id, 'quantity' => 2]);
     $itemB = OrderItem::factory()->for($order)->create(['product_id' => $productB->id, 'quantity' => 4]);
 
+    Correcting::settleLegacyGoods($order);
     app(RecordRefund::class)($order, [$itemA->id => 2]);
 
     expect($order->fresh()->payment_status)->toBe(PaymentStatus::PartiallyRefunded)
@@ -101,6 +106,7 @@ test('a two-line order with both lines partially refunded reads PartiallyRefunde
     $itemA = OrderItem::factory()->for($order)->create(['product_id' => $productA->id, 'quantity' => 4]);
     $itemB = OrderItem::factory()->for($order)->create(['product_id' => $productB->id, 'quantity' => 4]);
 
+    Correcting::settleLegacyGoods($order);
     app(RecordRefund::class)($order, [$itemA->id => 1, $itemB->id => 1]);
 
     expect($order->fresh()->payment_status)->toBe(PaymentStatus::PartiallyRefunded);
@@ -127,6 +133,7 @@ test('one call naming units from three line items writes three refunds rows and 
         return OrderItem::factory()->for($order)->create(['product_id' => $product->id, 'quantity' => 3]);
     });
 
+    Correcting::settleLegacyGoods($order);
     app(RecordRefund::class)($order, $items->mapWithKeys(fn (OrderItem $item): array => [$item->id => 1])->all());
 
     foreach ($items as $item) {
@@ -310,6 +317,7 @@ test('a three-item refund whose third item exceeds its outstanding units writes 
     $itemC = OrderItem::factory()->for($order)->create(['product_id' => $product->id, 'quantity' => 3]);
     $refundedAmountBefore = (string) $order->fresh()->refunded_amount;
 
+    Correcting::settleLegacyGoods($order);
     expect(fn () => app(RecordRefund::class)($order, [
         $itemA->id => 1,
         $itemB->id => 1,

@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Correcting;
 
 // Stock counters of order lines (stories 0088 and 0088a).
 // Layers: (1) the existing line actions keep the counters right (CreateOrder/AddOrderItem deduct,
@@ -231,6 +232,7 @@ test('recording a refund applies the D8 refund rule to the line counters and mov
     DB::flushQueryLog();
     DB::enableQueryLog();
 
+    Correcting::settleLegacyGoods($order);
     app(RecordRefund::class)($order, [$item->id => $refund]);
 
     $queryLog = DB::getQueryLog();
@@ -259,6 +261,7 @@ test('recording a refund maintains the counters of a line with a null stock targ
 
     expect($orphan->stockTarget())->toBeNull();
 
+    Correcting::settleLegacyGoods($order);
     app(RecordRefund::class)($order, [$orphan->id => 4]);
 
     // R = (4 - 0) - 1 = 3, over = 1 -> U 0, K 1.
@@ -273,6 +276,7 @@ test('a multi-line refund applies the rule to every refunded line independently'
     $legacy = OrderItem::factory()->for($order)->legacyStockUntracked()->create(['quantity' => 3]);
     $untouched = OrderItem::factory()->for($order)->create(['quantity' => 2]);
 
+    Correcting::settleLegacyGoods($order);
     app(RecordRefund::class)($order, [$deducted->id => 2, $legacy->id => 1]);
 
     expect(persistedStockCounters($deducted))->toMatchArray(['undeducted' => 0, 'refundedNotOut' => 0, 'refunded' => 2])
@@ -297,6 +301,7 @@ test('a refund above the outstanding units is refused and leaves the line counte
     $order = Order::factory()->paid()->create();
     $item = OrderItem::factory()->for($order)->create(['quantity' => 3, 'stock_undeducted_quantity' => 1]);
 
+    Correcting::settleLegacyGoods($order);
     expect(fn () => app(RecordRefund::class)($order, [$item->id => 4]))->toThrow(ValidationException::class);
 
     expect(persistedStockCounters($item))->toBe(['quantity' => 3, 'refunded' => 0, 'undeducted' => 1, 'refundedNotOut' => 0]);
@@ -395,6 +400,7 @@ test('review #3 counterexample through the real actions: 2 deducted, raise to 5,
     $item = OrderItem::factory()->for($order)->create(['quantity' => 2]);
 
     app(UpdateOrderItemQuantity::class)($order, $item->id, 5);
+    Correcting::settleLegacyGoods($order);
     app(RecordRefund::class)($order, [$item->id => 3]);
 
     $afterRefund = $item->fresh();
@@ -419,6 +425,7 @@ test('legacy variant through the real actions: legacy line of 3, refund 3, then 
     $order = Order::factory()->paid()->create(['status' => OrderStatus::Pending]);
     $item = OrderItem::factory()->for($order)->legacyStockUntracked()->create(['quantity' => 3]);
 
+    Correcting::settleLegacyGoods($order);
     app(RecordRefund::class)($order, [$item->id => 3]);
     app(UpdateOrderItemQuantity::class)($order, $item->id, 4);
 
@@ -439,6 +446,7 @@ test('sequence 11 through the real actions: a stock-neutral line refunded then c
     $item = OrderItem::factory()->for($order)->legacyStockUntracked()->create(['product_id' => $product->id, 'quantity' => 3]);
     OrderItem::factory()->for($order)->create(['quantity' => 1]);
 
+    Correcting::settleLegacyGoods($order);
     app(RecordRefund::class)($order, [$item->id => 1]);
 
     $line = $item->fresh();

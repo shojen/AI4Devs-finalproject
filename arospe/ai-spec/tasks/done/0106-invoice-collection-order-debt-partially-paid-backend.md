@@ -6,7 +6,7 @@
 > `IssueInvoiceForOrder`, `CreateStandardInvoice`, `AssertInvoicesAreCurrent`). Ships in the same
 > release as [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md) (FD-13).
 > Dependents: [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
-> [0107](../0107-corrective-invoice-on-refund-and-cancellation-backend.md),
+> [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md),
 > [0108](../0108-regenerate-invoices-after-order-edit-backend.md),
 > [0110](../0110-billing-section-ui.md), [0111](../0111-customer-report-read-side-backend.md).
 
@@ -380,7 +380,7 @@ orders paid before invoicing keep a debt of 0.00 and get collected invoices.
 - Upstream: [0101b](0101b-issue-standard-invoice-backend.md). Downstream:
   [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md) (same release; reuses
   `ApplyInvoiceCollection` and `SyncOrderCollection`),
-  [0107](../0107-corrective-invoice-on-refund-and-cancellation-backend.md) (U-11 / U-12 predicates,
+  [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md) (U-11 / U-12 predicates,
   refund correctives), [0108](../0108-regenerate-invoices-after-order-edit-backend.md) (adds the mark
   to `AfterOrderTotalsChanged`), [0111](../0111-customer-report-read-side-backend.md) (sums
   `collected_amount`).

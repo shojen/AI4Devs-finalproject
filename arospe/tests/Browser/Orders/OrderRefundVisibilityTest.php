@@ -15,6 +15,7 @@ use App\Models\OrderItem;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Correcting;
 
 beforeEach(function () {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -24,9 +25,9 @@ beforeEach(function () {
     $this->actingAs($actor);
 });
 
-test('the refund control is absent in PendingPayment and Refunded and present in Paid and PartiallyRefunded', function () {
-    foreach ([[PaymentStatus::PendingPayment, false], [PaymentStatus::Refunded, false], [PaymentStatus::Paid, true], [PaymentStatus::PartiallyRefunded, true]] as [$payment, $present]) {
-        $order = Order::factory()->withItems(1)->create(['status' => OrderStatus::Processing, 'payment_status' => $payment]);
+test('the refund control is absent in PendingPayment and Refunded and present in Paid, PartiallyPaid and PartiallyRefunded', function () {
+    foreach ([[PaymentStatus::PendingPayment, false], [PaymentStatus::Refunded, false], [PaymentStatus::Paid, true], [PaymentStatus::PartiallyPaid, true], [PaymentStatus::PartiallyRefunded, true]] as [$payment, $present]) {
+        $order = Order::factory()->withItems(1)->create(['status' => OrderStatus::Processing, 'payment_status' => $payment, 'collected_amount' => $present ? '10.00' : '0.00']);
 
         $page = visit('/orders/'.$order->id)->assertNoJavaScriptErrors();
 
@@ -37,6 +38,7 @@ test('the refund control is absent in PendingPayment and Refunded and present in
 test('a full refund through the modal re-renders the order as cancelled and removes the control', function () {
     $order = Order::factory()->paid()->create(['status' => OrderStatus::Processing]);
     $item = OrderItem::factory()->for($order)->create(['quantity' => 2]);
+    Correcting::settleLegacyGoods($order);
 
     visit('/orders/'.$order->id)
         ->assertNoJavaScriptErrors()

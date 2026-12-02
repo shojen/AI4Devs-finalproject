@@ -42,13 +42,14 @@ dataset('orders_ui_cancel_states', [
     'Processing / PendingPayment' => [OrderStatus::Processing, PaymentStatus::PendingPayment, true],
     'Shipped / Paid' => [OrderStatus::Shipped, PaymentStatus::Paid, false],
     'Cancelled / Paid' => [OrderStatus::Cancelled, PaymentStatus::Paid, false],
-    'Pending / PartiallyRefunded' => [OrderStatus::Pending, PaymentStatus::PartiallyRefunded, false],
+    'Pending / PartiallyRefunded with money still collected' => [OrderStatus::Pending, PaymentStatus::PartiallyRefunded, false, '50.00'],
+    'Pending / PartiallyRefunded with nothing collected' => [OrderStatus::Pending, PaymentStatus::PartiallyRefunded, true, '0.00'],
 ]);
 
-test('the cancel control renders enabled or disabled per BOTH status dimensions', function (OrderStatus $status, PaymentStatus $payment, bool $enabled) {
+test('the cancel control renders enabled or disabled per BOTH status dimensions', function (OrderStatus $status, PaymentStatus $payment, bool $enabled, string $collected = '0.00') {
     ordersUiCanceller();
 
-    $order = Order::factory()->withItems(1)->create(['status' => $status, 'payment_status' => $payment]);
+    $order = Order::factory()->withItems(1)->create(['status' => $status, 'payment_status' => $payment, 'collected_amount' => $collected]);
 
     $html = Livewire::test(Show::class, ['order' => $order])->html();
 

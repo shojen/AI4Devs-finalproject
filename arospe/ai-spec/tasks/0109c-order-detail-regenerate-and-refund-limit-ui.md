@@ -3,7 +3,7 @@
 > **Status: New (Phase 1 complete 2026-11-15).** Epic 6 — Invoicing (ad-hoc; requested by the
 > owner on 2026-11-14, not yet in docs/PRD). Third of three stories split from the former 0109
 > (INVEST "Small", approved 2026-11-15). Blocked on
-> [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md) (refund cap, cancel
+> [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) (refund cap, cancel
 > block), [0108](0108-regenerate-invoices-after-order-edit-backend.md) (regenerate, preview),
 > [0109a](0109a-orders-list-invoice-send-ui.md) (`DescribeOrderInvoicing`) and
 > [0109b](0109b-order-detail-invoices-panel-ui.md) (the `Show::invoicing` and `canViewInvoices`
@@ -327,7 +327,7 @@ the maximum and prevents an over-limit submission.
 - [ ] Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream (final list): [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md),
+- Upstream (final list): [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
   [0108](0108-regenerate-invoices-after-order-edit-backend.md),
   [0109a](0109a-orders-list-invoice-send-ui.md), [0109b](0109b-order-detail-invoices-panel-ui.md).
   0109b is a real dependency: this story reads `Show::invoicing` and `canViewInvoices`, which

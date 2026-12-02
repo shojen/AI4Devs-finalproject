@@ -13,11 +13,12 @@ use App\Models\Order;
 // this file a real Unit test, matching `tests/Unit/Models/SalesRegionTest.php`'s own `new
 // SalesRegion` pattern.
 
-function makeOrder(OrderStatus $status, PaymentStatus $paymentStatus): Order
+function makeOrder(OrderStatus $status, PaymentStatus $paymentStatus, ?string $collectedAmount = null): Order
 {
     $order = new Order;
     $order->status = $status;
     $order->payment_status = $paymentStatus;
+    $order->collected_amount = $collectedAmount;
 
     return $order;
 }
@@ -43,11 +44,19 @@ test('isManuallyCancellable is false for Shipped, Delivered and Cancelled regard
 // (see CancelOrderTest.php) -- these are two different layers, per this story's own R-1: a guard
 // copy-adapted from TransitionOrderStatus (which reads `status` and nothing else) would pass every
 // other test in this file and silently miss this one.
-test('isManuallyCancellable is false for Pending/Processing when payment_status is PartiallyRefunded', function (OrderStatus $status) {
-    expect(makeOrder($status, PaymentStatus::PartiallyRefunded)->isManuallyCancellable())->toBeFalse();
+test('isManuallyCancellable is false for Pending/Processing when payment_status is PartiallyRefunded and money is still collected', function (OrderStatus $status) {
+    expect(makeOrder($status, PaymentStatus::PartiallyRefunded, '50.00')->isManuallyCancellable())->toBeFalse();
 })->with([
     'Pending' => [OrderStatus::Pending],
     'Processing' => [OrderStatus::Processing],
+]);
+
+test('isManuallyCancellable is true for Pending/Processing when payment_status is PartiallyRefunded and nothing is collected', function (OrderStatus $status, ?string $collected) {
+    expect(makeOrder($status, PaymentStatus::PartiallyRefunded, $collected)->isManuallyCancellable())->toBeTrue();
+})->with([
+    'Pending, zero' => [OrderStatus::Pending, '0.00'],
+    'Processing, zero' => [OrderStatus::Processing, '0.00'],
+    'Processing, null' => [OrderStatus::Processing, null],
 ]);
 
 // Story 0055, Phase 3 (TDD "red" step): Order::isLineItemEditable() does not exist yet. It is the
@@ -80,11 +89,12 @@ test('isLineItemEditable is false for Shipped and Delivered regardless of paymen
 // state predicate RecordRefund's guard reads and the detail screen's refund control reads, so the
 // screen never writes the {Paid, PartiallyRefunded} set a second time.
 
-test('isRefundable is true only for Paid and PartiallyRefunded, whatever the fulfilment status', function (OrderStatus $status, PaymentStatus $paymentStatus, bool $expected) {
+test('isRefundable is true only for Paid, PartiallyPaid and PartiallyRefunded, whatever the fulfilment status', function (OrderStatus $status, PaymentStatus $paymentStatus, bool $expected) {
     expect(makeOrder($status, $paymentStatus)->isRefundable())->toBe($expected);
 })->with([
     'Pending / PendingPayment' => [OrderStatus::Pending, PaymentStatus::PendingPayment, false],
     'Pending / Paid' => [OrderStatus::Pending, PaymentStatus::Paid, true],
+    'Pending / PartiallyPaid' => [OrderStatus::Pending, PaymentStatus::PartiallyPaid, true],
     'Processing / PartiallyRefunded' => [OrderStatus::Processing, PaymentStatus::PartiallyRefunded, true],
     'Shipped / Paid' => [OrderStatus::Shipped, PaymentStatus::Paid, true],
     'Cancelled / Paid' => [OrderStatus::Cancelled, PaymentStatus::Paid, true],

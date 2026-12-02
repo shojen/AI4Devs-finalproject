@@ -76,6 +76,7 @@ return [
         'invalid_payment_state' => 'This order cannot be refunded in its current payment state.',
         'item_not_owned' => 'One or more line items do not belong to this order.',
         'exceeds_outstanding_units' => 'One or more line items would be refunded more units than remain outstanding.',
+        'exceeds_collected' => 'Refunds are limited to the value of the goods collected so far (maximum :max).',
         'stock_return_not_in_refund' => 'Those units are not part of this refund.',
         'stock_return_exceeds_refunded' => 'You cannot return more units to stock than this refund covers.',
         'stock_return_not_out_of_stock' => 'Those units are not out of stock, so they cannot be returned to it.',
@@ -103,6 +104,7 @@ return [
     'cancellation' => [
         'blocked' => 'This order can no longer be cancelled.',
         'already_cancelled' => 'This order is already cancelled.',
+        'collected_invoices' => 'This order has collected invoices. Record a refund of the collected amount, or undo the collection if it was recorded by mistake.',
     ],
 
     // Story 0084 -- App\Actions\Orders\MarkOrderAsPaid's two state refusals.

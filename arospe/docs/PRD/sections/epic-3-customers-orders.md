@@ -160,7 +160,7 @@ Feature: Order management
       | status                   |
       | Enviado                  |
       | Entregado                |
-      | Parcialmente reembolsado |
+      | Parcialmente reembolsado, with money still collected |
 
   Scenario: Fully refunding all line items auto-cancels the order
     Given an order administrator, with an order in any status, including "Enviado" or "Entregado"
@@ -242,14 +242,18 @@ Feature: Order management
       (not flatly forbidden).
 - [ ] Editing line items after an order is `Enviado`/`Entregado` is **always hard-blocked** (no
       confirmation path).
-- [ ] Manual cancellation is blocked while the order is `Enviado`, `Entregado`, or
-      `Parcialmente reembolsado`.
+- [ ] Manual cancellation is blocked while the order is `Enviado` or `Entregado`, and while it is
+      `Parcialmente reembolsado` **with money still collected**. A `Parcialmente reembolsado` order
+      with nothing collected can be cancelled (owner decision U-12, story 0107): the cancellation
+      corrects its uncollected invoices. Cancellation is also refused while any live invoice is
+      collected (U-9): the manager records the refund first.
 - [ ] When **all** line items are fully refunded (100%-refund event), the order **automatically**
       transitions to `Cancelado` regardless of its current status — a system side effect, distinct
       from the (blocked) manual cancel.
 - [ ] Payment/refund state is tracked separately (`Pendiente de pago`, `Pagado`, `Reembolsado`,
       `Parcialmente reembolsado`) as a manual admin-set status, with no payment gateway.
-- [ ] A refund is only permitted from `Pagado` or `Parcialmente reembolsado`: the refund action
+- [ ] A refund is only permitted from `Pagado`, `Parcialmente pagado` (capped at the goods
+      collected, story 0107) or `Parcialmente reembolsado`: the refund action
       does not render in `Pendiente de pago`/`Reembolsado` (UI), **and** the backend independently
       rejects a refund attempted in those states (defense in depth).
 - [ ] An order references a payment method drawn from the configured methods

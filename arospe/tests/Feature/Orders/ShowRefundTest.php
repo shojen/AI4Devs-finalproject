@@ -16,6 +16,7 @@ use App\Models\OrderItem;
 use Database\Seeders\RolePermissionSeeder;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Correcting;
 use Tests\Support\Orders\OrdersUi;
 
 beforeEach(function () {
@@ -42,7 +43,7 @@ test('the refund control is ABSENT from the rendered response in PendingPayment 
     'Refunded' => [PaymentStatus::Refunded],
 ]);
 
-test('the refund control IS present in Paid and PartiallyRefunded', function (PaymentStatus $payment) {
+test('the refund control IS present in Paid, PartiallyPaid and PartiallyRefunded', function (PaymentStatus $payment) {
     ordersUiRefunder();
 
     $order = Order::factory()->withItems(1)->create(['status' => OrderStatus::Processing, 'payment_status' => $payment]);
@@ -53,6 +54,7 @@ test('the refund control IS present in Paid and PartiallyRefunded', function (Pa
         ->and(OrdersUi::enabled($html, 'record-refund'))->toBeTrue();
 })->with([
     'Paid' => [PaymentStatus::Paid],
+    'PartiallyPaid' => [PaymentStatus::PartiallyPaid],
     'PartiallyRefunded' => [PaymentStatus::PartiallyRefunded],
 ]);
 
@@ -79,6 +81,7 @@ test('recording a refund of two of three units updates refunded_amount, the line
     $item = OrderItem::factory()->for($order)->create(['quantity' => 3]);
     $unitPrice = (string) $item->fresh()->unit_price;
 
+    Correcting::settleLegacyGoods($order);
     $component = Livewire::test(Show::class, ['order' => $order])
         ->call('openRefundModal')
         ->assertSet('showRefundModal', true)
@@ -102,6 +105,7 @@ test('an over-refund renders the 0051 refusal against the refund field and write
     $order = Order::factory()->paid()->create(['status' => OrderStatus::Processing]);
     $item = OrderItem::factory()->for($order)->create(['quantity' => 2]);
 
+    Correcting::settleLegacyGoods($order);
     Livewire::test(Show::class, ['order' => $order])
         ->call('openRefundModal')
         ->set("refundQuantities.{$item->id}", 5)
@@ -150,6 +154,7 @@ test('a full refund of every unit re-renders the order as Cancelled (0052 auto-c
     $order = Order::factory()->paid()->create(['status' => OrderStatus::Processing]);
     $item = OrderItem::factory()->for($order)->create(['quantity' => 2]);
 
+    Correcting::settleLegacyGoods($order);
     $component = Livewire::test(Show::class, ['order' => $order])
         ->call('openRefundModal')
         ->set("refundQuantities.{$item->id}", 2)

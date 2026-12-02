@@ -46,17 +46,11 @@ class IssueInvoiceForOrder
                 return ($this->createStandardInvoice)($locked, $amount, $actor);
             });
         } catch (QueryException $exception) {
-            if ($this->isNumberCollision($exception)) {
+            if (IsInvoiceNumberCollision::matches($exception)) {
                 throw ValidationException::withMessages(['number' => [__('invoices.errors.number_collision')]]);
             }
 
             throw $exception;
         }
-    }
-
-    private function isNumberCollision(QueryException $exception): bool
-    {
-        return ($exception->errorInfo[1] ?? null) === 1062
-            && str_contains($exception->getMessage(), 'invoices_number_unique');
     }
 }

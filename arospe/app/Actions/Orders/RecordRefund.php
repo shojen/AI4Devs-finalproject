@@ -2,17 +2,31 @@
 
 namespace App\Actions\Orders;
 
+use App\Actions\Invoices\AllocateInvoiceNumber;
+use App\Actions\Invoices\AssertInvoicesAreCurrent;
+use App\Actions\Invoices\FormatInvoiceMoney;
+use App\Actions\Invoices\IsInvoiceNumberCollision;
+use App\Actions\Invoices\IssueRefundCorrectives;
+use App\Actions\Invoices\SyncOrderCollection;
+use App\Actions\Invoices\VoidLiveInvoices;
 use App\Concerns\OrderValidationRules;
+use App\Enums\InvoiceCorrectionReason;
+use App\Enums\InvoiceType;
 use App\Enums\PaymentStatus;
 use App\Events\OrderFullyRefunded;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Refund;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -47,8 +61,8 @@ use LogicException;
  *    refreshed on return, as before.
  * 5. Refuse by payment state. PendingPayment and Refunded -> refused
  *    (D-5, a ValidationException -- never an AuthorizationException,
- *    since this is never about WHO is asking). Accepted from Paid and
- *    PartiallyRefunded. Re-checked here, under the `orders` lock, rather than
+ *    since this is never about WHO is asking). Accepted from Paid,
+ *    PartiallyPaid (story 0107, U-11) and PartiallyRefunded. Re-checked here, under the `orders` lock, rather than
  *    before the transaction, because a concurrent refund may have flipped
  *    it in between.
  * 6. Refuse by ownership. Every key in $items must be present in the
@@ -92,6 +106,14 @@ use LogicException;
  *     OrderFullyRefunded when the committed payment_status is Refunded, so
  *     a rolled-back refund can never cancel an order (story 0052, D-5).
  *
+ * Story 0107 (docs/api/orders.md, "Invoicing lock order"): the state guard also admits PartiallyPaid (U-11);
+ * after the unit and stock-return guards the plain read refuses an out-of-date order and a refund above
+ * `Order::maxRefundableAmount()` (both on `items`), before any stock moves. After the derived status write,
+ * when the plain read found a live invoice, the corrective sequence is locked and `IssueRefundCorrectives`
+ * settles the refund rows on the collected invoices; an order that is now Refunded also has its uncollected
+ * invoices voided; `SyncOrderCollection` always runs last. Numbering refusals are re-keyed to `items` with
+ * their original message; an `invoices.number` collision is translated after the rollback.
+ *
  * `orders.status` is never written here -- the listener's action owns that.
  */
 class RecordRefund
@@ -100,8 +122,15 @@ class RecordRefund
 
     public function __construct(
         private readonly ToNumericString $toNumericString,
+        private readonly FormatInvoiceMoney $formatInvoiceMoney,
         private readonly AdjustOrderStock $adjustOrderStock,
         private readonly EveryLineFullyRefunded $everyLineFullyRefunded,
+        private readonly AllocateInvoiceNumber $allocateInvoiceNumber,
+        private readonly AssertInvoicesAreCurrent $assertInvoicesAreCurrent,
+        private readonly IssueRefundCorrectives $issueRefundCorrectives,
+        private readonly VoidLiveInvoices $voidLiveInvoices,
+        private readonly SyncOrderCollection $syncOrderCollection,
+        private readonly IsInvoiceNumberCollision $isInvoiceNumberCollision,
     ) {}
 
     /**
@@ -127,134 +156,204 @@ class RecordRefund
             ],
         )->validate();
 
-        $refreshedOrder = DB::transaction(function () use ($order, $items, $stockReturns): Order {
-            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->first()
-                ?? throw (new ModelNotFoundException)->setModel(Order::class, [$order->id]);
+        $actor = Auth::user();
+        $actor = $actor instanceof User ? $actor : null;
+        $correctiveNumbers = [];
 
-            /** @var Collection<string, OrderItem> $plainItems */
-            $plainItems = $lockedOrder->items()->orderBy('id')->get()->keyBy('id');
+        try {
+            $refreshedOrder = DB::transaction(function () use ($order, $items, $stockReturns, $actor, &$correctiveNumbers): Order {
+                $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->first()
+                    ?? throw (new ModelNotFoundException)->setModel(Order::class, [$order->id]);
 
-            if (! $lockedOrder->isRefundable()) {
-                throw ValidationException::withMessages([
-                    'items' => __('orders.refunds.invalid_payment_state'),
-                ]);
-            }
+                /** @var Collection<string, OrderItem> $plainItems */
+                $plainItems = $lockedOrder->items()->orderBy('id')->get()->keyBy('id');
+                $at = now();
+                $hasLiveInvoice = $lockedOrder->invoices()->get()
+                    ->contains(fn (Invoice $invoice): bool => $invoice->type === InvoiceType::Standard && $invoice->voided_at === null);
 
-            foreach (array_keys($items) as $orderItemId) {
-                if (! $plainItems->has($orderItemId)) {
+                if (! $lockedOrder->isRefundable()) {
                     throw ValidationException::withMessages([
-                        'items' => __('orders.refunds.item_not_owned'),
+                        'items' => __('orders.refunds.invalid_payment_state'),
                     ]);
                 }
-            }
 
-            foreach ($items as $orderItemId => $quantityToRefund) {
-                $lineItem = $plainItems->get($orderItemId);
-                $outstanding = $lineItem->quantity - $lineItem->refunded_quantity;
+                foreach (array_keys($items) as $orderItemId) {
+                    if (! $plainItems->has($orderItemId)) {
+                        throw ValidationException::withMessages([
+                            'items' => __('orders.refunds.item_not_owned'),
+                        ]);
+                    }
+                }
 
-                if ($quantityToRefund > $outstanding) {
-                    throw ValidationException::withMessages([
-                        'items' => __('orders.refunds.exceeds_outstanding_units'),
+                foreach ($items as $orderItemId => $quantityToRefund) {
+                    $lineItem = $plainItems->get($orderItemId);
+                    $outstanding = $lineItem->quantity - $lineItem->refunded_quantity;
+
+                    if ($quantityToRefund > $outstanding) {
+                        throw ValidationException::withMessages([
+                            'items' => __('orders.refunds.exceeds_outstanding_units'),
+                        ]);
+                    }
+                }
+
+                $this->assertStockReturnsAllowed($items, $stockReturns, $plainItems);
+                ($this->assertInvoicesAreCurrent)($lockedOrder, 'items');
+                $this->assertWithinRefundableAmount($lockedOrder, $items, $plainItems);
+
+                $restockDeltas = [];
+
+                foreach ($stockReturns as $orderItemId => $units) {
+                    if ($units > 0) {
+                        $restockDeltas[] = ['order_item' => $plainItems->get($orderItemId), 'delta' => $units];
+                    }
+                }
+
+                $adjustedItemIds = $restockDeltas === []
+                    ? []
+                    : ($this->adjustOrderStock)($lockedOrder, $restockDeltas);
+
+                /** @var Collection<string, OrderItem> $lockedItems */
+                $lockedItems = $lockedOrder->items()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+                foreach (array_keys($items) as $orderItemId) {
+                    $plain = $plainItems->get($orderItemId);
+                    $locked = $lockedItems->get($orderItemId);
+
+                    if (
+                        $locked === null
+                        || $locked->quantity !== $plain->quantity
+                        || $locked->refunded_quantity !== $plain->refunded_quantity
+                        || $locked->stock_undeducted_quantity !== $plain->stock_undeducted_quantity
+                        || $locked->stock_refunded_not_out_quantity !== $plain->stock_refunded_not_out_quantity
+                    ) {
+                        throw new LogicException('The order line changed while its stock was being adjusted.');
+                    }
+                }
+
+                $totalRefundedAmount = '0.00';
+                /** @var list<Refund> $refundRows */
+                $refundRows = [];
+
+                foreach ($items as $orderItemId => $quantityToRefund) {
+                    $lineItem = $lockedItems->get($orderItemId);
+
+                    $amount = bcmul(
+                        ($this->toNumericString)((string) $lineItem->unit_price),
+                        (string) $quantityToRefund,
+                        2,
+                    );
+
+                    $refundRows[] = Refund::query()->forceCreate([
+                        'order_item_id' => $lineItem->id,
+                        'quantity' => $quantityToRefund,
+                        'amount' => $amount,
+                        'refunded_by' => Auth::id(),
+                        'reason' => null,
                     ]);
+
+                    $restocked = in_array($lineItem->id, $adjustedItemIds, true)
+                        ? (int) ($stockReturns[$lineItem->id] ?? 0)
+                        : 0;
+
+                    $lineItem->applyRefundToStockCounters($quantityToRefund, $restocked);
+
+                    $lineItem->forceFill([
+                        'stock_undeducted_quantity' => $lineItem->stock_undeducted_quantity,
+                        'stock_refunded_not_out_quantity' => $lineItem->stock_refunded_not_out_quantity,
+                        'refunded_quantity' => $lineItem->refunded_quantity + $quantityToRefund,
+                    ])->save();
+
+                    $totalRefundedAmount = bcadd($totalRefundedAmount, $amount, 2);
                 }
-            }
 
-            $this->assertStockReturnsAllowed($items, $stockReturns, $plainItems);
-
-            $restockDeltas = [];
-
-            foreach ($stockReturns as $orderItemId => $units) {
-                if ($units > 0) {
-                    $restockDeltas[] = ['order_item' => $plainItems->get($orderItemId), 'delta' => $units];
-                }
-            }
-
-            $adjustedItemIds = $restockDeltas === []
-                ? []
-                : ($this->adjustOrderStock)($lockedOrder, $restockDeltas);
-
-            /** @var Collection<string, OrderItem> $lockedItems */
-            $lockedItems = $lockedOrder->items()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-
-            foreach (array_keys($items) as $orderItemId) {
-                $plain = $plainItems->get($orderItemId);
-                $locked = $lockedItems->get($orderItemId);
-
-                if (
-                    $locked === null
-                    || $locked->quantity !== $plain->quantity
-                    || $locked->refunded_quantity !== $plain->refunded_quantity
-                    || $locked->stock_undeducted_quantity !== $plain->stock_undeducted_quantity
-                    || $locked->stock_refunded_not_out_quantity !== $plain->stock_refunded_not_out_quantity
-                ) {
-                    throw new LogicException('The order line changed while its stock was being adjusted.');
-                }
-            }
-
-            $totalRefundedAmount = '0.00';
-
-            foreach ($items as $orderItemId => $quantityToRefund) {
-                $lineItem = $lockedItems->get($orderItemId);
-
-                $amount = bcmul(
-                    ($this->toNumericString)((string) $lineItem->unit_price),
-                    (string) $quantityToRefund,
+                $newRefundedAmount = bcadd(
+                    ($this->toNumericString)((string) $lockedOrder->refunded_amount),
+                    $totalRefundedAmount,
                     2,
                 );
 
-                Refund::query()->forceCreate([
-                    'order_item_id' => $lineItem->id,
-                    'quantity' => $quantityToRefund,
-                    'amount' => $amount,
-                    'refunded_by' => Auth::id(),
-                    'reason' => null,
-                ]);
+                $everyLineFullyRefunded = ($this->everyLineFullyRefunded)($lockedItems);
+                $anyLineRefunded = $lockedItems->contains(
+                    fn (OrderItem $item): bool => $item->refunded_quantity > 0,
+                );
 
-                $restocked = in_array($lineItem->id, $adjustedItemIds, true)
-                    ? (int) ($stockReturns[$lineItem->id] ?? 0)
-                    : 0;
+                $newPaymentStatus = match (true) {
+                    $everyLineFullyRefunded => PaymentStatus::Refunded,
+                    $anyLineRefunded => PaymentStatus::PartiallyRefunded,
+                    default => $lockedOrder->payment_status,
+                };
 
-                $lineItem->applyRefundToStockCounters($quantityToRefund, $restocked);
-
-                $lineItem->forceFill([
-                    'stock_undeducted_quantity' => $lineItem->stock_undeducted_quantity,
-                    'stock_refunded_not_out_quantity' => $lineItem->stock_refunded_not_out_quantity,
-                    'refunded_quantity' => $lineItem->refunded_quantity + $quantityToRefund,
+                $lockedOrder->forceFill([
+                    'refunded_amount' => $newRefundedAmount,
+                    'payment_status' => $newPaymentStatus,
                 ])->save();
 
-                $totalRefundedAmount = bcadd($totalRefundedAmount, $amount, 2);
+                try {
+                    if ($hasLiveInvoice) {
+                        $this->allocateInvoiceNumber->lock([InvoiceType::Corrective, InvoiceType::Standard], $at);
+
+                        foreach (($this->issueRefundCorrectives)($lockedOrder, $refundRows, $actor, $at) as $corrective) {
+                            $correctiveNumbers[] = $corrective->number;
+                        }
+
+                        if ($newPaymentStatus === PaymentStatus::Refunded) {
+                            ($this->voidLiveInvoices)($lockedOrder, InvoiceCorrectionReason::OrderCancelled, true, $actor, $at);
+                        }
+                    }
+
+                    ($this->syncOrderCollection)($lockedOrder);
+                } catch (ValidationException $exception) {
+                    throw ValidationException::withMessages(['items' => Arr::flatten($exception->errors())]);
+                }
+
+                return $order->refresh();
+            });
+        } catch (QueryException $exception) {
+            if (($this->isInvoiceNumberCollision)($exception)) {
+                throw ValidationException::withMessages(['items' => [__('invoices.errors.number_collision')]]);
             }
 
-            $newRefundedAmount = bcadd(
-                ($this->toNumericString)((string) $lockedOrder->refunded_amount),
-                $totalRefundedAmount,
-                2,
-            );
+            throw $exception;
+        }
 
-            $everyLineFullyRefunded = ($this->everyLineFullyRefunded)($lockedItems);
-            $anyLineRefunded = $lockedItems->contains(
-                fn (OrderItem $item): bool => $item->refunded_quantity > 0,
-            );
-
-            $newPaymentStatus = match (true) {
-                $everyLineFullyRefunded => PaymentStatus::Refunded,
-                $anyLineRefunded => PaymentStatus::PartiallyRefunded,
-                default => $lockedOrder->payment_status,
-            };
-
-            $lockedOrder->forceFill([
-                'refunded_amount' => $newRefundedAmount,
-                'payment_status' => $newPaymentStatus,
-            ])->save();
-
-            return $order->refresh();
-        });
+        Log::info('Order refund recorded.', [
+            'order_id' => $refreshedOrder->id,
+            'refunded_by' => $actor?->getKey(),
+            'refunded_amount' => (string) $refreshedOrder->refunded_amount,
+            'corrective_invoices' => $correctiveNumbers,
+        ]);
 
         if ($refreshedOrder->payment_status === PaymentStatus::Refunded) {
             OrderFullyRefunded::dispatch($refreshedOrder->id);
         }
 
         return $refreshedOrder;
+    }
+
+    /**
+     * Story 0107, FD-7: the refund's value (quantity x unit price over the plain items) may not exceed
+     * `Order::maxRefundableAmount()`; refused on `items` before any stock moves.
+     *
+     * @param  array<string, int>  $items
+     * @param  Collection<string, OrderItem>  $plainItems
+     *
+     * @throws ValidationException
+     */
+    private function assertWithinRefundableAmount(Order $lockedOrder, array $items, Collection $plainItems): void
+    {
+        $total = '0.00';
+
+        foreach ($items as $orderItemId => $quantityToRefund) {
+            $total = bcadd($total, bcmul(($this->toNumericString)((string) $plainItems->get($orderItemId)->unit_price), (string) $quantityToRefund, 2), 2);
+        }
+
+        $maximum = $lockedOrder->maxRefundableAmount();
+
+        if (bccomp($total, $maximum, 2) > 0) {
+            throw ValidationException::withMessages([
+                'items' => __('orders.refunds.exceeds_collected', ['max' => ($this->formatInvoiceMoney)($maximum, app()->getLocale())]),
+            ]);
+        }
     }
 
     /**

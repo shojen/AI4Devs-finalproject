@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Invoices\Correcting;
 
 // Story 0052 -- system-triggered auto-cancel when a refund leaves every line fully refunded.
 
@@ -53,6 +54,8 @@ function paidOrderWithLines(array $quantities, OrderStatus $status = OrderStatus
             'quantity' => $quantity,
         ]);
     }
+
+    Correcting::settleLegacyGoods($order);
 
     return [$order, $items];
 }
@@ -101,7 +104,7 @@ test('the action works directly with no authenticated user and dispatches no eve
     Event::assertNotDispatched(OrderFullyRefunded::class);
 });
 
-test('CancelOrder still refuses shipped, delivered and partially refunded orders', function () {
+test('CancelOrder still refuses shipped, delivered and partially refunded orders that still hold collected money', function () {
     autoCancelActor();
 
     foreach ([OrderStatus::Shipped, OrderStatus::Delivered] as $status) {
@@ -112,7 +115,7 @@ test('CancelOrder still refuses shipped, delivered and partially refunded orders
     }
 
     [$order] = paidOrderWithLines([2]);
-    $order->forceFill(['payment_status' => PaymentStatus::PartiallyRefunded])->save();
+    $order->forceFill(['payment_status' => PaymentStatus::PartiallyRefunded, 'collected_amount' => '50.00'])->save();
 
     expect(fn () => app(CancelOrder::class)($order->fresh()))->toThrow(AuthorizationException::class);
     expect($order->fresh()->status)->toBe(OrderStatus::Pending);

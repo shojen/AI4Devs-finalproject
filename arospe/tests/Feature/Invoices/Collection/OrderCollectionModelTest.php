@@ -15,6 +15,7 @@ use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\Support\Invoices\Collecting;
+use Tests\Support\Invoices\Correcting;
 
 beforeEach(function () {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -63,6 +64,7 @@ test('the shared helper answers like RecordRefund for every line state (T-22b)',
         $items[] = OrderItem::factory()->for($order)->create(['quantity' => $quantity, 'unit_price' => '10.00', 'line_total' => bcmul('10.00', (string) $quantity, 2)]);
     }
 
+    Correcting::settleLegacyGoods($order);
     $refund = [];
 
     foreach ($lines as $index => [, $units]) {
