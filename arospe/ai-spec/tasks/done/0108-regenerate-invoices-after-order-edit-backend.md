@@ -1,15 +1,15 @@
 # [0108] Regenerate invoices after an order edit (backend)
 
-> **Status: New (Phase 1 complete 2026-11-15).** Epic 6 — Invoicing (ad-hoc; requested by the
+> **Status: Done 2026-12-14 (Phase 1 complete 2026-11-15; Phases 2-6 approved; Phase 4 findings S-1/S-2 fixed and re-audited; Phase 5 approved; claimed by `worktree-0108-regenerate-invoices-after-order-edit-backend`).** Epic 6 — Invoicing (ad-hoc; requested by the
 > owner on 2026-11-14, not yet in docs/PRD). Blocked on
-> [0101b](done/0101b-issue-standard-invoice-backend.md) (the out-of-date column, `AssertInvoicesAreCurrent`,
-> `CreateStandardInvoice`), [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md)
+> [0101b](0101b-issue-standard-invoice-backend.md) (the out-of-date column, `AssertInvoicesAreCurrent`,
+> `CreateStandardInvoice`), [0106](0106-invoice-collection-order-debt-partially-paid-backend.md)
 > (`SyncOrderCollection`, `AfterOrderTotalsChanged`) and
-> [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) (`VoidLiveInvoices`).
+> [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md) (`VoidLiveInvoices`).
 > Closes the stale-totals limitation of
-> [0105](done/0105-automatic-invoice-on-order-creation-backend.md). Dependents:
-> [0109a](0109a-orders-list-invoice-send-ui.md) (the describer reads the out-of-date state) and
-> [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md) (banner, regenerate button and its preview dialog).
+> [0105](0105-automatic-invoice-on-order-creation-backend.md). Dependents:
+> [0109a](../0109a-orders-list-invoice-send-ui.md) (the describer reads the out-of-date state) and
+> [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md) (banner, regenerate button and its preview dialog).
 
 ## Description
 Editing an invoiced order marks it "invoice out of date" instead of issuing anything per change.
@@ -39,20 +39,36 @@ backend | includes database-expert: no
 
 ## Verified facts that shaped the story
 - `AddOrderItem`, `RemoveOrderItem`, `UpdateOrderItemQuantity` lock the order, run their guards,
-  move stock through `AdjustOrderStock` before locking lines, then call `RecalculateOrderTotals`
-  (which after 0106 calls `AfterOrderTotalsChanged(Order $lockedOrder)`). Their refusals are
-  validation errors on `items`.
-- `ResolveOrderTaxRegion` and `ResolveVirtualOrderSalesRegion` write `tax_rate`, `tax_amount` and
-  `total` in their own transaction, without locking the order and without the totals
-  recalculation; they have no caller today. Orders carry `flagged_for_review` and a free-string
-  `flag_reason` whose label comes from `orders.flag_reasons.*`.
+  move stock through `AdjustOrderStock` (always for add, before the line insert; for remove and
+  quantity change only when `$adjustStock` is true, before the line lock), then call
+  `RecalculateOrderTotals` (which after 0106 calls `AfterOrderTotalsChanged(Order $lockedOrder)`).
+  Their refusals vary: `OrderNotEditableException` (not editable), validation errors on `items`
+  (line ceiling, column ceiling), `order_item_id` (refunded or last line) and `quantity` (below
+  refunded) [Phase 2 correction 1].
+- `ResolveOrderTaxRegion` and `ResolveVirtualOrderSalesRegion` write `sales_region_id`,
+  `tax_rate`, `tax_amount` and `total` in their own transaction, without locking the order and
+  without the totals recalculation; they have no caller today. Orders carry `flagged_for_review`
+  and a free-string `flag_reason` whose label comes from `orders.flag_reasons.*`
+  (`ResolveOrderTaxRegion` currently flags without a reason).
 - `orders.invoice_out_of_date_at`, `Order::isInvoiceOutOfDate()` and
   `AssertInvoicesAreCurrent(Order $lockedOrder, string $errorKey = 'invoice')` exist from 0101b;
   issuing (0101b), sending (0104), collecting and undoing (0106), Mark as paid (0106a) and refunds
   (0107) call the guard; `CancelOrder` (0107) does not and clears the mark.
-- 0107's `VoidLiveInvoices` issues one full-remaining corrective per live invoice, copying the
-  corrected invoice's identity and look, mirroring itemised lines; 0101b's `CreateStandardInvoice`
-  accepts an optional collection record.
+- 0107's `VoidLiveInvoices(Order $lockedOrder, InvoiceCorrectionReason $reason, bool
+  $onlyUncollected, ?User $actor, ?CarbonInterface $at = null)` issues one full-remaining
+  corrective per live invoice **in issue order** (`issued_at`, id), copying the corrected invoice's
+  identity and look, mirroring its lines only when it has no earlier corrective. It takes the
+  locking read of the order's invoices itself, after the caller's sequence lock. With
+  `$onlyUncollected = false` it **throws `LogicException` on a collected live invoice** (the
+  cancellation path refuses earlier), so regeneration needs it widened [Phase 2 correction 2].
+- 0101b's `CreateStandardInvoice(Order $lockedOrder, ?string $amount, ?User $actor, ?array
+  $collected = null)` accepts an optional collection record (`collected_at`, `collected_by`,
+  `collection_payment_method_id`, `collection_type`, `collection_carried_over`). It re-locks the
+  order and **calls `AssertInvoicesAreCurrent` itself**, so it refuses while the mark is set
+  [Phase 2 correction 3].
+- Correctives of a collected invoice count against net collected in `ComputeOrderInvoiceBalance`
+  ("collected by derivation"). Permissions in `RolePermissionSeeder`: `invoices.view`,
+  `invoices.create`, `invoices.send`, `invoices.collect`, `orders.edit`, `orders.refund`.
 
 ## Decisions
 - **FD-1 Setting the mark.** `MarkInvoicesOutOfDate(Order $lockedOrder)` sets
@@ -101,15 +117,20 @@ backend | includes database-expert: no
   unless out of date (`invoices.errors.not_out_of_date`) -> plan -> refuse when C > B
   (`invoices.errors.collected_exceeds_billable`, "raise the order total or ask an administrator to
   correct it"; reachable only on corrupted data after FD-3) -> refuse when the current issuer data
-  is incomplete (`invoices.errors.issuer_incomplete`; the new invoices carry the current issuer) -> live invoices `FOR UPDATE` by id ->
-  settings `FOR SHARE` -> both sequence rows `FOR UPDATE` (corrective first) ->
-  `VoidLiveInvoices(order_edited, onlyUncollected: false, actor)`: one corrective per live invoice
-  for its full remaining, in corrected-invoice number order; a corrective of a collected invoice is
-  collected by derivation -> if C > 0: one new standard invoice of C, **born collected**
-  (carried over, FD-8) -> if B - C > 0: one new standard invoice of B - C, uncollected -> clear the
-  mark -> `SyncOrderCollection` (status re-derived: `Paid` when B = C, else `PartiallyPaid`, refund
-  states win) -> commit. B = 0.00 issues only correctives. Every number is consumed in this one
-  transaction, so any failure un-consumes all of them.
+  is incomplete (`invoices.errors.issuer_incomplete`; the new invoices carry the current issuer) ->
+  settings `FOR SHARE` and both sequence rows `FOR UPDATE` in one
+  `AllocateInvoiceNumber::lock([Corrective, Standard])` call -> live invoices `FOR UPDATE` by id
+  (the locking read inside `VoidLiveInvoices`, the same order as 0107's refund and cancel)
+  [Phase 2 correction 4] -> `VoidLiveInvoices(order_edited, ..., actor)`, widened so this reason
+  also voids collected invoices while cancellation keeps its refusal [correction 2]: one
+  corrective per live invoice for its full remaining, in issue order; a corrective of a collected
+  invoice is collected by derivation -> clear the mark on the locked order (before the new
+  invoices, because `CreateStandardInvoice` refuses while it is set) [correction 3] -> if C > 0:
+  one new standard invoice of C, **born collected** (carried over, FD-8) -> if B - C > 0: one new
+  standard invoice of B - C, uncollected -> `SyncOrderCollection` (status re-derived: `Paid` when
+  B = C, else `PartiallyPaid`, refund states win) -> commit. B = 0.00 issues only correctives.
+  Every number is consumed in this one transaction, so any failure un-consumes all of them and
+  restores the mark.
 - **FD-8 Carried-over record (QA G-5).** Copies, from the voided collected invoice with the latest
   `collected_at` (tie: highest invoice number), the collection date, payment method and payment
   type (nulls copied as nulls); `collected_by` = the regenerating user;
@@ -192,6 +213,9 @@ Feature: Regenerate invoices after an order edit
 - `app/Actions/Invoices/{RegenerateOrderInvoices, PlanRegeneration, PreviewRegeneration,
   MarkInvoicesOutOfDate, AssertOrderEditKeepsCollectedCovered}.php`.
 - `app/Actions/Invoices/AfterOrderTotalsChanged.php` (0106) — widened signature.
+- `app/Actions/Invoices/VoidLiveInvoices.php` (0107) — widened (a defaulted argument or a
+  reason-based rule) so the `order_edited` voiding includes collected invoices; the cancellation
+  call keeps throwing on a collected invoice [Phase 2 correction 2].
 - `app/Actions/Orders/{AddOrderItem, RemoveOrderItem, UpdateOrderItemQuantity}.php` — the guard
   call before stock moves.
 - `app/Actions/Orders/{ResolveOrderTaxRegion, ResolveVirtualOrderSalesRegion}.php` — lock,
@@ -244,17 +268,17 @@ Edge
   view, download, line edits, status transitions, customer edit, cancel (clears the mark),
   regenerate. Fails if any blocked action lacks its guard.
 - [ ] T-16 Numbers: one corrective per live invoice plus up to two standard numbers, consecutive in
-  their series (correctives by corrected number, then carried-over, then remainder), `issued_at`
-  monotonic.
-- [ ] T-17 Failure at each step (after the first corrective, after the last, carried-over,
-  remainder, clearing the mark, sync, number collision, overflow): everything rolls back, both
+  their series (correctives in the corrected invoices' issue order, then carried-over, then
+  remainder), `issued_at` monotonic.
+- [ ] T-17 Failure at each step (after the first corrective, after the last, clearing the mark,
+  carried-over, remainder, sync, number collision, overflow): everything rolls back, both
   counters unchanged, mark still set.
 - [ ] T-18 Double click (second connection holds `orders FOR UPDATE`): 1205, then refused
   `not_out_of_date`, nothing consumed.
 - [ ] T-19 Edit, refund, collect and cancel racing regenerate: serialised; an edit after regenerate
   marks again against the new invoices; C is read at the lock, never stale.
-- [ ] T-20 Lock order: orders, live invoices by id, settings `FOR SHARE`, both sequences (corrective
-  first), then inserts.
+- [ ] T-20 Lock order: orders, settings `FOR SHARE`, both sequences (corrective first), live
+  invoices by id, then inserts (as 0107's refund and cancel) [Phase 2 correction 4].
 - [ ] T-21 Two new invoices with concept lines: shares sum exactly on 6 cent-edge totals.
 - [ ] T-22 Correctives carry the corrected invoice's identity and look; new invoices the current
   issuer, template and colours.
@@ -296,6 +320,12 @@ owner's explicit approval before applying the changes in Phase 3:
   messages.
 - The 0106 and 0107 tests of `RecalculateOrderTotals` and `AfterOrderTotalsChanged` (signature
   widened).
+- 0107's `VoidLiveInvoices` tests only if the widening changes a pinned call (a defaulted
+  argument should leave them unchanged).
+
+**Owner approval (2026-12-02): GRANTED** for every existing-test change listed above, relayed by
+the orchestrator at Phase 2. Changes stay limited to the lock, guard and hook positions and the
+widened signatures; no test is deleted or weakened.
 
 ## Expected outcome
 Editing an invoiced order never issues documents per change: the order is marked out of date, its
@@ -304,33 +334,34 @@ total, keeping collected money as a collected invoice; no path can leave the cus
 more than the order is worth.
 
 ## Acceptance criteria
-- [ ] The mark is set and kept per FD-1, by line edits and changed resolver totals only.
-- [ ] Edits and resolvers that would leave billable below collected are refused or flagged
+- [x] The mark is set and kept per FD-1, by line edits and changed resolver totals only.
+- [x] Edits and resolvers that would leave billable below collected are refused or flagged
   (FD-2, FD-3), with no stock moved.
-- [ ] The out-of-date matrix holds for every action (FD-4).
-- [ ] Regeneration follows FD-7/FD-8 exactly, including the owner's worked example.
-- [ ] Preview and action share `PlanRegeneration` (FD-5).
-- [ ] Authorization follows FD-6, refusals logged with target `order`.
-- [ ] The existing-test changes are applied only with the owner's recorded approval.
+- [x] The out-of-date matrix holds for every action (FD-4).
+- [x] Regeneration follows FD-7/FD-8 exactly, including the owner's worked example.
+- [x] Preview and action share `PlanRegeneration` (FD-5).
+- [x] Authorization follows FD-6, refusals logged with target `order`.
+- [x] The existing-test changes are applied only with the owner's recorded approval.
 
 ## Definition of Done
-- [ ] Tests written and green
-- [ ] Code reviewed (code-reviewer)
-- [ ] No security findings (appsec-auditor)
-- [ ] Documentation updated (docs-keeper): the orders API doc (line-edit refusal, the mark, the
+- [x] Tests written and green
+- [x] Code reviewed (code-reviewer)
+- [x] No security findings (appsec-auditor)
+- [x] Documentation updated (docs-keeper): the orders API doc (line-edit refusal, the mark, the
   resolver locking and flag), the invoices API doc (regeneration, preview), errors-log note on the
   resolvers' former unlocked writes
-- [ ] Acceptance criteria met
-- [ ] Owner approval for the existing-test changes recorded in this file
-- [ ] Pint unscoped, Larastan level 7, full suite green
+- [x] Acceptance criteria met
+- [x] Owner approval for the existing-test changes recorded in this file (granted 2026-12-02,
+  see "Existing tests to change")
+- [x] Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open technical questions
 - 0107 FD-11 amendment (applied): cancellation is **not** among the actions blocked while invoices are out of date. `CancelOrder` (0107) does not call `AssertInvoicesAreCurrent`; it voids every live invoice with a corrective and clears `invoice_out_of_date_at` in the same transaction, so regeneration is not needed first. `RecordRefund` (0107) does call the guard (key `items`) and is blocked while out of date. 0107's refund and cancel lock both invoice series before their invoices locking read; regeneration should do the same.
-- Story 0101a note (I1): call `AllocateInvoiceNumber::lock()` and `__invoke()` at the **same `DB::transaction` nesting level**; lock both series in one `lock()` call. See [0101a](done/0101a-invoice-numbering-sequences-backend.md).
-- Upstream: [0101b](done/0101b-issue-standard-invoice-backend.md),
-  [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md),
-  [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md). Downstream:
-  [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md) (banner, button with the "needs invoices.collect"
+- Story 0101a note (I1): call `AllocateInvoiceNumber::lock()` and `__invoke()` at the **same `DB::transaction` nesting level**; lock both series in one `lock()` call. See [0101a](0101a-invoice-numbering-sequences-backend.md).
+- Upstream: [0101b](0101b-issue-standard-invoice-backend.md),
+  [0106](0106-invoice-collection-order-debt-partially-paid-backend.md),
+  [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md). Downstream:
+  [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md) (banner, button with the "needs invoices.collect"
   hint, preview dialog).
 - Security: only the order id reaches the action; permissions are checked first and logged.
 - A holder of refund or collect rights without `invoices.create` is stuck behind an out-of-date
@@ -341,8 +372,9 @@ more than the order is worth.
   checkout must call them on an existing order.
 - Open technical: whether regeneration should also require `orders.edit` (not required by the
   rules; kept out).
-- Open questions recorded for the owner (proceeding on the recommended option; none blocks
-  Phase 3; the existing-test approval above is required during Phase 3):
+- Open questions, **resolved by the owner on 2026-12-02: Q-0108-3 (a), Q-0108-4 (a),
+  Q-0108-5 (a)** (the recommended options, which FD-8, FD-6 and FD-3 already describe); the
+  existing-test approval above is granted:
   - Q-0108-3 Carried-over collection record: (a) the date, method and type of the latest
     collection, collector = the regenerator (recommended: keeps when and how the money came in);
     (b) date = regeneration moment, method and type unknown.
@@ -365,4 +397,84 @@ more than the order is worth.
 
 ## Phase records
 - Phase 1 (Three Amigos) complete on 2026-11-15 — participants: product-owner (facilitator),
-  backend-expert, backend-qa. Phase 2 (INVEST) pending.
+  backend-expert, backend-qa.
+- Phase 2 (INVEST validation) **APPROVED** on 2026-12-02 by code-reviewer, with the numbered
+  corrections below applied in this file. Checked against the code at `6017c4fb` (0101b, 0106,
+  0107 merged).
+  - INVEST: Independent (every upstream story is done; 0109a/0109c depend on it, not the other
+    way round). Negotiable (the FDs fix behaviour, not implementation; the `VoidLiveInvoices`
+    widening is left open). Valuable (owner request item 4, U-4, U-10). Estimable (every touched
+    class exists and was read). Small: large but one invariant ("collected never exceeds
+    billable, invoices follow edits") that cannot be split without shipping a half-guarded
+    state; the UI is already split out to 0109a/0109c. Testable (T-1..T-32 map to every FD and
+    acceptance criterion).
+  - Gherkin: each scenario has a named business-role actor and a single `When`; no `Given I`.
+  - Documentation: consistent with `docs/conventions/base-standards.md` (actions, `forceFill`,
+    lock-first transactions) and with 0101a's I1 note on `AllocateInvoiceNumber`.
+  - Corrections: (1) the line actions' refusals and stock-movement conditions stated as the code
+    has them (not all on `items`); (2) `VoidLiveInvoices` throws on a collected invoice with
+    `onlyUncollected: false`, so it is added to Files to modify, to be widened for `order_edited`
+    only; (3) `CreateStandardInvoice` calls `AssertInvoicesAreCurrent`, so FD-7 clears the mark
+    **before** issuing the new invoices (T-17 step order adjusted); (4) FD-7 and T-20 lock order
+    aligned with 0107, `CreateStandardInvoice` and this file's own Dependencies note:
+    settings/sequences before the invoices locking read (the earlier text had invoices first,
+    which risks the gap-lock deadlock 0101b documents); (5) correctives are issued in the
+    corrected invoices' issue order, not number order (FD-7, T-16); (6) the resolvers' facts
+    now also name `sales_region_id` and `ResolveOrderTaxRegion`'s reasonless flag.
+  - Owner decisions recorded: existing-test changes approved; Q-0108-3 (a), Q-0108-4 (a),
+    Q-0108-5 (a).
+  - Next: Phase 3 (TDD); move this file to `in-progress/` when implementation starts.
+- Phase 3 (TDD) complete on 2026-12-14. Red: 164 new tests (T-1..T-32 under
+  `tests/Feature/Invoices/Regeneration/` plus `tests/Unit/OrderTotalWritersArchitectureTest.php`,
+  helper `tests/Support/Invoices/Regenerating.php`) failing for the right reason; green after the
+  implementation of FD-1..FD-10. Several tests needed a design fix, each with its root cause (a
+  closure without `use`; a string column compared against an enum case without reading the cast;
+  invoice lines reconciled to `total` instead of subtotal plus tax when shipping exists; a
+  "voided" fixture built by a column write instead of through the real action), logged in the
+  errors-log. Owner-approved edit of an existing test: `CalculateTaxAmountTest` only (`->fresh()`
+  on setup, not weakened).
+- Phase 4 (security audit) **APPROVED** on 2026-12-14 by appsec-auditor after one fix round.
+  S-1 Low: the resolvers' flag overwrote an existing `flag_reason`; fixed (an existing reason is
+  kept). S-2 Low: the line-edit guard predicted from a possibly stale stored subtotal; fixed with
+  the final `assertTotalCovered` on the recomputed total in `RecalculateOrderTotals`. Both
+  re-audited clean. S-3 info: `PlanRegeneration` reads invoices without a lock, safe only because
+  every invoice writer locks `orders` first; recorded in
+  [docs/security/model-instance-trust.md](../../../docs/security/model-instance-trust.md#planregeneration-reads-invoices-without-a-lock-because-every-invoice-writer-locks-the-order-first-story-0108).
+- Phase 5 (final code review) **APPROVED** on 2026-12-14 by code-reviewer, on the uncommitted
+  worktree diff.
+  - FD-1..FD-10 and Phase 2 corrections 1-6 verified in code: mark only via the widened
+    `AfterOrderTotalsChanged` (line edits true, resolvers on tax/total change); guard before
+    `AdjustOrderStock` in the three line actions plus the recomputed-total re-check in
+    `RecalculateOrderTotals` (S-2); resolvers lock, recompute, flag `tax_total_below_collected`
+    or write and hook; `VoidLiveInvoices` voids collected invoices only for `order_edited`
+    (cancellation still throws); mark cleared before `CreateStandardInvoice`; lock order
+    orders -> settings/both sequences in one `lock()` -> invoices; FD-8 carried-over record;
+    preview and action share `PlanRegeneration`; FD-6 authorization with order-target logging.
+  - Worked example U-10 covered by T-1 (correctives -600.00/-400.00, new 600.00 collected
+    carried over + 200.00 uncollected, debt 200.00, `PartiallyPaid`, mark cleared).
+  - Tests: T-1..T-32 present under `tests/Feature/Invoices/Regeneration/` plus
+    `tests/Unit/OrderTotalWritersArchitectureTest.php`; the only existing test changed is
+    `tests/Feature/Orders/CalculateTaxAmountTest.php` (`->fresh()` on setup, not weakened).
+  - Suite evidence (orchestrator, 2026-12-14, unscoped in directory chunks): Unit 405; Feature
+    Actions 14, Auth 45, Authorization 26, Blog 1194, Components 99, Console 26, Customers 241,
+    Dashboard 620 (5 skipped), Database 2, Http 7, InvoiceSettings 344, Invoices 1177 (2
+    skipped), Layout 78, Localization 60, Media 67, Models 194, Navigation 61, Notifications 8,
+    Orders 1438, PaymentMethods 41, Policies 167, ProductCategories 163, Products 756,
+    Providers 10, Roles 98, SalesRegions 82, Seeders 141, Settings 47, Shipping 99,
+    ShippingRates 82, ShippingZones 63, StoreLanguages 132, Translations 15, Users 262, loose
+    Feature 3, Browser 345 (3 skipped); 0 failures. Pint unscoped clean; Larastan 0 errors.
+    Reviewer re-ran `RegenerateOrderInvoicesTest` + the architecture test: 30 passed.
+  - Non-blocking: R-1 `lang/en/orders.php` — the new `edit` group sits between the Story 0050
+    comment and the `cancellation` group it describes; move `edit` above the comment. R-2 this
+    file has no Phase 3 or Phase 4 record (code cites S-1/S-2); the orchestrator adds them.
+  - Pending for Phase 6 (docs-keeper): orders API doc (line-edit refusal, the mark, resolver
+    locking and flag), invoices API doc (regeneration, preview), errors-log note on the
+    resolvers' former unlocked writes; also the `AllocateInvoiceNumber::lock()` re-entry within
+    one transaction.
+- Phase 6 (documentation) complete on 2026-12-14 by docs-keeper: `docs/api/orders.md` (line-edit
+  refusal, final assertion, the mark, locking and flagging resolvers, writers architecture
+  test), `docs/api/invoices.md` (regeneration, plan, preview, authorization, `order_edited`
+  voiding widening, same-transaction `lock()` cache), `docs/security/model-instance-trust.md`
+  (unlocked plan read invariant), two `docs/errors-log` entries plus topic index,
+  `docs/database/schema-orders/orders.md` (mark writer wording). No migration, so no schema or
+  ER change. Task coordination files are regenerated by the orchestrator at closure.

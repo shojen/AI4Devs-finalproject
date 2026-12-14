@@ -1,55 +1,13 @@
 {
-  "generated_at": "2026-12-01T00:00:00Z",
+  "generated_at": "2026-12-14T00:00:00Z",
   "note": "Lightweight claim registry for two parallel Claude Code sessions working ai-spec/tasks/. Covers PENDING tasks only (done tasks are irrelevant to claiming and are never listed here). See ai-spec/tasks-map.md for the human-readable dependency diagram and analysis this file's depends_on/conflict_risk_with data is derived from, and ai-spec/tasks-coordination.md for the protocol that reads and writes this file. Keep both in sync: if tasks-map.md's dependency graph changes, this file's depends_on/status must be regenerated to match, and vice versa.",
   "tasks": [
-    {
-      "id": "0108",
-      "slug": "0108-regenerate-invoices-after-order-edit-backend",
-      "title": "Regenerate invoices after an order edit (backend)",
-      "depends_on": [],
-      "status": "ready",
-      "claimed_by": null,
-      "claimed_at": null,
-      "touches": [
-        "app/Actions/Invoices/RegenerateOrderInvoices.php",
-        "app/Actions/Invoices/PlanRegeneration.php",
-        "app/Actions/Invoices/PreviewRegeneration.php",
-        "app/Actions/Invoices/MarkInvoicesOutOfDate.php",
-        "app/Actions/Invoices/AssertOrderEditKeepsCollectedCovered.php",
-        "app/Actions/Invoices/AfterOrderTotalsChanged.php",
-        "app/Actions/Orders/AddOrderItem.php",
-        "app/Actions/Orders/RemoveOrderItem.php",
-        "app/Actions/Orders/UpdateOrderItemQuantity.php",
-        "app/Actions/Orders/ResolveOrderTaxRegion.php",
-        "app/Actions/Orders/ResolveVirtualOrderSalesRegion.php",
-        "lang/en/orders.php",
-        "lang/es/orders.php",
-        "lang/en/invoices.php",
-        "lang/es/invoices.php",
-        "tests/Feature/Invoices/Regeneration/",
-        "tests/Feature/Orders/AddOrderItemTest.php",
-        "tests/Feature/Orders/RemoveOrderItemTest.php",
-        "tests/Feature/Orders/UpdateOrderItemQuantityTest.php",
-        "tests/Feature/Orders/ShowLineItemsTest.php",
-        "tests/Feature/Orders/ResolveOrderTaxRegionTest.php"
-      ],
-      "conflict_risk_with": [
-        "0095",
-        "0109a",
-        "0109b",
-        "0109c",
-        "0110",
-        "0110a"
-      ]
-    },
     {
       "id": "0109a",
       "slug": "0109a-orders-list-invoice-send-ui",
       "title": "Orders list: invoice send button, and the order invoicing read side (frontend)",
-      "depends_on": [
-        "0108"
-      ],
-      "status": "blocked",
+      "depends_on": [],
+      "status": "ready",
       "claimed_by": null,
       "claimed_at": null,
       "touches": [
@@ -65,7 +23,6 @@
       ],
       "conflict_risk_with": [
         "0095",
-        "0108",
         "0109b",
         "0109c",
         "0110"
@@ -105,7 +62,6 @@
       ],
       "conflict_risk_with": [
         "0095",
-        "0108",
         "0109a",
         "0109c",
         "0110",
@@ -117,7 +73,6 @@
       "slug": "0109c-order-detail-regenerate-and-refund-limit-ui",
       "title": "Order detail: regenerate out-of-date invoices, and the refund limit (frontend)",
       "depends_on": [
-        "0108",
         "0109a",
         "0109b"
       ],
@@ -137,7 +92,6 @@
       ],
       "conflict_risk_with": [
         "0095",
-        "0108",
         "0109a",
         "0109b"
       ]
@@ -170,7 +124,6 @@
         "tests/Browser/Invoices/"
       ],
       "conflict_risk_with": [
-        "0108",
         "0109a",
         "0109b",
         "0110a"
@@ -197,7 +150,6 @@
         "tests/Browser/Invoices/CollectInvoiceTest.php"
       ],
       "conflict_risk_with": [
-        "0108",
         "0109b",
         "0110"
       ]

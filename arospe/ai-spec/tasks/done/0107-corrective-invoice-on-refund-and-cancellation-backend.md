@@ -10,7 +10,7 @@
 > [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md) ("Mark as paid"
 > through invoices, Real income = `SUM(collected_amount)`, plain-read-then-lock pattern), all in
 > `done/`. Dependents:
-> [0108](../0108-regenerate-invoices-after-order-edit-backend.md) (reuses `CreateCorrectiveInvoice`
+> [0108](0108-regenerate-invoices-after-order-edit-backend.md) (reuses `CreateCorrectiveInvoice`
 > and `VoidLiveInvoices`), [0109a](../0109a-orders-list-invoice-send-ui.md) (the describer reads the
 > refund and cancel rules), [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md) (refund
 > limit). Related: [0109b](../0109b-order-detail-invoices-panel-ui.md) shows the cancel rules through
@@ -604,7 +604,7 @@ and the order's figures stay consistent.
   - the legacy-refund `collected_amount` re-sync and its effect on Real income (FD-9);
   - the epic-6 decision digest (`ai-spec/tasks/_digests/epic-6.md`) gains a 0107 section, including
     the FD-3b exception to the 0106 forward note;
-  - [0108](../0108-regenerate-invoices-after-order-edit-backend.md)'s task file amended per FD-11
+  - [0108](0108-regenerate-invoices-after-order-edit-backend.md)'s task file amended per FD-11
     (cancellation removed from the actions blocked while out of date)
 - [x] Acceptance criteria met
 - [x] Owner approval for the existing-test changes recorded in this file
@@ -620,7 +620,7 @@ and the order's figures stay consistent.
   [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md) (the verified facts
   above still hold after it; its plain-read-then-lock pattern, re-keying pattern, Real income and
   `paidViaInvoice()` factory state are reused). Downstream:
-  [0108](../0108-regenerate-invoices-after-order-edit-backend.md),
+  [0108](0108-regenerate-invoices-after-order-edit-backend.md),
   [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md) (shows `maxRefundableAmount()`), [0109b](../0109b-order-detail-invoices-panel-ui.md) (cancel rules).
 - Security: entry gates unchanged and first; amounts come from locked rows; a holder of
   `orders.refund` now writes fiscal documents (accepted, no `invoices.*` check). Fail-closed on a
