@@ -3,6 +3,7 @@
 namespace App\Actions\Orders;
 
 use App\Actions\Invoices\AfterOrderTotalsChanged;
+use App\Actions\Invoices\AssertOrderEditKeepsCollectedCovered;
 use App\Models\Order;
 use App\Models\OrderItem;
 
@@ -54,6 +55,7 @@ class RecalculateOrderTotals
         private readonly AssertWithinColumnCeiling $assertWithinColumnCeiling,
         private readonly CalculateTaxAmount $calculateTaxAmount,
         private readonly AfterOrderTotalsChanged $afterOrderTotalsChanged,
+        private readonly AssertOrderEditKeepsCollectedCovered $assertOrderEditKeepsCollectedCovered,
     ) {}
 
     public function __invoke(Order $order): void
@@ -79,6 +81,9 @@ class RecalculateOrderTotals
         $total = bcadd(bcadd($subtotal, $taxAmount, 2), ($this->toNumericString)((string) $order->shipping_amount), 2);
 
         ($this->assertWithinColumnCeiling)($total, 'items');
+
+        // Story 0108 (FD-2, S-2): line edits only -- the resolvers, refunds and cancellation never reach this class.
+        ($this->assertOrderEditKeepsCollectedCovered)->assertTotalCovered($order, $total);
 
         $order->forceFill([
             'subtotal' => $subtotal,

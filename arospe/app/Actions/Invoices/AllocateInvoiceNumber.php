@@ -57,6 +57,12 @@ class AllocateInvoiceNumber
             throw new LogicException('No transaction record for the invoice connection.');
         }
 
+        // Story 0108: a caller that already locked these series up front (regeneration) is not locked a second time by the
+        // writers it calls; the rows stay locked until commit, so the cached state is exactly what a second read would return.
+        if ($this->lockedIn === $transaction && $this->lockedSettings !== null && $this->coversSeries($series)) {
+            return ['settings' => $this->lockedSettings, 'sequences' => $this->lockedSequences];
+        }
+
         $settings = InvoiceSetting::query()->lock('for share')->find(InvoiceSetting::SINGLETON_ID) ?? InvoiceSetting::defaults();
 
         $keys = array_values(array_unique(array_map(fn (InvoiceType $type): string => $type->value, $series)));
@@ -181,6 +187,20 @@ class AllocateInvoiceNumber
             $this->lockedSequences = [];
             $this->lockedIn = null;
         }
+    }
+
+    /**
+     * @param  list<InvoiceType>  $series
+     */
+    private function coversSeries(array $series): bool
+    {
+        foreach ($series as $type) {
+            if (! isset($this->lockedSequences[$type->value])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function currentTransaction(): ?DatabaseTransactionRecord

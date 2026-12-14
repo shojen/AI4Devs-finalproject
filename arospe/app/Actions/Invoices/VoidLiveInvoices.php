@@ -20,7 +20,8 @@ use LogicException;
  * invoices is taken here, after the sequence lock. Invoices are processed in issue order.
  *
  * `$onlyUncollected` skips the collected ones (the full-refund voiding); without it, a collected live invoice is a
- * programming error (cancellation refuses before getting here) and throws.
+ * programming error (cancellation refuses before getting here) and throws, except for the `order_edited` reason
+ * (story 0108), whose regeneration voids collected invoices too and carries the collected money over to a new invoice.
  */
 class VoidLiveInvoices
 {
@@ -52,11 +53,13 @@ class VoidLiveInvoices
 
         foreach ($live as $invoice) {
             if ($invoice->isCollected()) {
-                if (! $onlyUncollected) {
-                    throw new LogicException('A collected invoice cannot be voided by a cancellation.');
+                if ($onlyUncollected) {
+                    continue;
                 }
 
-                continue;
+                if ($reason !== InvoiceCorrectionReason::OrderEdited) {
+                    throw new LogicException('A collected invoice cannot be voided by a cancellation.');
+                }
             }
 
             $remainder = ($this->computeInvoiceRemainder)($invoice, $invoices);

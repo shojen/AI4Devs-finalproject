@@ -68,6 +68,10 @@ return [
         'stock_untracked' => 'Esta línea no tiene stock que devolver, así que no se devolverán unidades de ella.',
     ],
 
+    'edit' => [
+        'below_collected' => 'Este cambio dejaría el pedido por debajo de los :collected ya cobrados. Registra primero un reembolso.',
+    ],
+
     'cancellation' => [
         'blocked' => 'Este pedido ya no se puede cancelar.',
         'already_cancelled' => 'Este pedido ya está cancelado.',
@@ -109,6 +113,7 @@ return [
         'billing_ip_country_mismatch' => 'El país de facturación no coincide con el país derivado de la dirección IP del comprador.',
         'ip_country_missing' => 'No se capturó un país derivado de la IP para este pedido, por lo que no se pudo validar la dirección de facturación.',
         'mixed_basket' => 'Este pedido mezcla productos físicos y virtuales, por lo que su región fiscal no se puede resolver automáticamente.',
+        'tax_total_below_collected' => 'Resolver la región fiscal habría dejado el total del pedido por debajo de lo ya cobrado, por lo que los totales no se modificaron.',
     ],
 
     /*

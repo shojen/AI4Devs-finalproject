@@ -3,6 +3,7 @@
 namespace App\Actions\Orders;
 
 use App\Actions\Auth\LogRefusedPrivilegedAttempt;
+use App\Actions\Invoices\AssertOrderEditKeepsCollectedCovered;
 use App\Concerns\OrderValidationRules;
 use App\Exceptions\OrderNotEditableException;
 use App\Models\Order;
@@ -73,6 +74,8 @@ class RemoveOrderItem
         private readonly LogRefusedPrivilegedAttempt $logRefusedPrivilegedAttempt,
         private readonly RecalculateOrderTotals $recalculateOrderTotals,
         private readonly AdjustOrderStock $adjustOrderStock,
+        private readonly ToNumericString $toNumericString,
+        private readonly AssertOrderEditKeepsCollectedCovered $assertOrderEditKeepsCollectedCovered,
     ) {}
 
     public function __invoke(Order $order, string $orderItemId, bool $adjustStock = false): void
@@ -108,6 +111,12 @@ class RemoveOrderItem
             $item = $lockedOrder->items()->findOrFail($orderItemId);
 
             $this->assertRemovable($item, $lockedOrder, $lockedOrder->items()->count());
+
+            // Story 0108 (FD-2): an edit may not leave the order below what was already collected; before any stock moves.
+            ($this->assertOrderEditKeepsCollectedCovered)(
+                $lockedOrder,
+                bcmul(($this->toNumericString)((string) $item->line_total), '-1', 2),
+            );
 
             if ($adjustStock) {
                 $returnable = $item->quantity - $item->stock_undeducted_quantity;

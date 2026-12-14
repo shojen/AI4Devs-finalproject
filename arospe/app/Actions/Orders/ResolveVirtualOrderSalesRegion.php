@@ -2,12 +2,15 @@
 
 namespace App\Actions\Orders;
 
+use App\Actions\Invoices\AfterOrderTotalsChanged;
+use App\Actions\Invoices\AssertOrderEditKeepsCollectedCovered;
 use App\Concerns\ResolvesSalesRegionFromAddress;
 use App\Enums\ProductType;
 use App\Exceptions\NoDefaultSalesRegionException;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\SalesRegion;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -27,6 +30,11 @@ use InvalidArgumentException;
  * The rate is the resolved region's own `rate`, once per order -- not ResolveProductTaxRate's
  * per-product answer -- exactly as 0053's D-1 decides; null and '0.000' stay distinct.
  *
+ * Story 0108 (FD-3): the whole resolution runs in one transaction on the order locked FOR UPDATE and recomputed from
+ * the locked row. When the resolved totals would leave the billable below what is already collected nothing new is
+ * written and the order is flagged `tax_total_below_collected` (no exception); otherwise the write is followed by the
+ * shared AfterOrderTotalsChanged hook, which marks the invoices out of date only when the tax or the total changed.
+ *
  * Authorizes nothing (D-6): a pipeline step that may run with no acting user. Idempotent by
  * recomputation: `total` is rebuilt from `subtotal`, never accumulated.
  */
@@ -40,10 +48,14 @@ class ResolveVirtualOrderSalesRegion
 
     public const REASON_MIXED_BASKET = 'mixed_basket';
 
+    public const REASON_TAX_TOTAL_BELOW_COLLECTED = 'tax_total_below_collected';
+
     public function __construct(
         private readonly ToNumericString $toNumericString,
         private readonly CalculateTaxAmount $calculateTaxAmount,
         private readonly AssertWithinColumnCeiling $assertWithinColumnCeiling,
+        private readonly AssertOrderEditKeepsCollectedCovered $assertOrderEditKeepsCollectedCovered,
+        private readonly AfterOrderTotalsChanged $afterOrderTotalsChanged,
     ) {}
 
     /**
@@ -51,6 +63,20 @@ class ResolveVirtualOrderSalesRegion
      * @throws NoDefaultSalesRegionException when the fallback needs a catalog default that is absent
      */
     public function __invoke(Order $order): void
+    {
+        DB::transaction(function () use ($order): void {
+            $lockedOrder = Order::query()->whereKey($order->getKey())->lockForUpdate()->first()
+                ?? throw (new ModelNotFoundException)->setModel(Order::class, [$order->getKey()]);
+
+            $this->resolve($lockedOrder);
+        });
+    }
+
+    /**
+     * @throws InvalidArgumentException
+     * @throws NoDefaultSalesRegionException
+     */
+    private function resolve(Order $order): void
     {
         $order->loadMissing('items.product');
 
@@ -114,19 +140,28 @@ class ResolveVirtualOrderSalesRegion
 
         ($this->assertWithinColumnCeiling)($total, 'items');
 
-        DB::transaction(function () use ($order, $region, $taxRate, $taxAmount, $total): void {
-            $order->forceFill([
-                'sales_region_id' => $region->id,
-                'tax_rate' => $taxRate,
-                'tax_amount' => $taxAmount,
-                'total' => $total,
-            ])->save();
-        });
+        if (($this->assertOrderEditKeepsCollectedCovered)->uncoveredCollected($order, $total) !== null) {
+            $this->flag($order, self::REASON_TAX_TOTAL_BELOW_COLLECTED);
+
+            return;
+        }
+
+        $contentChanged = bccomp($taxAmount, ($this->toNumericString)((string) $order->tax_amount), 2) !== 0
+            || bccomp($total, ($this->toNumericString)((string) $order->total), 2) !== 0;
+
+        $order->forceFill([
+            'sales_region_id' => $region->id,
+            'tax_rate' => $taxRate,
+            'tax_amount' => $taxAmount,
+            'total' => $total,
+        ])->save();
+
+        ($this->afterOrderTotalsChanged)($order, $contentChanged);
     }
 
     private function flag(Order $order, string $reason): void
     {
-        $order->forceFill(['flagged_for_review' => true, 'flag_reason' => $reason])->save();
+        $order->forceFill(['flagged_for_review' => true, 'flag_reason' => $order->flag_reason ?? $reason])->save();
     }
 
     /**
