@@ -7,6 +7,8 @@ return [
         'nothing_left' => 'There is nothing left to invoice for this order.',
         'cancelled' => 'A cancelled order cannot be invoiced.',
         'out_of_date' => 'The invoices of this order are out of date after an edit. Regenerate them first.',
+        'not_out_of_date' => 'The invoices of this order are current: there is nothing to regenerate.',
+        'collected_exceeds_billable' => 'The amount collected is above what the order is worth. Raise the order total or ask an administrator to correct it.',
         'amount_format' => 'Enter the amount with a dot and at most two decimals, for example 200.50.',
         'amount_minimum' => 'The amount must be at least 0.01.',
         'amount_exceeds_remaining' => 'The amount is more than what is left to invoice: :remaining remains.',

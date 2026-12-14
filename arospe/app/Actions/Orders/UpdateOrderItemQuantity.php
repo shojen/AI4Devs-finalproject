@@ -3,6 +3,7 @@
 namespace App\Actions\Orders;
 
 use App\Actions\Auth\LogRefusedPrivilegedAttempt;
+use App\Actions\Invoices\AssertOrderEditKeepsCollectedCovered;
 use App\Concerns\OrderValidationRules;
 use App\Exceptions\OrderNotEditableException;
 use App\Models\Order;
@@ -75,6 +76,7 @@ class UpdateOrderItemQuantity
         private readonly ToNumericString $toNumericString,
         private readonly AssertWithinColumnCeiling $assertWithinColumnCeiling,
         private readonly AdjustOrderStock $adjustOrderStock,
+        private readonly AssertOrderEditKeepsCollectedCovered $assertOrderEditKeepsCollectedCovered,
     ) {}
 
     public function __invoke(Order $order, string $orderItemId, int $quantity, bool $adjustStock = false): OrderItem
@@ -112,6 +114,16 @@ class UpdateOrderItemQuantity
             $item = $lockedOrder->items()->findOrFail($orderItemId);
 
             $this->assertQuantityNotBelowRefunded($quantity, $item);
+
+            // Story 0108 (FD-2): an edit may not leave the order below what was already collected; before any stock moves.
+            ($this->assertOrderEditKeepsCollectedCovered)(
+                $lockedOrder,
+                bcsub(
+                    bcmul(($this->toNumericString)((string) $item->unit_price), (string) $quantity, 2),
+                    ($this->toNumericString)((string) $item->line_total),
+                    2,
+                ),
+            );
 
             $difference = $quantity - $item->quantity;
             // D-2: an increase leaves U unchanged when its units are taken out of stock, and adds d

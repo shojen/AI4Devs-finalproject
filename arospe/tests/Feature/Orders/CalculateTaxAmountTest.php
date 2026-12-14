@@ -50,7 +50,7 @@ test('resolution and recalculation agree on tax amount and total for the same su
     $resolved = physicalOrderWithLine($price, 'FR', $rate);
     app(ResolveOrderTaxRegion::class)($resolved);
 
-    $recalculated = Order::factory()->create(['tax_rate' => $rate]);
+    $recalculated = Order::factory()->create(['tax_rate' => $rate])->fresh();
     OrderItem::factory()->for($recalculated)->create([
         'product_id' => Product::factory()->create(['price' => $price])->id,
         'quantity' => 1,

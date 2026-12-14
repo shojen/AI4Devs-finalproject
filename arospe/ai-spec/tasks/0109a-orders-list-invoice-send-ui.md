@@ -5,7 +5,7 @@
 > (INVEST "Small", approved 2026-11-15). Blocked on
 > [0104](done/0104-send-invoice-by-email-backend.md), [0106a](done/0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
 > [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) and
-> [0108](0108-regenerate-invoices-after-order-edit-backend.md) (their refusals are what the
+> [0108](done/0108-regenerate-invoices-after-order-edit-backend.md) (their refusals are what the
 > read side mirrors). Dependents: [0109b](0109b-order-detail-invoices-panel-ui.md),
 > [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md),
 > [0110](0110-billing-section-ui.md) and [0110a](0110a-billing-collect-and-undo-ui.md)
@@ -349,7 +349,7 @@ ask one tested collaborator what is possible.
 - Upstream (final list): [0104](done/0104-send-invoice-by-email-backend.md),
   [0106a](done/0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
   [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
-  [0108](0108-regenerate-invoices-after-order-edit-backend.md) (transitively 0101b and 0106). The
+  [0108](done/0108-regenerate-invoices-after-order-edit-backend.md) (transitively 0101b and 0106). The
   send dialog texts (`orders.invoice_send.dialog_*`) and hooks `send-invoice-dialog` /
   `send-invoice-confirm` are reused by [0110](0110-billing-section-ui.md).
 - Risk: the parity test is the only guard against drift; any later change to an action's refusal

@@ -2,11 +2,14 @@
 
 namespace App\Actions\Orders;
 
+use App\Actions\Invoices\AfterOrderTotalsChanged;
+use App\Actions\Invoices\AssertOrderEditKeepsCollectedCovered;
 use App\Concerns\ResolvesSalesRegionFromAddress;
 use App\Enums\ProductType;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\SalesRegion;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -24,6 +27,12 @@ use RuntimeException;
  * Idempotent (D-10): an order that already has a `sales_region_id` is left alone, so a re-run
  * against a changed catalog never re-snapshots a new rate onto an old order.
  *
+ * Story 0108 (FD-3): the whole resolution runs in one transaction on the order locked FOR UPDATE and recomputed from
+ * the locked row, never from the instance handed in. When the resolved totals would leave the billable below what is
+ * already collected nothing new is written and the order is flagged `tax_total_below_collected` (no exception);
+ * otherwise the write is followed by the shared AfterOrderTotalsChanged hook, which marks the invoices out of date only
+ * when the tax or the total really changed.
+ *
  * A caller resolving many orders should eager-load `Order::with('items.product')` up front;
  * this action uses `loadMissing()` so it then pays no second query.
  */
@@ -31,13 +40,27 @@ class ResolveOrderTaxRegion
 {
     use ResolvesSalesRegionFromAddress;
 
+    public const REASON_TAX_TOTAL_BELOW_COLLECTED = 'tax_total_below_collected';
+
     public function __construct(
         private readonly ToNumericString $toNumericString,
         private readonly CalculateTaxAmount $calculateTaxAmount,
         private readonly AssertWithinColumnCeiling $assertWithinColumnCeiling,
+        private readonly AssertOrderEditKeepsCollectedCovered $assertOrderEditKeepsCollectedCovered,
+        private readonly AfterOrderTotalsChanged $afterOrderTotalsChanged,
     ) {}
 
     public function __invoke(Order $order): void
+    {
+        DB::transaction(function () use ($order): void {
+            $lockedOrder = Order::query()->whereKey($order->getKey())->lockForUpdate()->first()
+                ?? throw (new ModelNotFoundException)->setModel(Order::class, [$order->getKey()]);
+
+            $this->resolve($lockedOrder);
+        });
+    }
+
+    private function resolve(Order $order): void
     {
         if ($order->sales_region_id !== null) {
             return;
@@ -106,20 +129,32 @@ class ResolveOrderTaxRegion
 
         ($this->assertWithinColumnCeiling)($total, 'items');
 
-        DB::transaction(function () use ($order, $region, $taxRate, $taxAmount, $total, $flag): void {
-            $attributes = [
-                'sales_region_id' => $region->id,
-                'tax_rate' => $taxRate,
-                'tax_amount' => $taxAmount,
-                'total' => $total,
-            ];
+        if (($this->assertOrderEditKeepsCollectedCovered)->uncoveredCollected($order, $total) !== null) {
+            $order->forceFill([
+                'flagged_for_review' => true,
+                'flag_reason' => $order->flag_reason ?? self::REASON_TAX_TOTAL_BELOW_COLLECTED,
+            ])->save();
 
-            if ($flag) {
-                $attributes['flagged_for_review'] = true;
-            }
+            return;
+        }
 
-            $order->forceFill($attributes)->save();
-        });
+        $contentChanged = bccomp($taxAmount, ($this->toNumericString)((string) $order->tax_amount), 2) !== 0
+            || bccomp($total, ($this->toNumericString)((string) $order->total), 2) !== 0;
+
+        $attributes = [
+            'sales_region_id' => $region->id,
+            'tax_rate' => $taxRate,
+            'tax_amount' => $taxAmount,
+            'total' => $total,
+        ];
+
+        if ($flag) {
+            $attributes['flagged_for_review'] = true;
+        }
+
+        $order->forceFill($attributes)->save();
+
+        ($this->afterOrderTotalsChanged)($order, $contentChanged);
     }
 
     /**

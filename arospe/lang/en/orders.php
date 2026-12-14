@@ -99,6 +99,10 @@ return [
         'stock_untracked' => 'This line has no stock to return, so no units will be returned for it.',
     ],
 
+    'edit' => [
+        'below_collected' => 'This change would leave the order below the :collected already collected. Record a refund first.',
+    ],
+
     // Story 0050 -- App\Actions\Orders\CancelOrder's two refusals. No screen copy here (story 0055
     // extends this group with button/dialog text and does not rename these keys).
     'cancellation' => [
@@ -141,6 +145,7 @@ return [
     'flag_reasons' => [
         'billing_ip_country_mismatch' => 'The billing country does not match the country derived from the purchaser\'s IP address.',
         'ip_country_missing' => 'No IP-derived country was captured for this order, so the billing address could not be validated.',
+        'tax_total_below_collected' => 'Resolving the tax region would have left the order total below the amount already collected, so the totals were left unchanged.',
         'mixed_basket' => 'This order mixes physical and virtual products, so its tax region cannot be resolved automatically.',
     ],
 

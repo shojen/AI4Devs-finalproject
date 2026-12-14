@@ -3,6 +3,7 @@
 namespace App\Actions\Orders;
 
 use App\Actions\Auth\LogRefusedPrivilegedAttempt;
+use App\Actions\Invoices\AssertOrderEditKeepsCollectedCovered;
 use App\Concerns\OrderValidationRules;
 use App\Exceptions\OrderNotEditableException;
 use App\Models\Order;
@@ -92,6 +93,7 @@ class AddOrderItem
         private readonly ToNumericString $toNumericString,
         private readonly AssertWithinColumnCeiling $assertWithinColumnCeiling,
         private readonly AdjustOrderStock $adjustOrderStock,
+        private readonly AssertOrderEditKeepsCollectedCovered $assertOrderEditKeepsCollectedCovered,
     ) {}
 
     public function __invoke(Order $order, string $productId, ?string $productVariantId, int $quantity): OrderItem
@@ -172,6 +174,9 @@ class AddOrderItem
             // F-1: the same decimal(10,2) column-overflow guard CreateOrder already applies to
             // every line_total it computes -- this edit path had none.
             ($this->assertWithinColumnCeiling)($lineTotal, 'items');
+
+            // Story 0108 (FD-2): an edit may not leave the order below what was already collected; before any stock moves.
+            ($this->assertOrderEditKeepsCollectedCovered)($lockedOrder, $lineTotal);
 
             // Story 0088a (D10): built unsaved, stock is locked and updated first, then the line
             // is persisted -- orders -> products -> product_variants -> UPDATE stock -> order_items

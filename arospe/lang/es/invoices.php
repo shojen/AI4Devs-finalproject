@@ -7,6 +7,8 @@ return [
         'nothing_left' => 'No queda nada por facturar de este pedido.',
         'cancelled' => 'Un pedido cancelado no se puede facturar.',
         'out_of_date' => 'Las facturas de este pedido están desactualizadas tras una edición. Regenéralas primero.',
+        'not_out_of_date' => 'Las facturas de este pedido están al día: no hay nada que regenerar.',
+        'collected_exceeds_billable' => 'Lo cobrado supera lo que vale el pedido. Sube el total del pedido o pide a un administrador que lo corrija.',
         'amount_format' => 'Introduce el importe con punto y como máximo dos decimales, por ejemplo 200.50.',
         'amount_minimum' => 'El importe debe ser de al menos 0.01.',
         'amount_exceeds_remaining' => 'El importe supera lo que queda por facturar: quedan :remaining.',
