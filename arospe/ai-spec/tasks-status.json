@@ -7,9 +7,9 @@
       "slug": "0109a-orders-list-invoice-send-ui",
       "title": "Orders list: invoice send button, and the order invoicing read side (frontend)",
       "depends_on": [],
-      "status": "ready",
-      "claimed_by": null,
-      "claimed_at": null,
+      "status": "claimed",
+      "claimed_by": "worktree-0109a-orders-list-invoice-send-ui",
+      "claimed_at": "2026-12-14T00:00:00Z",
       "touches": [
         "app/Actions/Invoices/DescribeOrderInvoicing.php",
         "app/Livewire/Orders/Index.php",
