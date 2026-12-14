@@ -42,6 +42,7 @@ value was decided by whoever hydrated the instance, at whatever time they did so
 - [A single predicate on one row can collapse the guard into the write itself](#a-single-predicate-on-one-row-can-collapse-the-guard-into-the-write-itself)
 - [An FK insert shared-locks its parent, so a later FOR UPDATE on the parent deadlocks](#an-fk-insert-shared-locks-its-parent-so-a-later-for-update-on-the-parent-deadlocks)
 - [A multi-step, caller-hydrated decision compares against its OWN pre-refresh snapshot, never the refreshed value](#a-multi-step-caller-hydrated-decision-compares-against-its-own-pre-refresh-snapshot-never-the-refreshed-value)
+- [`PlanRegeneration` reads invoices without a lock because every invoice writer locks the order first (story 0108)](#planregeneration-reads-invoices-without-a-lock-because-every-invoice-writer-locks-the-order-first-story-0108)
 - [Translation write actions re-read the language as active through one helper](#translation-write-actions-re-read-the-language-as-active-through-one-helper)
 
 ## A guard must re-read its subject under lock, inside its own transaction
@@ -514,6 +515,14 @@ The line is built unsaved, `AdjustOrderStock` locks products (including a varian
 
 **Lock-ordering note (story 0101a).** In any transaction that issues an invoice number, `invoice_settings` `FOR SHARE` then `invoice_sequences` `ORDER BY series FOR UPDATE` (corrective before standard) are always the last locks, after every order, product and invoice lock; one ordered query for both series keeps a two-series issue from deadlocking against another. The settings share lock makes a concurrent `SaveInvoiceSettings` wait. The allocator also fails closed: no transaction record, or a series not locked while others were, throws `LogicException`. See [schema-other/invoice-sequences.md](../database/schema-other/invoice-sequences.md#allocation-allocateinvoicenumber).
 
+## `PlanRegeneration` reads invoices without a lock because every invoice writer locks the order first (story 0108)
+
+`App\Actions\Invoices\PlanRegeneration` (shared by `RegenerateOrderInvoices` and `PreviewRegeneration`) reads the order's invoices with a plain `SELECT`, no `FOR UPDATE`. That is safe only because of an invariant: **every invoice writer takes the `orders` row `FOR UPDATE` first** (issue, collect, undo, refund, cancel, line edits, regeneration), so inside `RegenerateOrderInvoices` the order lock already serialises every writer and the plain read sees their committed state. The same read in the preview is advisory only: the action recomputes under lock before writing.
+
+- **Do not "fix" it by locking the invoices inside `PlanRegeneration`.** A locking read of `invoices` takes a gap lock on `order_id`; taken before the sequence rows it recreates the 1213 deadlock documented in [orders.md](../api/orders.md#lock-order-convention-project-wide) (invoices must be read after `AllocateInvoiceNumber::lock()`). The only locking read of the invoices is the one inside `VoidLiveInvoices`, after the sequences.
+- **A new invoice writer must lock `orders` first**, or this plan silently becomes a stale read.
+- The resolvers' former unlocked writes broke the same invariant for `orders.total`; see the [errors-log entry](../errors-log/2026-09-25-to-2026-09-26.md#the-tax-resolvers-wrote-an-orders-total-without-the-orders-lock--2026-12-14).
+
 ## Translation write actions re-read the language as active through one helper
 
 Story 0087. Every per-language translation write action (every `app/Actions/**/Set*Translation.php` except the unguarded `SetTranslation` primitive) must, after authorization and before validation, call [`ResolveActiveStoreLanguage`](../../app/Actions/Translations/ResolveActiveStoreLanguage.php) with the caller's `StoreLanguage`, an error key derived server-side, and the localized message, and use **only the returned instance** from then on. The caller's language is untrusted: it may have been deactivated since the editor hydrated it.
@@ -532,4 +541,4 @@ Accepted residuals recorded by the Phase 4 audit:
 
 The deleted-entity race of the same actions (FK 1452 as a 500) is closed: the product actions by [0098](../../ai-spec/tasks/done/0098-translation-write-actions-deleted-entity-race-backend.md) and the blog category and tag actions by story 0099 (re-read after the logged authorize, parent-FK 1452 mapped to `ModelNotFoundException`).
 
-_Last updated: 2026-11-17 — story 0101a added the invoice lock-ordering note (settings FOR SHARE, then sequences FOR UPDATE, always last). Earlier: 2026-11-16 — story 0099 closed the deleted-parent race for the blog category and tag translation actions (the "pending" note is now resolved). Earlier sections current from stories 0087, 0088a and 0064d._
+_Last updated: 2026-12-14 — story 0108 added the `PlanRegeneration` unlocked-read invariant. Earlier sections current from stories 0099, 0101a, 0087, 0088a and 0064d._

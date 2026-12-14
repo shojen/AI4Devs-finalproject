@@ -8,7 +8,7 @@ Story 0101b (Epic 6 — Invoicing) ships **no Livewire component and no screen**
 
 - **Legal e-invoicing is not implemented.** The Spanish invoicing-software rules (VeriFactu, TicketBAI: record hash chain, QR code, submission to the tax agency) are out of scope for this epic (accepted default, the owner may overturn it).
 - **Immutability holds through the application only.** A database administrator can still edit rows; there are no triggers (see [the schema part](../database/schema-other/invoices.md#frozen-columns-versus-lifecycle-columns)).
-- **Correctives exist since story 0107.** A refund issues refund correctives (tax-exclusive) and a cancellation voids every live invoice; see [orders.md](orders.md#corrective-invoices-the-refund-cap-and-the-error-keys-story-0107). Order edits do not yet issue correctives (story 0108).
+- **Correctives exist since story 0107.** A refund issues refund correctives (tax-exclusive) and a cancellation voids every live invoice; see [orders.md](orders.md#corrective-invoices-the-refund-cap-and-the-error-keys-story-0107). An order edit marks the invoices out of date and [regeneration](#regenerating-the-invoices-of-an-edited-order-story-0108) voids them with `order_edited` correctives (story 0108).
 
 ## Action contracts
 
@@ -204,12 +204,35 @@ No route and no screen yet (the UI is stories 0109b/0110a): two self-authorizing
 - **Legacy invoicing.** `IssueInvoiceForOrder` on an order with no invoice and a paid-like stored status may only invoice the whole uninvoiced amount (error on `amount`) and the invoice is born collected (`collection_carried_over = true`).
 - **Order model additions:** `collected_amount` cast, `debt(): string`, `latestCollectedInvoice()` and `paymentLine()` (feed the order's payment line); `canMarkAsPaid()` / `needsInvoiceToMarkAsPaid()` (story 0106a); `Invoice::collectedBy()`, `collectionPaymentMethod()`, `isCollected()`, scopes `collected()` / `uncollected()`.
 
+## Regenerating the invoices of an edited order (story 0108)
+
+No route (the screen is story 0109c). Actions in `App\Actions\Invoices\`:
+
+| Action | Signature | Role |
+| --- | --- | --- |
+| `RegenerateOrderInvoices` | `__invoke(Order $order): Order` | The only entry point. Re-reads the order under lock; the caller passes nothing else. |
+| `PlanRegeneration` | `__invoke(Order $order): array{liveInvoiceCount, voidedTotal, collected, billable, newCollectedAmount, newUncollectedAmount, requiresCollect, blockedReasonKey}` | Pure arithmetic shared by the action and the preview (FD-5), so the dialog never shows other numbers than the action performs. |
+| `PreviewRegeneration` | `__invoke(Order $order): array` (same shape) | Read-only; authorizes `view` on `Invoice` through the refusal-logging wrapper, target `order`. |
+| `MarkInvoicesOutOfDate` | `__invoke(Order $lockedOrder): void` | Sets the mark; see [orders.md](orders.md#order-edits-against-invoices-the-refusal-the-out-of-date-mark-and-the-locking-resolvers-story-0108). |
+
+- **Authorization (FD-6).** `invoices.create`, and also `invoices.collect` when the collected amount C is above zero (the carried-over invoice records a collection under the regenerator's name). A plain pre-read of `collected_amount` decides the second check before the transaction; inside it, `plan.requiresCollect` re-checks a race. Every refusal is logged with `target_type = order`. Preview needs `invoices.view`.
+- **Blocked reasons (`blockedReasonKey`, error key `invoice`).** `invoices.errors.not_out_of_date` (not marked, cancelled or no live invoice), `invoices.errors.collected_exceeds_billable` (C above B, corrupted data only), `invoices.errors.issuer_incomplete`.
+- **Steps (FD-7), one transaction.** Order `FOR UPDATE` -> plan and refuse -> `AllocateInvoiceNumber::lock([Corrective, Standard])` -> `VoidLiveInvoices(OrderEdited, onlyUncollected: false)` (one corrective per live invoice, issue order, full remaining) -> clear `invoice_out_of_date_at` (before issuing, because `CreateStandardInvoice` refuses while it is set) -> if C > 0 one standard invoice of C **born collected** with `collection_carried_over = true` (FD-8: date, method and type copied from the collected invoice with the latest `collected_at`, tie to the highest number; `collected_by` is the regenerator) -> if B - C > 0 one uncollected invoice -> `SyncOrderCollection`. B = 0.00 issues only correctives. Any failure rolls back every number and keeps the mark.
+- **`VoidLiveInvoices` widening.** A collected live invoice is voided only for `InvoiceCorrectionReason::OrderEdited`; for any other reason with `onlyUncollected: false` it still throws `LogicException` (cancellation refuses collected invoices before getting here).
+- **`AllocateInvoiceNumber::lock()` within one transaction.** A second call in the same transaction that asks for series already locked returns the cached settings and sequence rows instead of locking again (the rows stay locked until commit), so `CreateStandardInvoice`, called twice by regeneration, opens no second lock round.
+- **Lines and look (FD-9).** A new invoice is itemised only when it alone covers B and the order has no refund, otherwise a concept line with exactly summing shares. Correctives copy the look of the invoice they correct; new invoices use the current settings.
+
+```php
+// app/Actions/Invoices/RegenerateOrderInvoices.php
+$correctives = ($this->voidLiveInvoices)($lockedOrder, InvoiceCorrectionReason::OrderEdited, false, $actor, $at);
+```
+
 ## Order model additions
 
-`Order::invoices()` (`HasMany`), `Order::billableAmount(): string`, `Order::isInvoiceOutOfDate(): bool` and the `invoice_out_of_date_at` datetime cast. Every existing order reads "not out of date"; only 0108 writes the column.
+`Order::invoices()` (`HasMany`), `Order::billableAmount(): string`, `Order::isInvoiceOutOfDate(): bool` and the `invoice_out_of_date_at` datetime cast. Every existing order reads "not out of date"; since story 0108 `MarkInvoicesOutOfDate` sets the column and `RegenerateOrderInvoices` (or cancellation) clears it.
 
 ## Locking
 
 The issuing lock order and its rationale are in [orders.md](orders.md#lock-order-convention-project-wide).
 
-_Last updated: 2026-12-01 — Story 0107: the release note now points at the refund/cancellation correctives (documented in orders.md); the action contracts are unchanged from story 0106a._
+_Last updated: 2026-12-14 — Story 0108: regeneration, its shared plan and preview, authorization, the `order_edited` voiding of collected invoices and the same-transaction `lock()` cache added; earlier action contracts unchanged._
