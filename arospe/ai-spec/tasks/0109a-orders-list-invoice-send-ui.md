@@ -1,6 +1,6 @@
 # [0109a] Orders list: invoice send button, and the order invoicing read side (frontend)
 
-> **Status: New (Phase 1 complete 2026-11-15).** Epic 6 — Invoicing (ad-hoc; requested by the
+> **Status: New (Phase 1 reworked 2026-12-16 after the Phase 2 rejection).** Epic 6 — Invoicing (ad-hoc; requested by the
 > owner on 2026-11-14, not yet in docs/PRD). First of three stories split from the former 0109
 > (INVEST "Small", approved 2026-11-15). Blocked on
 > [0104](done/0104-send-invoice-by-email-backend.md), [0106a](done/0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
@@ -34,12 +34,19 @@ Binding owner decisions and accepted defaults:
   confirmation".
 
 ## Type
-frontend (related_task_id: 0104, 0106a, 0107, 0108) | includes database-expert: no
+frontend + bounded backend (related_task_id: 0104, 0106a, 0107, 0108) | includes database-expert: no
+
+The story also touches two backend actions (`SendInvoice`, `SendOrderInvoices`) to add the
+per-order send throttle (FD-9). It stays one story: 0104 assigned the resend limit to this story
+(`docs/api/invoices.md`, epic-6 digest L1), and there is no database change. This is a deliberate
+exception to the full-stack split rule (`docs/workflow/task-files-links-and-ordering.md`), recorded
+in the Phase records.
 
 ## Ownership across the split
 - **0109a (this story):** `DescribeOrderInvoicing` (all three forms) and its parity, query-count
   and reachability tests; the list row button, dialog and `sendInvoices()`; the reflection-test
-  edit.
+  edit; the per-order send throttle (`ThrottleInvoiceSend`, FD-9) in both send actions; the
+  `INVOICING_TABLES` scope of `DomainQueryLog`.
 - **[0109b](0109b-order-detail-invoices-panel-ui.md):** the order-detail invoices panel, figures,
   debt line, shared badge component, download, per-invoice send/resend, order-level send in the
   panel, collect/undo, `ListCollectionPaymentMethods`, `PaymentMethodCode::defaultPaymentType()`,
@@ -84,6 +91,17 @@ frontend (related_task_id: 0104, 0106a, 0107, 0108) | includes database-expert: 
   key), `InvoiceDeliveryStatus` (`Queued`, `Sent`, `Failed`).
 - `InvoicePolicy`: `viewAny`/`view` (`invoices.view`), `create` (`invoices.create`), `send`
   (`invoices.send`), `collect`/`uncollect` (`invoices.collect`).
+- `MarkOrderAsPaid` refusal chain (0106a, verified 2026-12-16): `assertMarkable` refuses, first
+  match wins, with `orders.payment.cancelled_blocked` (status `Cancelled`),
+  `orders.payment.out_of_date` (`isInvoiceOutOfDate()`), `orders.payment.refunded_blocked`
+  (payment status `PartiallyRefunded`/`Refunded`), `orders.payment.already_paid`
+  (`! canMarkAsPaid()`). Then, when `needsInvoiceToMarkAsPaid()` (billable minus the sum of
+  `invoices.total` > 0), it issues through `IssueInvoiceForOrder` -> `CreateStandardInvoice`,
+  which can also refuse with `invoices.errors.issuer_incomplete` (issuer legal name, tax id or
+  address line 1 blank in `invoice_settings`, singleton read with `InvoiceSetting::defaults()`
+  fallback) and `invoices.errors.customer_missing` (customer row gone even `withTrashed`). Every
+  refusal is rethrown on key `payment_status` with the message unchanged. `invoices.create` is a
+  permission check, not state: the ungated describer does not report it.
 
 ## Backend class owned by this story: `App\Actions\Invoices\DescribeOrderInvoicing`
 Read-only, constructor-free, **ungated by design**: it holds no permission data and reads state
@@ -103,15 +121,29 @@ actions throw (`invoices.errors.*`, `orders.*`); the describer never invents its
   bool, sendReasonKey: ?string, canCollect: bool, collectReasonKey: ?string, canUndo: bool,
   undoReasonKey: ?string, lastDelivery: ?array{status: InvoiceDeliveryStatus, isCopy: bool,
   recipientEmail: string, at: CarbonImmutable, failureReason: ?string}}>}` — `invoices` ordered
-  `issued_at desc, id desc`; `figures` from `ComputeOrderInvoiceBalance`; `markPaid.available`
-  equals `Order::canMarkAsPaid()`; `refund.stateAllowed` = `isRefundable()` and not out of date;
+  `issued_at desc, id desc`; `figures` from `ComputeOrderInvoiceBalance`; `markPaid.reasonKey` =
+  the first of `orders.payment.cancelled_blocked`, `orders.payment.out_of_date`,
+  `orders.payment.refunded_blocked`, `orders.payment.already_paid` that applies, in that order;
+  else, when an invoice must be issued (`needsInvoiceToMarkAsPaid()`),
+  `invoices.errors.issuer_incomplete`, then `invoices.errors.customer_missing`; else null;
+  `markPaid.available` = `reasonKey` is null. `invoices.errors.number_collision` (a race at issue
+  time) and the numbering refusals `invoice-settings.numbering.clock_skew` / `overflow`
+  (`AllocateInvoiceNumber`) are out of the describer's scope and of the parity dataset; the
+  in-transaction `already_paid` re-check of `MarkOrderAsPaid` (nothing to issue and no live
+  uncollected invoice) is unreachable with consistent data and not mirrored; `refund.stateAllowed` = `isRefundable()` and not out of date;
   `cancel.blockedReasonKey` = `orders.cancellation.collected_invoices` when a live invoice is
   collected (cancel stays allowed while out of date, 0107 FD-10); `regenerate` from
   `PlanRegeneration` (`blockedReasonKey`) and the out-of-date mark.
 - `forOrders(Collection $orders): array<string, array{send: array{mode, reasonKey,
   recipientUsable}, markPaid: array{available, reasonKey}}>` — keyed by order id, **at most 4
-  queries whatever N** (one `whereIn('order_id')` invoices read with `withSum` of correctives, one
-  latest-delivery subquery, one `Customer::withTrashed()` read; the orders are already loaded).
+  queries whatever N**: one `whereIn('order_id')` invoices read (also giving the invoice total sum
+  for `needsInvoiceToMarkAsPaid`), one latest-delivery read, one `Customer::withTrashed()` read,
+  one `invoice_settings` singleton read; the orders are already loaded. The invoice total sum
+  that `needsInvoiceToMarkAsPaid()` needs comes from that single invoices read (set as the
+  `invoices_sum_total` attribute or computed in place), never a per-order `loadSum`. The throttle
+  state comes from **one** `ThrottleInvoiceSend::throttledOrderIds()` call (one cache `many()`
+  read, no write), so with the default `CACHE_STORE=database` the batch adds at most one `cache`
+  statement whatever N.
   No `recipientEmail` in the batch form.
 - `forInvoices(Collection|array $invoices): array<string, array{canSend: bool, sendReasonKey:
   ?string, canCollect: bool, collectReasonKey: ?string, canUndo: bool, undoReasonKey: ?string,
@@ -124,8 +156,51 @@ Send-mode rule (mirrors 0104 FD-7): `issue_and_send` = no live standard invoice 
 other than `failed`); `resend` = live invoices exist and every one already has a `queued` or
 `sent` delivery; `none` = nothing to send. `reasonKey` is set when the mode exists but the action
 would refuse (out of date, customer deleted, e-mail unusable, cancelled, issuer incomplete, too
-many attachments) or when the mode is `none` (nothing to send). `lastDelivery.failureReason` is
+many attachments) or when the mode is `none` (nothing to send). `invoices.errors.send_throttled`
+(FD-9) comes **first** among the state reasons, before every other one including nothing to send,
+whenever the order is in `ThrottleInvoiceSend::throttledOrderIds()` (the same condition as
+`RateLimiter::tooManyAttempts('invoice-send:order:{orderId}', 5)`, read without writing), because
+the actions check it before any state read; every describer form, `__invoke` included, uses the
+batch read, so the describer never writes; the same applies to `forInvoices`' `sendReasonKey`
+(keyed by the invoice's order). `lastDelivery.failureReason` is
 0104's sanitised text (max 500 characters, no paths, credentials or e-mail addresses).
+
+## Backend change owned by this story: per-order send throttle (FD-9)
+- New `App\Actions\Invoices\ThrottleInvoiceSend`, used by `SendInvoice` and `SendOrderInvoices`
+  right after the `send` authorization and before any state read or issue.
+- Key per **order**, whoever sends and through whichever action: `invoice-send:order:{orderId}`;
+  **5 recorded sends per order in a fixed 3600 s window** that starts at the first counted send
+  (`RateLimiter`, decay 3600 s); both actions share the counter. Sends of the 0105 automatic path
+  never count.
+- Read side for the describer: `throttledOrderIds(list<string> $orderIds): list<string>` reads
+  every counter key and its `:timer` key in one `Cache::store(config('cache.limiter'))->many()`
+  call (counter >= 5 and timer present = throttled) and never writes (unlike `tooManyAttempts`,
+  which may `resetAttempts`).
+- Checked with `tooManyAttempts` before any work; consumed (`hit`) only after the call actually
+  recorded its deliveries, once per successful call (one e-mail) whatever its attachment count. A
+  refused or failed send consumes nothing. Check-then-hit is not atomic; a concurrent overshoot is
+  accepted (the limit bounds abuse, it is not exact).
+- Over the limit: `ValidationException` keyed `invoice` with the new key
+  `invoices.errors.send_throttled`, and a refusal log through
+  `LogRefusedPrivilegedAttempt::log($actor, 'send_rate_limited')` gated to once per window
+  exactly like `App\Actions\Users\CreateUser` (a second `RateLimiter::attempt` on an
+  `invoice-send-log:` key, one attempt per 3600 s). No delivery, no invoice issued.
+- The automatic issue-and-send of 0105 (system, calls `RecordInvoiceDeliveries` directly) is
+  **not** throttled.
+- Lang `lang/{en,es}/invoices.php`, `errors.send_throttled`: en "Too many sends for this order.
+  Try again later." / es "Demasiados envíos para este pedido. Inténtalo más tarde."
+
+## Test support change: `DomainQueryLog` invoicing scope
+`tests/Support/Dashboard/DomainQueryLog.php` counts only `TABLES` (`users`, `products`,
+`product_variants`, `media`, `blog_posts`, `orders`, `customers`), and the dashboard tests assert
+exact counts over that list. The story adds an optional `?array $tables = null` parameter to
+`capture()` and `statements()` (null = `TABLES`, so dashboard callers are unchanged) and a new
+constant `INVOICING_TABLES = ['orders', 'customers', 'invoices', 'invoice_deliveries',
+'invoice_settings']`. D-4 and T-12 measure with
+`DomainQueryLog::statements($callback, DomainQueryLog::INVOICING_TABLES)`; D-4 also runs once
+with `config(['cache.default' => 'database'])` (tests pin `CACHE_STORE=array`) and asserts at most
+one `SELECT` on `cache` for 1 and for 30 orders (the database store's own expired-row cleanup
+`DELETE` inside `many()` is allowed and bounded) (measured with `['cache']` as the table scope).
 
 ## Component changes: `App\Livewire\Orders\Index`
 - Row array gains `invoiceSend: array{mode: string, reasonKey: ?string}` from one
@@ -204,6 +279,12 @@ Refusal reasons reuse the action keys (`invoices.errors.*`, `orders.*`).
   docblock now names `markAsPaid()` and `sendInvoices()` as the list's two writers.
 - **FD-8 Batch read with a fixed query budget.** The list loads every order; `forOrders()` must
   stay at four queries whatever N.
+- **FD-9 Per-order send throttle in the actions, not the screen** (orchestrator default
+  2026-12-16, owner may overturn; Q-0109a-3). 0104 left resend unlimited and assigned the limit to
+  the screen stories. Placing it in `SendInvoice`/`SendOrderInvoices` covers this list, 0109b,
+  0110/0110a and forged Livewire calls with one rule. Keying it per order protects the recipient
+  from mail-bombing whoever sends. 5 recorded sends per order per hour; refused and failed sends
+  do not count; the 0105 automatic send is not throttled; the refusal is logged once per window.
 
 ## Gherkin
 ```gherkin
@@ -253,6 +334,12 @@ Feature: Send the invoice from the orders list
     When she presses the confirm button twice quickly
     Then exactly one original is sent
 
+  Scenario: Sending is limited per order
+    Given a store manager with permission to send invoices, and an order with 5 sends counted in the current window
+    When she opens the orders list
+    Then the row's send button is disabled and says there were too many sends for this order
+    And no further e-mail for that order is accepted until the window ends
+
   Scenario: An invoice that was issued but not queued is reported
     Given a store manager with permission to send and create invoices, and a queue that refuses jobs
     When she confirms "Issue and send" for an order without an invoice
@@ -262,12 +349,17 @@ Feature: Send the invoice from the orders list
 
 ## Files to create/modify
 - `app/Actions/Invoices/DescribeOrderInvoicing.php` (new).
+- `app/Actions/Invoices/ThrottleInvoiceSend.php` (new); `app/Actions/Invoices/SendInvoice.php`,
+  `app/Actions/Invoices/SendOrderInvoices.php` (throttle call, FD-9).
+- `lang/{en,es}/invoices.php` — `errors.send_throttled`.
+- `tests/Support/Dashboard/DomainQueryLog.php` — optional `$tables` parameter, `INVOICING_TABLES`.
 - `app/Livewire/Orders/Index.php`, `resources/views/livewire/orders.blade.php`.
 - `lang/{en,es}/orders.php` — `invoice_send.*`.
 - `tests/Feature/Orders/IndexTest.php` (allow-list), new `tests/Feature/Orders/IndexSendInvoiceTest.php`,
   `tests/Feature/Invoices/DescribeOrderInvoicingTest.php`,
   `DescribeOrderInvoicingParityTest.php`, `DescribeOrderInvoicingQueryCountTest.php`,
-  `DescribeOrderInvoicingReachabilityTest.php`; browser `tests/Browser/Orders/InvoiceSendTest.php`.
+  `DescribeOrderInvoicingReachabilityTest.php`, `InvoiceSendThrottleTest.php`; browser
+  `tests/Browser/Orders/InvoiceSendTest.php`.
 
 ## Tests to perform
 Real `RolePermissionSeeder`, `Notification::fake()` / `Queue::fake()` as 0104 does, `Pdf::fake()`,
@@ -280,26 +372,47 @@ Read side
 - [ ] D-2 Parity dataset (FD-2): states x {`SendOrderInvoices`, `SendInvoice`, `CollectInvoice`,
   `UndoInvoiceCollection`, `MarkOrderAsPaid`, `RecordRefund` state check, `CancelOrder` collected
   block, `RegenerateOrderInvoices`}: allowed iff the action succeeds (run in a rolled-back
-  transaction with an all-permissions actor), reason key equals the thrown message key.
+  transaction with an all-permissions actor), reason key equals the thrown message key. Rows
+  include, for `MarkOrderAsPaid`, each of the four `orders.payment.*` refusals, "must issue +
+  issuer incomplete" and "must issue + customer missing"; and, for both send actions, "throttled"
+  (5 recorded sends in the window, seeded per row with `RateLimiter::hit` on that row's own
+  order, since the cache counter is not rolled back with the database transaction).
 - [ ] D-3 Send-mode dataset: issue_and_send, send (incl. only failed deliveries), resend, none,
   unsent corrective after a voided invoice.
 - [ ] D-4 `forOrders` and `forInvoices` (models and ids): at most 4 queries for 1 and for 30
-  orders (`DomainQueryLog`); results equal `__invoke` slice by slice.
+  orders, measured with `DomainQueryLog::statements($callback, DomainQueryLog::INVOICING_TABLES)`;
+  with the database cache store, at most 1 `cache` `SELECT` (plus the store's bounded expired-row
+  cleanup) and no application cache write (no put/increment/forget through the repository) for 1
+  and for 30 orders; results equal `__invoke` slice by slice.
 - [ ] D-5 Reachability: only `Orders\Index`, `Orders\Show` and (when they exist) the 0110/0110a
   components reference the class.
 - [ ] D-6 `failureReason` never contains an e-mail address or a path.
 
+Throttle (`tests/Feature/Invoices/InvoiceSendThrottleTest.php`, FD-9)
+- [ ] S-1 5 sends of one order succeed; the 6th is refused on key `invoice` with
+  `invoices.errors.send_throttled`, no delivery recorded, no invoice issued.
+- [ ] S-2 The refusal is logged (`send_rate_limited`) once per window, not once per refused call.
+- [ ] S-3 Refused sends (any state refusal) and failed sends (`issued_but_not_queued`) do not
+  consume the quota.
+- [ ] S-4 Per-order isolation: another order of the same customer and actor still sends.
+- [ ] S-5 `SendInvoice` and `SendOrderInvoices` share the counter.
+- [ ] S-6 The automatic issue-and-send path (0105) is not throttled.
+- [ ] S-7 Existing `DomainQueryLog` dashboard callers are unchanged (null `$tables` = `TABLES`).
+- [ ] S-8 `throttledOrderIds()` agrees with `tooManyAttempts` (under, at, over the limit, expired
+  timer) and makes no application cache write (asserted on cache events, not on raw `DELETE`
+  statements, since the database store prunes expired rows inside `many()`).
+
 Component level
 - [ ] T-1 Dataset situation x actor (`send` only; `send` + `create`; none): label, disabled
   reason (`out_of_date`, `customer_deleted`, `customer_email_unusable`, `issuer_incomplete`,
-  nothing to send) or absence; "Issue and send" without `create` disabled with
+  `send_throttled`, nothing to send) or absence; "Issue and send" without `create` disabled with
   `needs_create`.
 - [ ] T-2 Absence asserted on the DOM: `assertDontSeeHtml('data-test="send-invoice-'.$id.'"')`.
 - [ ] T-3 Never sent: `confirmSendInvoices` then `sendInvoices`: one original delivery, dialog
   closed, success toast with number and e-mail.
 - [ ] T-4 Already sent: copy delivery.
 - [ ] T-5 No invoice, uninvoiced > 0: invoice issued for the whole uninvoiced amount, one original.
-- [ ] T-6 Unusable e-mail, soft-deleted customer, out of date, forced past the UI: danger toast
+- [ ] T-6 Unusable e-mail, soft-deleted customer, out of date, throttled, forced past the UI: danger toast
   with the action's message, no delivery, no invoice issued.
 - [ ] T-7 `sendInvoices` called twice after one confirm: one original only; the second call is a
   silent no-op.
@@ -308,7 +421,9 @@ Component level
 - [ ] T-10 Without `invoices.send`, `sendInvoices` called directly: 403, one logged refusal, no
   delivery; "Issue and send" without `invoices.create`: 403, logged, no invoice.
 - [ ] T-11 Reflection allow-list equals the edited list (FD-7).
-- [ ] T-12 Query count of the list with 20 invoiced orders equals that with 2 (bounded).
+- [ ] T-12 The total number of statements the list render runs (every table, `DB::listen`) with
+  20 invoiced orders equals that with 2 (bounded; catches an N+1 on any table, `invoice_lines` or
+  `payment_methods` included).
 - [ ] T-13 `delivery` refusal: warning toast, invoice exists, row mode becomes `send` after refresh.
 - [ ] T-14 The recipient e-mail is not a public property and not in any log line.
 - [ ] T-15 en/es keys with parity; no raw key rendered.
@@ -328,7 +443,13 @@ ask one tested collaborator what is possible.
 
 ## Acceptance criteria
 - [ ] `DescribeOrderInvoicing` exists with the three forms above, parity-tested against the
-  actions, within the 4-query budget, reachable only from the listed components.
+  actions (the `markPaid` rule mirrors `MarkOrderAsPaid`'s full refusal chain), within the 4-query
+  budget measured over `DomainQueryLog::INVOICING_TABLES`, reachable only from the listed
+  components.
+- [ ] Both send actions refuse a 6th recorded send of one order within an hour with
+  `invoices.errors.send_throttled`, log it once per window, and do not throttle the automatic
+  0105 send; the describer reports the throttled state.
+- [ ] `DomainQueryLog` gains the optional table scope without changing the dashboard tests.
 - [ ] The row button follows FD-3/FD-4 and the send-mode rule; disabled states show the action's
   own reason.
 - [ ] Every send is confirmed; success, refusal and issued-not-queued are reported by toast.
@@ -339,9 +460,10 @@ ask one tested collaborator what is possible.
 ## Definition of Done
 - [ ] Tests written and green
 - [ ] Code reviewed (code-reviewer)
-- [ ] No security findings (appsec-auditor) — e-mail disclosure, forged sends
+- [ ] No security findings (appsec-auditor) — e-mail disclosure, forged sends, send throttle
 - [ ] Documentation updated (docs-keeper): `docs/api/orders.md` (list writers, row button),
-  the invoices API doc (`DescribeOrderInvoicing`)
+  the invoices API doc (`DescribeOrderInvoicing`; `docs/api/invoices.md` loses the "No rate
+  limit on resend" limitation and documents the per-order send throttle)
 - [ ] Acceptance criteria met
 - [ ] Pint unscoped, Larastan level 7, full suite green
 
@@ -361,9 +483,19 @@ ask one tested collaborator what is possible.
   - Q-0109a-1 Row button on an order with no invoice: (a) "Issue and send" after a confirmation
     (recommended, orchestrator default); (b) disabled, issuing only from Billing.
   - Q-0109a-2 Fully sent order: (a) "Resend (copy)" offered (recommended, FD-4); (b) hidden.
+  - Q-0109a-3 Resend rate limit: (a) per order, 5 recorded sends per hour, enforced in
+    `SendInvoice`/`SendOrderInvoices`, refused and failed sends not counted, the 0105 automatic
+    send not throttled (recommended, FD-9: one rule covers every screen and forged calls, and it
+    protects the recipient whoever sends); (b) per actor, in each screen component; (c) a
+    different limit or window chosen by the owner.
 
 ## Technical tasks
-- [ ] Red tests: describer (shape, parity, query count, reachability), list component, browser.
+- [ ] Red tests: describer (shape, parity, query count, reachability), throttle, list component,
+  browser.
+- [ ] `DomainQueryLog`: optional `$tables` parameter on `capture()`/`statements()` and
+  `INVOICING_TABLES`.
+- [ ] `ThrottleInvoiceSend` and its call in `SendInvoice`/`SendOrderInvoices`; lang
+  `invoices.errors.send_throttled` en/es.
 - [ ] `DescribeOrderInvoicing` with `__invoke`, `forOrders`, `forInvoices`.
 - [ ] `Orders\Index` row key, computeds, confirm/dismiss/send; view and dialog; lang en/es.
 - [ ] Edit the reflection allow-list and the class docblock.
@@ -373,3 +505,7 @@ ask one tested collaborator what is possible.
 - Phase 1 (Three Amigos) complete on 2026-11-15 — participants: product-owner (facilitator),
   frontend-expert, frontend-qa, backend-expert (contract answers). Phase 2 (INVEST) pending.
 - Phase 2 (INVEST) rejected on 2026-12-14 by code-reviewer — INVEST holds apart from a marginal "Small", but three blocking contract gaps against the merged code must be corrected first: `markPaid.available` = `canMarkAsPaid()` contradicts the D-2 parity because `MarkOrderAsPaid` also refuses `invoices.errors.issuer_incomplete` when it must issue; the resend rate limit that 0104 assigned to this story (`docs/api/invoices.md`, epic-6 digest L1) is missing; and `DomainQueryLog` does not count the `invoices`/`invoice_deliveries`/`invoice_settings` tables, so D-4/T-12 cannot prove the 4-query budget.
+- Phase 1 rework on 2026-12-16 — product-owner (facilitator), with the orchestrator's verified contract facts: markPaid rule now mirrors MarkOrderAsPaid's full refusal chain (issuer_incomplete, customer_missing when it must issue); per-order send throttle added in the actions (FD-9, Q-0109a-3); DomainQueryLog gains an INVOICING_TABLES scope for D-4/T-12. Phase 2 (INVEST) re-review pending.
+- Phase 2 (INVEST) re-review on 2026-12-16 by code-reviewer — rejected — the three earlier gaps are closed against the merged code (markPaid chain matches `MarkOrderAsPaid::assertMarkable` + `CreateStandardInvoice`; FD-9 throttle; `INVOICING_TABLES` scope), but the rework adds one new contradiction: `forOrders`/`forInvoices` call `RateLimiter::tooManyAttempts` once per order and the story calls that "a cache read, not a database query", while `CACHE_STORE` defaults to `database` (`.env.example`, `config/cache.php`) and tests run on `array`, so the unpaginated list does up to 2N `cache`-table queries (plus a possible DELETE from `resetAttempts` in a "read-only" describer) that FD-8 forbids and D-4/T-12 cannot see; batch the throttle read into one `many()` call and prove it with the database cache store.
+- Phase 1 amendment on 2026-12-17 by the orchestrator (story text only), closing the 2026-12-16 re-review's blocking issue: the describer reads the throttle through one `ThrottleInvoiceSend::throttledOrderIds()` cache `many()` call (no write, at most one `cache` statement whatever N, proven in D-4 with the database cache store, S-8); non-blocking notes folded in (numbering refusals and the in-transaction `already_paid` out of scope, invoice sum from the single invoices read, per-row throttle seeding in D-2, fixed-window wording, T-12 counts every table); Type is now "frontend + bounded backend", a deliberate exception to the full-stack split rule because 0104 assigned the resend limit to this story. Phase 2 (INVEST) re-review pending.
+- Phase 2 (INVEST) re-review on 2026-12-17 by code-reviewer — approved — the 2026-12-16 blocking issue is closed: every describer form reads the throttle through one `ThrottleInvoiceSend::throttledOrderIds()` `many()` call, bounded whatever N and proven with the database cache store (D-4, S-8); the folded-in notes are consistent with `MarkOrderAsPaid`, `AllocateInvoiceNumber` and `RateLimiter`; INVEST holds (Small at its limit, split-rule exception recorded). Non-blocking: `DatabaseStore::many()` itself deletes expired rows (`forgetManyIfExpired`), so with an expired key the bound is one SELECT plus at most one housekeeping DELETE on `cache`; D-4/S-8 should assert "no application write" (no put/increment/forget through the repository), not zero DELETE statements.
