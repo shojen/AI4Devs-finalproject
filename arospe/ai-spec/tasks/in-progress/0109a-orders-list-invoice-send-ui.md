@@ -1,14 +1,14 @@
 # [0109a] Orders list: invoice send button, and the order invoicing read side (frontend)
 
-> **Status: New (Phase 1 reworked 2026-12-16 after the Phase 2 rejection).** Epic 6 — Invoicing (ad-hoc; requested by the
+> **Status: In progress (Phase 3 started 2026-12-17; Phase 2 re-review approved 2026-12-17).** Epic 6 — Invoicing (ad-hoc; requested by the
 > owner on 2026-11-14, not yet in docs/PRD). First of three stories split from the former 0109
 > (INVEST "Small", approved 2026-11-15). Blocked on
-> [0104](done/0104-send-invoice-by-email-backend.md), [0106a](done/0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
-> [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) and
-> [0108](done/0108-regenerate-invoices-after-order-edit-backend.md) (their refusals are what the
-> read side mirrors). Dependents: [0109b](0109b-order-detail-invoices-panel-ui.md),
-> [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md),
-> [0110](0110-billing-section-ui.md) and [0110a](0110a-billing-collect-and-undo-ui.md)
+> [0104](../done/0104-send-invoice-by-email-backend.md), [0106a](../done/0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
+> [0107](../done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) and
+> [0108](../done/0108-regenerate-invoices-after-order-edit-backend.md) (their refusals are what the
+> read side mirrors). Dependents: [0109b](../0109b-order-detail-invoices-panel-ui.md),
+> [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md),
+> [0110](../0110-billing-section-ui.md) and [0110a](../0110a-billing-collect-and-undo-ui.md)
 > (through `forInvoices`).
 
 ## Description
@@ -24,7 +24,7 @@ Request item served (owner, 2026-11-14, translated):
 > order was placed, it is sent as a copy. Inside the order the invoice can also be resent or
 > downloaded.
 
-The "inside the order" half is [0109b](0109b-order-detail-invoices-panel-ui.md).
+The "inside the order" half is [0109b](../0109b-order-detail-invoices-panel-ui.md).
 
 Binding owner decisions and accepted defaults:
 - U-3 (owner decision, 2026-11-14): the invoice can be issued and sent automatically on order
@@ -47,11 +47,11 @@ in the Phase records.
   and reachability tests; the list row button, dialog and `sendInvoices()`; the reflection-test
   edit; the per-order send throttle (`ThrottleInvoiceSend`, FD-9) in both send actions; the
   `INVOICING_TABLES` scope of `DomainQueryLog`.
-- **[0109b](0109b-order-detail-invoices-panel-ui.md):** the order-detail invoices panel, figures,
+- **[0109b](../0109b-order-detail-invoices-panel-ui.md):** the order-detail invoices panel, figures,
   debt line, shared badge component, download, per-invoice send/resend, order-level send in the
   panel, collect/undo, `ListCollectionPaymentMethods`, `PaymentMethodCode::defaultPaymentType()`,
   and the `Show::invoicing` computed.
-- **[0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md):** out-of-date callout,
+- **[0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md):** out-of-date callout,
   regenerate dialog, refund/cancel controls disabled with reasons, refund-cap display.
 - **Not here:** the order-detail payment line (0106a FD-10), the `PartiallyPaid` badge arm
   (0106 FD-9), `canMarkAsPaid()` (0106a FD-8).
@@ -468,12 +468,12 @@ ask one tested collaborator what is possible.
 - [ ] Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream (final list): [0104](done/0104-send-invoice-by-email-backend.md),
-  [0106a](done/0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
-  [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
-  [0108](done/0108-regenerate-invoices-after-order-edit-backend.md) (transitively 0101b and 0106). The
+- Upstream (final list): [0104](../done/0104-send-invoice-by-email-backend.md),
+  [0106a](../done/0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
+  [0107](../done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
+  [0108](../done/0108-regenerate-invoices-after-order-edit-backend.md) (transitively 0101b and 0106). The
   send dialog texts (`orders.invoice_send.dialog_*`) and hooks `send-invoice-dialog` /
-  `send-invoice-confirm` are reused by [0110](0110-billing-section-ui.md).
+  `send-invoice-confirm` are reused by [0110](../0110-billing-section-ui.md).
 - Risk: the parity test is the only guard against drift; any later change to an action's refusal
   must update the describer in the same story (stated in the class docblock).
 - Risk: the list has no pagination; the 4-query budget bounds queries, not hydration of a very

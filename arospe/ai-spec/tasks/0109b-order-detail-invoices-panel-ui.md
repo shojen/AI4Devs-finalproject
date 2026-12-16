@@ -6,7 +6,7 @@
 > [0102](done/0102-invoice-pdf-rendering-and-templates-backend.md) (download route),
 > [0104](done/0104-send-invoice-by-email-backend.md) (send actions),
 > [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md) (collect, undo, debt) and
-> [0109a](0109a-orders-list-invoice-send-ui.md) (`DescribeOrderInvoicing`). Dependents:
+> [0109a](in-progress/0109a-orders-list-invoice-send-ui.md) (`DescribeOrderInvoicing`). Dependents:
 > [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md) (`Show::invoicing`),
 > [0110](0110-billing-section-ui.md) (invoice badge components) and
 > [0110a](0110a-billing-collect-and-undo-ui.md) (collect and undo dialog components,
@@ -42,7 +42,7 @@ frontend (related_task_id: 0109a, 0102, 0104, 0106) | includes database-expert: 
   collect and undo dialog components (reused by 0110a), `Show::invoicing` computed,
   `ListCollectionPaymentMethods` and `PaymentMethodCode::defaultPaymentType()` (first consumer;
   0110a reuses them).
-- **[0109a](0109a-orders-list-invoice-send-ui.md):** `DescribeOrderInvoicing`, the list row button.
+- **[0109a](in-progress/0109a-orders-list-invoice-send-ui.md):** `DescribeOrderInvoicing`, the list row button.
 - **[0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md):** out-of-date callout,
   regenerate, refund/cancel disabled reasons, refund cap.
 - **Not here:** the payment line "recorded by ... on ..." (0106a FD-10), the `PartiallyPaid`
@@ -384,7 +384,7 @@ sees only the debt.
 - Upstream (final list): [0102](done/0102-invoice-pdf-rendering-and-templates-backend.md),
   [0104](done/0104-send-invoice-by-email-backend.md),
   [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md),
-  [0109a](0109a-orders-list-invoice-send-ui.md). Downstream:
+  [0109a](in-progress/0109a-orders-list-invoice-send-ui.md). Downstream:
   [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md), [0110](0110-billing-section-ui.md),
   [0110a](0110a-billing-collect-and-undo-ui.md).
 - Risk: `Show` grows again; the new state is grouped behind one pending-invoice pair and one
