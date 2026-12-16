@@ -372,3 +372,4 @@ ask one tested collaborator what is possible.
 ## Phase records
 - Phase 1 (Three Amigos) complete on 2026-11-15 — participants: product-owner (facilitator),
   frontend-expert, frontend-qa, backend-expert (contract answers). Phase 2 (INVEST) pending.
+- Phase 2 (INVEST) rejected on 2026-12-14 by code-reviewer — INVEST holds apart from a marginal "Small", but three blocking contract gaps against the merged code must be corrected first: `markPaid.available` = `canMarkAsPaid()` contradicts the D-2 parity because `MarkOrderAsPaid` also refuses `invoices.errors.issuer_incomplete` when it must issue; the resend rate limit that 0104 assigned to this story (`docs/api/invoices.md`, epic-6 digest L1) is missing; and `DomainQueryLog` does not count the `invoices`/`invoice_deliveries`/`invoice_settings` tables, so D-4/T-12 cannot prove the 4-query budget.
