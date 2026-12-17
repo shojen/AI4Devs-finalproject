@@ -13,7 +13,7 @@
 > [0108](0108-regenerate-invoices-after-order-edit-backend.md) (reuses `CreateCorrectiveInvoice`
 > and `VoidLiveInvoices`), [0109a](0109a-orders-list-invoice-send-ui.md) (the describer reads the
 > refund and cancel rules), [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md) (refund
-> limit). Related: [0109b](../0109b-order-detail-invoices-panel-ui.md) shows the cancel rules through
+> limit). Related: [0109b](../in-progress/0109b-order-detail-invoices-panel-ui.md) shows the cancel rules through
 > 0109a's describer (not a direct dependency).
 
 ## Description
@@ -621,7 +621,7 @@ and the order's figures stay consistent.
   above still hold after it; its plain-read-then-lock pattern, re-keying pattern, Real income and
   `paidViaInvoice()` factory state are reused). Downstream:
   [0108](0108-regenerate-invoices-after-order-edit-backend.md),
-  [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md) (shows `maxRefundableAmount()`), [0109b](../0109b-order-detail-invoices-panel-ui.md) (cancel rules).
+  [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md) (shows `maxRefundableAmount()`), [0109b](../in-progress/0109b-order-detail-invoices-panel-ui.md) (cancel rules).
 - Security: entry gates unchanged and first; amounts come from locked rows; a holder of
   `orders.refund` now writes fiscal documents (accepted, no `invoices.*` check). Fail-closed on a
   number collision is intended.
