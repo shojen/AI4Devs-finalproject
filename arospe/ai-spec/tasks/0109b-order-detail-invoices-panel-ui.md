@@ -1,6 +1,6 @@
 # [0109b] Order detail: invoices panel with download, send, collect and undo (frontend)
 
-> **Status: New (Phase 1 complete 2026-11-15).** Epic 6 — Invoicing (ad-hoc; requested by the
+> **Status: In progress (Phase 2 approved 2026-12-17, Phase 3 started).** Epic 6 — Invoicing (ad-hoc; requested by the
 > owner on 2026-11-14, not yet in docs/PRD). Second of three stories split from the former 0109
 > (INVEST "Small", approved 2026-11-15). Blocked on
 > [0102](done/0102-invoice-pdf-rendering-and-templates-backend.md) (download route),
@@ -205,7 +205,8 @@ state through one private `clearPendingInvoice()` and calls `refreshOrderState()
     `<x-invoice.undo-collection-dialog :show="$showUndoDialog" :invoice-number />`: a thin wrapper
     over `<x-confirm-dialog>` (`show` passed through, `model="showUndoDialog"`,
     `confirm-action="undoCollection"`, `dismiss-action="cancelUndo"`,
-    `test-prefix="undo-collection"`, heading `undo.title`, body `undo.warning`), so its hooks are
+    `test-prefix="undo-collection"`, heading `undo.title`, body `undo.warning`, `confirm-label`
+    `undo.confirm`, `dismiss-label` `undo.dismiss` — every required `confirm-dialog` prop), so its hooks are
     the ones `confirm-dialog` generates: `confirm-dialog-undo-collection`,
     `confirm-dialog-undo-collection-confirm`, `confirm-dialog-undo-collection-dismiss`.
     `confirm-dialog` itself is not changed.
@@ -460,3 +461,4 @@ sees only the debt.
   frontend-expert, frontend-qa, backend-expert (contract answers). Phase 2 (INVEST) pending.
 - Phase 2 (INVEST) on 2026-12-17 by code-reviewer — rejected — INVEST holds ("Small" borderline: `Show.php` is 1263 lines, so the single `clearPendingInvoice()` grouping is mandatory), but two contract errors against the merged code block it: `InvoicePolicy::collect`/`uncollect` require an `Invoice` (`app/Policies/InvoicePolicy.php:58,66`), so the story's class-level `authorize('collect', Invoice::class)` (in `ListCollectionPaymentMethods` and `canCollectInvoices`) throws `ArgumentCountError` for every non-Super-Admin; and the undo dialog's hooks (`undo-collection-*`) and prop list contradict `<x-confirm-dialog>`, which generates `confirm-dialog-{testPrefix}*` hooks and needs a `show` prop an anonymous component cannot read from its host. Non-blocking: `CollectInvoice` also refuses on `payment_method`; `send.attachmentCount` omitted; no throttled-send test; no per-invoice dismiss hook; error-bag reset; consumer-contract header comments; explicit recipient-e-mail gating.
 - Phase 1 amendment on 2026-12-17 by the orchestrator (story text only), closing both blocking issues: `InvoicePolicy::collect`/`uncollect` take an optional target as `send` does (file list, T-12, T-15), with `canUndoCollections` reading `uncollect`; both dialog components take `:show`, keep hooks inside `@if ($show)`, and the undo dialog wraps `<x-confirm-dialog>` with `test-prefix="undo-collection"` (hooks `confirm-dialog-undo-collection*`), `confirm-dialog` unchanged. Non-blocking notes folded in (`payment_method` refusal to `collectError`, `send.attachmentCount`, throttled forced send in T-6, `send-invoice-dismiss`/`order-send-dismiss`, `resetErrorBag()`, header comments, recipient-e-mail gating and T-16). Type is now "frontend + bounded backend". Phase 2 (INVEST) re-review pending.
+- Phase 2 (INVEST) re-review on 2026-12-17 by code-reviewer — approved — both blocking issues are closed against the code: widening `collect`/`uncollect` to `?Invoice` matches `send`, leaves the Super Admin `before()` bypass and every existing caller (`CollectInvoice`, `UndoInvoiceCollection`, `RegenerateOrderInvoices`, which keeps its now-unneeded `app(Invoice::class)` untouched here) and test valid, and T-12/T-15 cover the non-Super-Admin class-level case; the undo wrapper's hooks are the ones `confirm-dialog` generates and both dialogs take `:show`. Non-blocking, folded in: the wrapper also passes `confirm-label`/`dismiss-label` (`undo.confirm`/`undo.dismiss`), required by `confirm-dialog`.
