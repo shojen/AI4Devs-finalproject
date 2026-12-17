@@ -53,17 +53,18 @@ class InvoicePolicy
     }
 
     /**
-     * Determine whether the user can mark an invoice as collected (story 0106).
+     * Determine whether the user can mark an invoice as collected (story 0106). The target is optional (story
+     * 0109b), as in `send`, so a class-level check works for every actor and not only the Super Admin.
      */
-    public function collect(User $actor, Invoice $invoice): bool
+    public function collect(User $actor, ?Invoice $invoice = null): bool
     {
         return $actor->hasPermissionTo(self::COLLECT_PERMISSION);
     }
 
     /**
-     * Determine whether the user can undo the collection of an invoice (story 0106).
+     * Determine whether the user can undo the collection of an invoice (story 0106). The target is optional (story 0109b).
      */
-    public function uncollect(User $actor, Invoice $invoice): bool
+    public function uncollect(User $actor, ?Invoice $invoice = null): bool
     {
         return $actor->hasPermissionTo(self::COLLECT_PERMISSION);
     }

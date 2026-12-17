@@ -2,6 +2,12 @@
 
 namespace App\Livewire\Orders;
 
+use App\Actions\Invoices\CollectInvoice;
+use App\Actions\Invoices\DescribeOrderInvoicing;
+use App\Actions\Invoices\ListCollectionPaymentMethods;
+use App\Actions\Invoices\SendInvoice;
+use App\Actions\Invoices\SendOrderInvoices;
+use App\Actions\Invoices\UndoInvoiceCollection;
 use App\Actions\Orders\AddOrderItem;
 use App\Actions\Orders\CancelOrder;
 use App\Actions\Orders\MarkOrderAsPaid;
@@ -28,6 +34,7 @@ use App\Models\ProductVariant;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -67,6 +74,13 @@ use LogicException;
  * @property-read bool $isRefundable
  * @property-read bool $canMarkPaid
  * @property-read bool $needsInvoiceToMarkAsPaid
+ * @property-read array{figures: array{total: string, billable: string, netInvoiced: string, uninvoiced: string, collected: string, debt: string, isLegacy: bool}, send: array{mode: string, reasonKey: ?string, recipientUsable: bool, recipientEmail: ?string, attachmentCount: int}, regenerate: array{available: bool, reasonKey: ?string}, markPaid: array{available: bool, reasonKey: ?string}, refund: array{stateAllowed: bool, reasonKey: ?string}, cancel: array{blockedReasonKey: ?string}, invoices: list<array<string, mixed>>} $invoicing
+ * @property-read bool $canViewInvoices
+ * @property-read bool $canSendInvoices
+ * @property-read bool $canCreateInvoices
+ * @property-read bool $canCollectInvoices
+ * @property-read bool $canUndoCollections
+ * @property-read list<array{id: string, name: string, code: string, defaultType: ?OrderPaymentType}> $collectPaymentMethods
  * @property-read array<int, array{value: string, label: string}> $statusOptions
  * @property-read array<int, array{id: string, name: string, sku: string}> $productOptions
  * @property-read bool $productCatalogTruncated
@@ -194,6 +208,41 @@ class Show extends Component
      */
     #[Locked]
     public string $pendingCancelFromStatus = '';
+
+    /**
+     * The invoice the open invoice dialog (send, collect or undo) refers to (story 0109b). Both are `#[Locked]`:
+     * the writers trust only what an opener recorded after checking the id against the order's own invoice rows,
+     * never a client-written value. Cleared on every exit path by `clearPendingInvoice()`.
+     */
+    #[Locked]
+    public ?string $pendingInvoiceId = null;
+
+    /**
+     * `send`, `collect` or `undo`; empty when no invoice dialog is pending.
+     */
+    #[Locked]
+    public string $pendingInvoiceAction = '';
+
+    public bool $showInvoiceSendConfirm = false;
+
+    public bool $showCollectModal = false;
+
+    public bool $showUndoDialog = false;
+
+    public bool $showOrderSendConfirm = false;
+
+    /**
+     * The refusal of the collect action, shown inside the collect dialog, which stays open.
+     */
+    public ?string $collectError = null;
+
+    /**
+     * The collect dialog's method and type selections. Client-writable, so `collectInvoice()` validates both
+     * and the action validates them again.
+     */
+    public string $collectPaymentMethodId = '';
+
+    public string $collectType = '';
 
     public function mount(Order $order): void
     {
@@ -328,6 +377,63 @@ class Show extends Component
         return $this->order->canMarkAsPaid()
             && Gate::allows('markPaid', $this->order)
             && (! $this->needsInvoiceToMarkAsPaid || Gate::allows('create', Invoice::class));
+    }
+
+    /**
+     * Story 0109b -- what can be done with the order's invoices, and why not (0109a), once per render.
+     * Ungated and a hint only: the panel renders it for `invoices.view` holders alone, and recipient e-mails
+     * only for `invoices.send` holders.
+     *
+     * @return array{figures: array{total: string, billable: string, netInvoiced: string, uninvoiced: string, collected: string, debt: string, isLegacy: bool}, send: array{mode: string, reasonKey: ?string, recipientUsable: bool, recipientEmail: ?string, attachmentCount: int}, regenerate: array{available: bool, reasonKey: ?string}, markPaid: array{available: bool, reasonKey: ?string}, refund: array{stateAllowed: bool, reasonKey: ?string}, cancel: array{blockedReasonKey: ?string}, invoices: list<array<string, mixed>>}
+     */
+    #[Computed]
+    public function invoicing(): array
+    {
+        return app(DescribeOrderInvoicing::class)($this->order);
+    }
+
+    /**
+     * Story 0109b -- UI hints, class-level checks: the invoices panel needs `invoices.view`.
+     */
+    #[Computed]
+    public function canViewInvoices(): bool
+    {
+        return Gate::allows('viewAny', Invoice::class);
+    }
+
+    #[Computed]
+    public function canSendInvoices(): bool
+    {
+        return Gate::allows('send', Invoice::class);
+    }
+
+    #[Computed]
+    public function canCreateInvoices(): bool
+    {
+        return Gate::allows('create', Invoice::class);
+    }
+
+    #[Computed]
+    public function canCollectInvoices(): bool
+    {
+        return Gate::allows('collect', Invoice::class);
+    }
+
+    #[Computed]
+    public function canUndoCollections(): bool
+    {
+        return Gate::allows('uncollect', Invoice::class);
+    }
+
+    /**
+     * Story 0109b -- the methods the collect dialog offers; read only while that dialog is open.
+     *
+     * @return list<array{id: string, name: string, code: string, defaultType: ?OrderPaymentType}>
+     */
+    #[Computed]
+    public function collectPaymentMethods(): array
+    {
+        return app(ListCollectionPaymentMethods::class)();
     }
 
     /**
@@ -1134,8 +1240,324 @@ class Show extends Component
     }
 
     // ---------------------------------------------------------------------
+    // Invoices panel (0109b)
+    // ---------------------------------------------------------------------
+
+    /**
+     * Open the send dialog of one invoice. The id must be a row of this order's invoices that the describer
+     * says can be sent, and the actor must hold `invoices.send`; otherwise a silent no-op. A forged opener
+     * opens nothing useful and a following forged `sendInvoice()` reaches the action, which refuses and logs.
+     */
+    public function confirmSendInvoice(string $invoiceId): void
+    {
+        $this->resetErrorBag();
+
+        if (! $this->canSendInvoices || ! $this->invoiceRowAllows($invoiceId, 'canSend')) {
+            return;
+        }
+
+        $this->pendingInvoiceId = $invoiceId;
+        $this->pendingInvoiceAction = 'send';
+        $this->showInvoiceSendConfirm = true;
+    }
+
+    /**
+     * Send the pending invoice. Re-loads it scoped to this order and calls the action unconditionally (it
+     * authorizes, logs a refusal and decides original or copy); an AuthorizationException is never caught.
+     */
+    public function sendInvoice(SendInvoice $sendInvoice): void
+    {
+        $this->resetErrorBag();
+
+        $invoice = $this->pendingInvoice('send');
+
+        if ($invoice === null) {
+            return;
+        }
+
+        $this->clearPendingInvoice();
+
+        try {
+            $delivery = $sendInvoice($invoice);
+        } catch (ValidationException $exception) {
+            $this->refreshOrderState();
+            $this->toastSendRefusal($exception);
+
+            return;
+        }
+
+        $this->refreshOrderState();
+
+        Flux::toast(variant: 'success', text: __('orders.invoice_send.queued', [
+            'numbers' => $invoice->number,
+            'email' => $delivery->recipient_email,
+        ]));
+    }
+
+    /**
+     * Open the order-level send dialog, with the modes and reasons of the orders list (0109a).
+     */
+    public function confirmSendOrderInvoices(): void
+    {
+        $this->resetErrorBag();
+
+        $send = $this->invoicing['send'];
+
+        if (! $this->canSendInvoices
+            || $send['mode'] === 'none'
+            || $send['reasonKey'] !== null
+            || ($send['mode'] === 'issue_and_send' && ! $this->canCreateInvoices)) {
+            return;
+        }
+
+        $this->showOrderSendConfirm = true;
+    }
+
+    /**
+     * The order-level send: the action authorizes, checks the state, issues when needed and queues. It needs
+     * no pending id (the order is this component's own), so a forced call reaches the action and is refused
+     * and logged there.
+     */
+    public function sendOrderInvoices(SendOrderInvoices $sendOrderInvoices): void
+    {
+        $this->resetErrorBag();
+
+        $this->clearPendingInvoice();
+
+        try {
+            $deliveries = $sendOrderInvoices($this->order);
+        } catch (ValidationException $exception) {
+            $this->refreshOrderState();
+            $this->toastSendRefusal($exception);
+
+            return;
+        }
+
+        $this->refreshOrderState();
+
+        $numbers = Invoice::query()
+            ->whereIn('id', collect($deliveries)->pluck('invoice_id')->all())
+            ->orderBy('number')
+            ->pluck('number')
+            ->implode(', ');
+
+        Flux::toast(variant: 'success', text: __('orders.invoice_send.queued', [
+            'numbers' => $numbers,
+            'email' => $deliveries[0]->recipient_email ?? '',
+        ]));
+    }
+
+    /**
+     * Open the collect dialog of one invoice, preselecting the first method and its default type.
+     */
+    public function openCollectModal(string $invoiceId): void
+    {
+        $this->resetErrorBag();
+
+        if (! $this->canCollectInvoices || ! $this->invoiceRowAllows($invoiceId, 'canCollect')) {
+            return;
+        }
+
+        $first = $this->collectPaymentMethods[0] ?? null;
+
+        $this->pendingInvoiceId = $invoiceId;
+        $this->pendingInvoiceAction = 'collect';
+        $this->collectError = null;
+        $this->collectPaymentMethodId = $first['id'] ?? '';
+        $this->collectType = $first === null || $first['defaultType'] === null ? '' : $first['defaultType']->value;
+        $this->showCollectModal = true;
+    }
+
+    /**
+     * Choosing another method selects its default payment type, when it has one.
+     */
+    public function updatedCollectPaymentMethodId(): void
+    {
+        $this->resetErrorBag('collectPaymentMethodId');
+
+        if (! $this->showCollectModal) {
+            return;
+        }
+
+        $method = collect($this->collectPaymentMethods)->firstWhere('id', $this->collectPaymentMethodId);
+
+        if ($method !== null && $method['defaultType'] !== null) {
+            $this->collectType = $method['defaultType']->value;
+        }
+    }
+
+    /**
+     * Mark the pending invoice as collected. Method and type are client input: validated against the listed
+     * methods and the enum, then resolved server-side. An action refusal (`invoice`, or `payment_method` for a
+     * method deleted meanwhile) is shown inside the dialog, which stays open.
+     */
+    public function collectInvoice(CollectInvoice $collectInvoice): void
+    {
+        $this->resetErrorBag();
+
+        $invoice = $this->pendingInvoice('collect');
+
+        if ($invoice === null) {
+            return;
+        }
+
+        $this->collectError = null;
+
+        $this->validate([
+            'collectPaymentMethodId' => ['required', 'string', Rule::in(array_column($this->collectPaymentMethods, 'id'))],
+            'collectType' => ['required', 'string', Rule::enum(OrderPaymentType::class)],
+        ]);
+
+        $method = PaymentMethod::query()->findOrFail($this->collectPaymentMethodId);
+
+        try {
+            $collected = $collectInvoice($invoice, $method, OrderPaymentType::from($this->collectType));
+        } catch (ValidationException $exception) {
+            $this->collectError = $this->firstMessage($exception);
+            $this->refreshOrderState();
+
+            return;
+        }
+
+        $order = $collected->order;
+
+        $this->clearPendingInvoice();
+        $this->refreshOrderState();
+
+        Flux::toast(variant: 'success', text: __('invoices.collect.done', [
+            'debt' => $order->debt(),
+            'status' => __('orders.payment_statuses.'.$order->payment_status->value),
+        ]));
+    }
+
+    public function closeCollectModal(): void
+    {
+        $this->clearPendingInvoice();
+    }
+
+    /**
+     * Open the undo dialog of one collected invoice.
+     */
+    public function confirmUndoCollection(string $invoiceId): void
+    {
+        $this->resetErrorBag();
+
+        if (! $this->canUndoCollections || ! $this->invoiceRowAllows($invoiceId, 'canUndo')) {
+            return;
+        }
+
+        $this->pendingInvoiceId = $invoiceId;
+        $this->pendingInvoiceAction = 'undo';
+        $this->showUndoDialog = true;
+    }
+
+    /**
+     * Undo the pending invoice's collection. A refusal toasts the action's message and closes the dialog.
+     */
+    public function undoCollection(UndoInvoiceCollection $undoInvoiceCollection): void
+    {
+        $this->resetErrorBag();
+
+        $invoice = $this->pendingInvoice('undo');
+
+        if ($invoice === null) {
+            return;
+        }
+
+        $this->clearPendingInvoice();
+
+        try {
+            $undoInvoiceCollection($invoice);
+        } catch (ValidationException $exception) {
+            $this->refreshOrderState();
+            Flux::toast(variant: 'danger', text: $this->firstMessage($exception));
+
+            return;
+        }
+
+        $this->refreshOrderState();
+
+        Flux::toast(variant: 'success', text: __('invoices.undo.done'));
+    }
+
+    public function cancelUndo(): void
+    {
+        $this->clearPendingInvoice();
+    }
+
+    /**
+     * Dismiss either send dialog (one invoice or the whole order).
+     */
+    public function dismissInvoiceDialog(): void
+    {
+        $this->clearPendingInvoice();
+    }
+
+    // ---------------------------------------------------------------------
     // Internals
     // ---------------------------------------------------------------------
+
+    /**
+     * Whether the id is a row of this order's invoices and the describer's flag for it is on.
+     */
+    private function invoiceRowAllows(string $invoiceId, string $flag): bool
+    {
+        $row = collect($this->invoicing['invoices'])->firstWhere('id', $invoiceId);
+
+        return $row !== null && $row[$flag] === true;
+    }
+
+    /**
+     * The pending invoice for the given action, re-loaded scoped to this order; null (and the pending state
+     * cleared when the invoice is gone) for a writer called without a matching opener.
+     */
+    private function pendingInvoice(string $action): ?Invoice
+    {
+        if ($this->pendingInvoiceId === null || $this->pendingInvoiceAction !== $action) {
+            return null;
+        }
+
+        $invoice = Invoice::query()->whereBelongsTo($this->order)->find($this->pendingInvoiceId);
+
+        if ($invoice === null) {
+            $this->clearPendingInvoice();
+        }
+
+        return $invoice;
+    }
+
+    /**
+     * Toast a send refusal: the issued-not-queued warning, or the action's message (throttle included).
+     */
+    private function toastSendRefusal(ValidationException $exception): void
+    {
+        if (array_key_exists('delivery', $exception->errors())) {
+            Flux::toast(variant: 'warning', text: __('orders.invoice_send.issued_not_queued'));
+
+            return;
+        }
+
+        Flux::toast(variant: 'danger', text: $this->firstMessage($exception));
+    }
+
+    /**
+     * The one exit path of every invoice dialog (story 0094's precedent): forget the pending invoice, close
+     * all four dialogs and drop the collect selections.
+     */
+    private function clearPendingInvoice(): void
+    {
+        $this->pendingInvoiceId = null;
+        $this->pendingInvoiceAction = '';
+        $this->showInvoiceSendConfirm = false;
+        $this->showCollectModal = false;
+        $this->showUndoDialog = false;
+        $this->showOrderSendConfirm = false;
+        $this->collectError = null;
+        $this->collectPaymentMethodId = '';
+        $this->collectType = '';
+
+        unset($this->collectPaymentMethods);
+    }
 
     private function transitionTo(string $target, bool $confirmed, TransitionOrderStatus $transitionOrderStatus): void
     {
@@ -1226,6 +1648,13 @@ class Show extends Component
             $this->isRefundable,
             $this->canMarkPaid,
             $this->needsInvoiceToMarkAsPaid,
+            $this->invoicing,
+            $this->canViewInvoices,
+            $this->canSendInvoices,
+            $this->canCreateInvoices,
+            $this->canCollectInvoices,
+            $this->canUndoCollections,
+            $this->collectPaymentMethods,
             $this->statusOptions,
             $this->productOptions,
             $this->productCatalogTruncated,

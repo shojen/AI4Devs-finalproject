@@ -91,4 +91,60 @@ return [
             'unexpected' => 'Se produjo un error inesperado; consulta el registro de la aplicación.',
         ],
     ],
+
+    // Story 0109b: the invoices panel of the order detail and the dialogs and badges shared with Billing.
+    'panel' => [
+        'heading' => 'Facturas',
+        'figures' => [
+            'total' => 'Total del pedido',
+            'billable' => 'Facturable',
+            'net_invoiced' => 'Facturado',
+            'uninvoiced' => 'Pendiente de facturar',
+            'collected' => 'Cobrado',
+            'debt' => 'Deuda',
+        ],
+        'empty' => 'Todavía no hay facturas',
+        'legacy' => 'Pagado antes de existir la facturación',
+        'download' => 'Descargar',
+        'send' => 'Enviar',
+        'resend' => 'Reenviar (copia)',
+        'collect' => 'Marcar como cobrada',
+        'undo' => 'Deshacer cobro',
+        'follows_corrected' => 'Sigue a la factura rectificada',
+        'columns' => [
+            'issued' => 'Emitida',
+            'total' => 'Total',
+            'remaining' => 'Restante',
+            'corrects' => 'Rectifica',
+        ],
+    ],
+
+    'badges' => [
+        'standard' => 'Factura',
+        'corrective' => 'Rectificativa',
+        'collected' => 'Cobrada',
+        'not_collected' => 'No cobrada',
+        'voided' => 'Anulada',
+        'queued' => 'En cola :age',
+        'sent' => 'Enviada',
+        'failed' => 'Fallida',
+        'copy' => 'Copia',
+    ],
+
+    'collect' => [
+        'title' => 'Marcar la factura :number como cobrada',
+        'method' => 'Método de pago',
+        'type' => 'Tipo de pago',
+        'confirm' => 'Marcar como cobrada',
+        'dismiss' => 'Cancelar',
+        'done' => 'Factura cobrada. Deuda del pedido: :debt (:status).',
+    ],
+
+    'undo' => [
+        'title' => '¿Deshacer el cobro de :number?',
+        'warning' => 'La factura pasa a no cobrada y se recalcula el estado de pago del pedido.',
+        'confirm' => 'Deshacer cobro',
+        'dismiss' => 'Mantener',
+        'done' => 'Cobro deshecho.',
+    ],
 ];

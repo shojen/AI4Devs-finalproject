@@ -31,6 +31,7 @@
     $hasTaxBasis = $basis['regionName'] !== null || $basis['rate'] !== null;
     $canEditLines = $this->canEditLineItems;
     $notAllowed = __('orders.detail.action_not_allowed');
+    $orderDebt = $order->debt();
 @endphp
 <div class="w-full space-y-8">
     <x-slot:heading>{{ $order->order_number }}</x-slot:heading>
@@ -71,6 +72,10 @@
             >
                 {{ __('orders.payment_statuses.'.$order->payment_status->value) }}
             </flux:badge>
+
+            @if ($orderDebt !== '0.00')
+                <flux:text class="text-amber-700! dark:text-amber-400!" data-test="order-debt">{{ __('orders.debt') }}: <x-money :amount="$orderDebt" /></flux:text>
+            @endif
 
             <flux:text>{{ __('orders.detail.placed_at', ['date' => $order->created_at?->format('d/m/Y H:i') ?? '']) }}</flux:text>
 
@@ -418,6 +423,226 @@
         </div>
     </div>
 
+    {{-- 6. Invoices panel (story 0109b, FD-4): only for invoices.view. One responsive markup per row (a card
+         below md, a grid row from md up), so every row hook exists once in the DOM. Every enabled/disabled
+         decision and reason comes from `invoicing` (FD-6); recipient e-mails live only in the send dialogs. --}}
+    @if ($this->canViewInvoices)
+        <?php
+            $invoicing = $this->invoicing;
+            $figures = $invoicing['figures'];
+            $send = $invoicing['send'];
+            $invoiceRows = $invoicing['invoices'];
+            $maxAttachments = config('invoicing.delivery.max_attachments');
+            $orderSendBlockedKey = $send['reasonKey'] ?? ($send['mode'] === 'none' ? 'invoices.errors.nothing_to_send' : null);
+            $orderSendNeedsCreate = $send['mode'] === 'issue_and_send' && ! $this->canCreateInvoices;
+            $orderSendLabel = __('orders.invoice_send.'.($send['mode'] === 'none' ? 'send' : $send['mode']));
+            $orderSendIcon = match ($send['mode']) {
+                'issue_and_send' => 'document-plus',
+                'resend' => 'arrow-path',
+                default => 'paper-airplane',
+            };
+        ?>
+
+        <div data-test="invoices-section" class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <flux:heading size="lg">{{ __('invoices.panel.heading') }}</flux:heading>
+
+                @if ($this->canSendInvoices)
+                    @if ($orderSendBlockedKey !== null || $orderSendNeedsCreate)
+                        <flux:tooltip :content="$orderSendBlockedKey === null ? __('orders.invoice_send.needs_create') : __($orderSendBlockedKey, ['max' => $maxAttachments])" class="cursor-not-allowed!">
+                            <flux:button size="sm" variant="outline" :icon="$orderSendIcon" disabled data-test="send-order-invoices">
+                                {{ $orderSendLabel }}
+                            </flux:button>
+                        </flux:tooltip>
+                    @else
+                        <flux:button
+                            size="sm"
+                            variant="outline"
+                            :icon="$orderSendIcon"
+                            wire:click="confirmSendOrderInvoices"
+                            class="cursor-pointer!"
+                            data-test="send-order-invoices"
+                        >
+                            {{ $orderSendLabel }}
+                        </flux:button>
+                    @endif
+                @endif
+            </div>
+
+            <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-test="invoice-figures">
+                @foreach ([
+                    'total' => 'total',
+                    'billable' => 'billable',
+                    'net-invoiced' => 'netInvoiced',
+                    'uninvoiced' => 'uninvoiced',
+                    'collected' => 'collected',
+                    'debt' => 'debt',
+                ] as $figureHook => $figureKey)
+                    <div class="rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                        <dt class="text-sm text-zinc-600 dark:text-zinc-400">{{ __('invoices.panel.figures.'.str_replace('-', '_', $figureHook)) }}</dt>
+                        <dd class="font-medium"><x-money :amount="$figures[$figureKey]" data-test="invoice-figure-{{ $figureHook }}" /></dd>
+                    </div>
+                @endforeach
+            </dl>
+
+            @if ($invoiceRows === [])
+                <div class="rounded-lg border border-zinc-200 p-6 text-center dark:border-zinc-700">
+                    <flux:text data-test="invoices-empty">{{ $figures['isLegacy'] ? __('invoices.panel.legacy') : __('invoices.panel.empty') }}</flux:text>
+                </div>
+            @else
+                <div class="space-y-3">
+                    @foreach ($invoiceRows as $row)
+                        <?php
+                            $isCorrective = $row['type'] === \App\Enums\InvoiceType::Corrective;
+                            $delivery = $row['lastDelivery'];
+                            $resends = $delivery !== null && $delivery['status'] !== \App\Enums\InvoiceDeliveryStatus::Failed;
+                            $rowSendLabel = __($resends ? 'invoices.panel.resend' : 'invoices.panel.send');
+                            $corrected = $isCorrective ? collect($invoiceRows)->firstWhere('number', $row['correctsNumber']) : null;
+                            $negative = str_starts_with($row['total'], '-');
+                            $idArgument = \Illuminate\Support\Js::from($row['id']);
+                        ?>
+
+                        <div data-test="invoice-row-{{ $row['id'] }}" class="grid gap-3 rounded-lg border border-zinc-200 p-4 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_minmax(0,1.4fr)] md:items-start dark:border-zinc-700">
+                            <div class="space-y-1">
+                                <div class="font-mono font-medium break-all">{{ $row['number'] }}</div>
+                                <div class="flex flex-wrap items-center gap-1">
+                                    <x-invoice.type-badge :type="$row['type']" />
+                                    <x-invoice.state-badge :state="$row['state']" />
+                                </div>
+                                @if ($isCorrective && $row['correctsNumber'] !== null)
+                                    <flux:text size="sm">{{ __('invoices.panel.columns.corrects') }} <span class="font-mono">{{ $row['correctsNumber'] }}</span></flux:text>
+                                @endif
+                            </div>
+
+                            <div>
+                                <flux:text size="sm">{{ __('invoices.panel.columns.issued') }}</flux:text>
+                                <div>{{ $row['issuedAt']->format('d/m/Y') }}</div>
+                            </div>
+
+                            <div class="space-y-1">
+                                <div>
+                                    <flux:text size="sm">{{ __('invoices.panel.columns.total') }}</flux:text>
+                                    <x-money :amount="$row['total']" class="font-medium {{ $negative ? 'text-red-600 dark:text-red-400' : '' }}" />
+                                </div>
+                                @if (! $isCorrective && $row['remaining'] !== $row['total'])
+                                    <div>
+                                        <flux:text size="sm">{{ __('invoices.panel.columns.remaining') }}</flux:text>
+                                        <x-money :amount="$row['remaining']" />
+                                    </div>
+                                @endif
+                            </div>
+
+                            <div class="space-y-1">
+                                @if ($isCorrective)
+                                    <x-invoice.collection-badge :collected="(bool) ($corrected['collected'] ?? false)" :derived="true" />
+                                    <flux:text size="sm">{{ __('invoices.panel.follows_corrected') }}</flux:text>
+                                @else
+                                    <x-invoice.collection-badge :collected="$row['collected']" />
+                                    @if ($row['collected'])
+                                        <flux:text size="sm">
+                                            {{ $row['collectedAt']?->format('d/m/Y') }}
+                                            @if ($row['collectionMethodName'] !== null)
+                                                · {{ $row['collectionMethodName'] }}
+                                            @endif
+                                            @if ($row['collectionType'] !== null)
+                                                · {{ $row['collectionType']->label() }}
+                                            @endif
+                                        </flux:text>
+                                    @endif
+                                @endif
+                            </div>
+
+                            <div>
+                                <x-invoice.delivery-badge
+                                    :status="$delivery['status'] ?? null"
+                                    :is-copy="$delivery['isCopy'] ?? false"
+                                    :failure-reason="$delivery['failureReason'] ?? null"
+                                    :at="$delivery['at'] ?? null"
+                                />
+                            </div>
+
+                            <div class="flex flex-wrap gap-2 md:col-span-full">
+                                <flux:button
+                                    size="sm"
+                                    variant="ghost"
+                                    icon="arrow-down-tray"
+                                    :href="route('invoices.download', $row['id'])"
+                                    target="_blank"
+                                    data-test="download-invoice-{{ $row['id'] }}"
+                                >
+                                    {{ __('invoices.panel.download') }}
+                                </flux:button>
+
+                                @if ($this->canSendInvoices)
+                                    @if ($row['canSend'])
+                                        <flux:button
+                                            size="sm"
+                                            variant="ghost"
+                                            icon="paper-airplane"
+                                            wire:click="confirmSendInvoice({{ $idArgument }})"
+                                            class="cursor-pointer!"
+                                            data-test="send-invoice-{{ $row['id'] }}"
+                                        >
+                                            {{ $rowSendLabel }}
+                                        </flux:button>
+                                    @else
+                                        <flux:tooltip :content="__($row['sendReasonKey'] ?? 'orders.detail.action_not_allowed', ['max' => $maxAttachments])" class="cursor-not-allowed!">
+                                            <flux:button size="sm" variant="ghost" icon="paper-airplane" disabled data-test="send-invoice-{{ $row['id'] }}">
+                                                {{ $rowSendLabel }}
+                                            </flux:button>
+                                        </flux:tooltip>
+                                    @endif
+                                @endif
+
+                                @if ($this->canCollectInvoices)
+                                    @if ($row['canCollect'])
+                                        <flux:button
+                                            size="sm"
+                                            variant="ghost"
+                                            icon="banknotes"
+                                            wire:click="openCollectModal({{ $idArgument }})"
+                                            class="cursor-pointer!"
+                                            data-test="collect-invoice-{{ $row['id'] }}"
+                                        >
+                                            {{ __('invoices.panel.collect') }}
+                                        </flux:button>
+                                    @else
+                                        <flux:tooltip :content="__($row['collectReasonKey'] ?? 'orders.detail.action_not_allowed')" class="cursor-not-allowed!">
+                                            <flux:button size="sm" variant="ghost" icon="banknotes" disabled data-test="collect-invoice-{{ $row['id'] }}">
+                                                {{ __('invoices.panel.collect') }}
+                                            </flux:button>
+                                        </flux:tooltip>
+                                    @endif
+                                @endif
+
+                                @if ($this->canUndoCollections)
+                                    @if ($row['canUndo'])
+                                        <flux:button
+                                            size="sm"
+                                            variant="ghost"
+                                            icon="arrow-uturn-left"
+                                            wire:click="confirmUndoCollection({{ $idArgument }})"
+                                            class="cursor-pointer!"
+                                            data-test="undo-invoice-{{ $row['id'] }}"
+                                        >
+                                            {{ __('invoices.panel.undo') }}
+                                        </flux:button>
+                                    @else
+                                        <flux:tooltip :content="__($row['undoReasonKey'] ?? 'orders.detail.action_not_allowed')" class="cursor-not-allowed!">
+                                            <flux:button size="sm" variant="ghost" icon="arrow-uturn-left" disabled data-test="undo-invoice-{{ $row['id'] }}">
+                                                {{ __('invoices.panel.undo') }}
+                                            </flux:button>
+                                        </flux:tooltip>
+                                    @endif
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    @endif
+
     {{-- Dialogs. Both use the shared anonymous confirm-dialog (D-2) -- and NEITHER guards a
          line-item action: 0048's hard block has no confirmation path around it. --}}
     <x-confirm-dialog
@@ -598,4 +823,90 @@
             </div>
         @endif
     </flux:modal>
+
+    {{-- Story 0109b: the invoice dialogs, rendered once and only for invoices.view. The two send dialogs are
+         own markup (as the list's, 0109a) with fixed hooks; the collect and undo dialogs are the shared
+         components. Recipient e-mails appear here only: opening a send dialog needs invoices.send. --}}
+    @if ($this->canViewInvoices)
+        <?php
+            $dialogInvoicing = $this->invoicing;
+            $dialogRow = $pendingInvoiceId === null ? null : collect($dialogInvoicing['invoices'])->firstWhere('id', $pendingInvoiceId);
+            $dialogSend = $dialogInvoicing['send'];
+            $dialogEmail = $this->canSendInvoices ? (string) $dialogSend['recipientEmail'] : '';
+            $dialogResends = $dialogRow !== null && $dialogRow['lastDelivery'] !== null && $dialogRow['lastDelivery']['status'] !== \App\Enums\InvoiceDeliveryStatus::Failed;
+        ?>
+
+        <flux:modal name="send-invoice-modal" class="max-w-md md:min-w-md" wire:model="showInvoiceSendConfirm" @close="dismissInvoiceDialog">
+            @if ($showInvoiceSendConfirm && $this->canSendInvoices && $dialogRow !== null)
+                <div class="space-y-6" data-test="send-invoice-dialog">
+                    <div class="space-y-2">
+                        <flux:heading size="lg">{{ $dialogRow['number'] }}</flux:heading>
+                        <flux:text>{{ __($dialogResends ? 'orders.invoice_send.dialog_copy' : 'orders.invoice_send.dialog_original', ['email' => $dialogEmail]) }}</flux:text>
+                    </div>
+
+                    <div class="flex gap-3 justify-end">
+                        <flux:button variant="outline" wire:click="dismissInvoiceDialog" data-test="send-invoice-dismiss">
+                            {{ __('orders.invoice_send.dialog_dismiss') }}
+                        </flux:button>
+                        <flux:button
+                            variant="primary"
+                            wire:click="sendInvoice"
+                            wire:loading.attr="disabled"
+                            wire:target="sendInvoice"
+                            data-test="send-invoice-confirm"
+                        >
+                            {{ __($dialogResends ? 'invoices.panel.resend' : 'invoices.panel.send') }}
+                        </flux:button>
+                    </div>
+                </div>
+            @endif
+        </flux:modal>
+
+        <flux:modal name="order-send-modal" class="max-w-md md:min-w-md" wire:model="showOrderSendConfirm" @close="dismissInvoiceDialog">
+            @if ($showOrderSendConfirm && $this->canSendInvoices)
+                <div class="space-y-6" data-test="order-send-dialog">
+                    <div class="space-y-2">
+                        <flux:heading size="lg">{{ __('orders.invoice_send.dialog_title', ['number' => $order->order_number]) }}</flux:heading>
+                        <flux:text>
+                            @if ($dialogSend['mode'] === 'issue_and_send')
+                                {{ __('orders.invoice_send.dialog_issue', ['amount' => '€ '.$dialogInvoicing['figures']['uninvoiced'], 'email' => $dialogEmail]) }}
+                            @elseif ($dialogSend['mode'] === 'resend')
+                                {{ __('orders.invoice_send.dialog_copy', ['email' => $dialogEmail]) }}
+                            @else
+                                {{ __('orders.invoice_send.dialog_original', ['email' => $dialogEmail]) }}
+                            @endif
+                        </flux:text>
+                        @if ($dialogSend['attachmentCount'] > 1)
+                            <flux:text>{{ __('orders.invoice_send.dialog_count', ['count' => $dialogSend['attachmentCount']]) }}</flux:text>
+                        @endif
+                    </div>
+
+                    <div class="flex gap-3 justify-end">
+                        <flux:button variant="outline" wire:click="dismissInvoiceDialog" data-test="order-send-dismiss">
+                            {{ __('orders.invoice_send.dialog_dismiss') }}
+                        </flux:button>
+                        <flux:button
+                            variant="primary"
+                            wire:click="sendOrderInvoices"
+                            wire:loading.attr="disabled"
+                            wire:target="sendOrderInvoices"
+                            data-test="order-send-confirm"
+                        >
+                            {{ $dialogSend['mode'] === 'issue_and_send' ? __('orders.invoice_send.issue_and_send') : ($dialogSend['mode'] === 'resend' ? __('orders.invoice_send.resend') : __('orders.invoice_send.send')) }}
+                        </flux:button>
+                    </div>
+                </div>
+            @endif
+        </flux:modal>
+
+        <x-invoice.collect-dialog
+            :show="$showCollectModal"
+            :invoice-number="$dialogRow['number'] ?? ''"
+            :methods="$showCollectModal ? $this->collectPaymentMethods : []"
+            :types="\App\Enums\OrderPaymentType::cases()"
+            :error="$collectError"
+        />
+
+        <x-invoice.undo-collection-dialog :show="$showUndoDialog" :invoice-number="$dialogRow['number'] ?? ''" />
+    @endif
 </div>
