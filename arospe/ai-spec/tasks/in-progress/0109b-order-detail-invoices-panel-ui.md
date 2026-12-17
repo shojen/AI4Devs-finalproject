@@ -355,52 +355,52 @@ Feature: Invoices panel on the order detail
 Real seeder, `Notification::fake()`, `Pdf::fake()`, `Log::spy()`, factories.
 
 Component level
-- [ ] T-1 Invoiced order: `invoices-section` lists number, type badge, date, total, remaining,
+- [x] T-1 Invoiced order: `invoices-section` lists number, type badge, date, total, remaining,
   collection, last delivery; figures exactly equal `invoicing.figures`; a corrective shows a
   negative total and the corrected number.
-- [ ] T-2 Without `invoices.view`: no `invoices-section`, no invoice number anywhere in the HTML;
+- [x] T-2 Without `invoices.view`: no `invoices-section`, no invoice number anywhere in the HTML;
   `invoicing` still drives nothing visible.
-- [ ] T-3 Legacy paid order: legacy empty state; order without invoices: "No invoices yet".
-- [ ] T-4 `PartiallyPaid` order, 600 of 1000: payment badge "Partially paid" (0106's arm) and
+- [x] T-3 Legacy paid order: legacy empty state; order without invoices: "No invoices yet".
+- [x] T-4 `PartiallyPaid` order, 600 of 1000: payment badge "Partially paid" (0106's arm) and
   `order-debt` 400.00; Paid order with debt 0.00: no debt line; orders-only viewer sees the debt.
-- [ ] T-5 Per-invoice send: original then copy; label follows the last delivery; voided standard
+- [x] T-5 Per-invoice send: original then copy; label follows the last delivery; voided standard
   invoice: send disabled with the action's reason.
-- [ ] T-6 Order-level send in the panel: same three modes as the list; attachment count from
+- [x] T-6 Order-level send in the panel: same three modes as the list; attachment count from
   `send.attachmentCount`; issued-not-queued warning; a forced send while the order is throttled
   (`ThrottleInvoiceSend`) toasts `invoices.errors.send_throttled` and sends nothing.
-- [ ] T-7 Collect: valid method/type collects, debt and status refreshed (computeds unset); forged
+- [x] T-7 Collect: valid method/type collects, debt and status refreshed (computeds unset); forged
   `collectType = 'x'` or an unknown method id: error on the property, nothing written; action
   refusal (already collected) shown in `collect-error`, dialog still open; the method deleted
   while the modal is open: `payment_method_missing` shown in `collect-error`, nothing written;
   changing the method reselects its default type.
-- [ ] T-8 Undo: reverses; refused after a refund (disabled with reason; forced call shows the
+- [x] T-8 Undo: reverses; refused after a refund (disabled with reason; forced call shows the
   action's message).
-- [ ] T-9 Each action needs its own ability: without `send` / `collect` the button is absent;
+- [x] T-9 Each action needs its own ability: without `send` / `collect` the button is absent;
   forced calls 403, logged, no change.
-- [ ] T-10 `pendingInvoiceId` pointing at another order's invoice: opener no-op; writer finds
+- [x] T-10 `pendingInvoiceId` pointing at another order's invoice: opener no-op; writer finds
   nothing; `set('pendingInvoiceId', ...)` refused (`#[Locked]`).
-- [ ] T-11 Download link targets `route('invoices.download', $id)` with `target="_blank"` and no
+- [x] T-11 Download link targets `route('invoices.download', $id)` with `target="_blank"` and no
   Livewire action.
-- [ ] T-12 `ListCollectionPaymentMethods`: every method listed with `defaultType`; refused (logged)
+- [x] T-12 `ListCollectionPaymentMethods`: every method listed with `defaultType`; refused (logged)
   without `invoices.collect`; allowed for a **non-Super-Admin** holder of `invoices.collect` (the
   class-level check must not throw). `defaultPaymentType()` maps every `PaymentMethodCode` case.
-- [ ] T-15 `InvoicePolicy`: `collect` and `uncollect` with no target (class-level) and with an
+- [x] T-15 `InvoicePolicy`: `collect` and `uncollect` with no target (class-level) and with an
   invoice, for a holder and a non-holder of `invoices.collect` who are not Super Admin; the
   instance checks of `CollectInvoice` / `UndoInvoiceCollection` are unchanged.
-- [ ] T-16 Recipient e-mails: an actor with `invoices.view` but not `invoices.send` sees no
+- [x] T-16 Recipient e-mails: an actor with `invoices.view` but not `invoices.send` sees no
   recipient e-mail anywhere in the page HTML for an invoice that has a delivery.
-- [ ] T-13 Badge components (rendered with `Blade::render`): every prop combination renders its
+- [x] T-13 Badge components (rendered with `Blade::render`): every prop combination renders its
   label; `failureReason` escaped; null delivery renders "—". Dialog components render every hook
   listed above and bind the fixed host names.
-- [ ] T-14 en/es keys with parity; no raw key rendered.
+- [x] T-14 en/es keys with parity; no raw key rendered.
 
 Browser level (bounded waits, `assertNoJavaScriptErrors`)
-- [ ] B-1 Phone viewport: stacked cards, no horizontal page scroll; download opens the PDF route.
-- [ ] B-2 Collect modal: choose method and type, confirm; the badge turns "Collected" and the
+- [x] B-1 Phone viewport: stacked cards, no horizontal page scroll; download opens the PDF route.
+- [x] B-2 Collect modal: choose method and type, confirm; the badge turns "Collected" and the
   debt drops.
-- [ ] B-3 Undo dialog: confirm; the badge turns "Not collected" and the debt grows.
-- [ ] B-4 Resend from the panel: dialog says "copy", toast shown.
-- [ ] B-5 Dark mode: badges and the debt line readable.
+- [x] B-3 Undo dialog: confirm; the badge turns "Not collected" and the debt grows.
+- [x] B-4 Resend from the panel: dialog says "copy", toast shown.
+- [x] B-5 Dark mode: badges and the debt line readable.
 
 ## Expected outcome
 Inside an order a manager sees every invoice and the order's invoice figures, downloads, sends
@@ -408,28 +408,28 @@ or resends any invoice, marks invoices collected or undoes a collection; an orde
 sees only the debt.
 
 ## Acceptance criteria
-- [ ] Recipient e-mails from `DescribeOrderInvoicing` (`send.recipientEmail`,
+- [x] Recipient e-mails from `DescribeOrderInvoicing` (`send.recipientEmail`,
   `lastDelivery.recipientEmail`) render only for actors with `invoices.send`; a test asserts their
   absence without it (0109a Phase 4 finding F-2, FD-6).
-- [ ] The panel and its figures appear only for `invoices.view` (FD-4); the debt line for every
+- [x] The panel and its figures appear only for `invoices.view` (FD-4); the debt line for every
   orders viewer when debt > 0.00 (FD-5).
-- [ ] Download, send/resend, order-level send, collect and undo work through their actions; each
+- [x] Download, send/resend, order-level send, collect and undo work through their actions; each
   is absent without its ability and disabled with the action's reason when the state blocks.
-- [ ] The collect modal lists every payment method with a default type (FD-3), and works for a
+- [x] The collect modal lists every payment method with a default type (FD-3), and works for a
   non-Super-Admin holder of `invoices.collect` (class-level `collect`/`uncollect` checks).
-- [ ] Ids are scoped to the order and locked (FD-7).
-- [ ] `ListCollectionPaymentMethods`, `defaultPaymentType()`, the four badge components and the
+- [x] Ids are scoped to the order and locked (FD-7).
+- [x] `ListCollectionPaymentMethods`, `defaultPaymentType()`, the four badge components and the
   two dialog components exist for reuse by 0110/0110a (FD-9, FD-10).
-- [ ] en/es keys with parity.
+- [x] en/es keys with parity.
 
 ## Definition of Done
-- [ ] Tests written and green
-- [ ] Code reviewed (code-reviewer)
-- [ ] No security findings (appsec-auditor) — invoice disclosure, forged ids, payment inputs
-- [ ] Documentation updated (docs-keeper): `docs/api/orders.md` (panel, new Show methods), the
+- [x] Tests written and green
+- [x] Code reviewed (code-reviewer)
+- [x] No security findings (appsec-auditor) — invoice disclosure, forged ids, payment inputs
+- [x] Documentation updated (docs-keeper): `docs/api/orders.md` (panel, new Show methods), the
   invoices API doc (`ListCollectionPaymentMethods`, badge component)
-- [ ] Acceptance criteria met
-- [ ] Pint unscoped, Larastan level 7, full suite green
+- [x] Acceptance criteria met
+- [x] Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
 - Upstream (final list): [0102](../done/0102-invoice-pdf-rendering-and-templates-backend.md),
@@ -450,11 +450,11 @@ sees only the debt.
     `invoices.view` holders.
 
 ## Technical tasks
-- [ ] Red tests: panel, actions, payment-method list, enum mapping, badges, browser.
-- [ ] `ListCollectionPaymentMethods`, `defaultPaymentType()`.
-- [ ] `Show` computeds, pending state, openers and writers, `refreshOrderState()` additions.
-- [ ] View: debt line, panel, dialogs, badge component; lang en/es.
-- [ ] Pint, Larastan, targeted then full suite; hand the docs items to docs-keeper.
+- [x] Red tests: panel, actions, payment-method list, enum mapping, badges, browser.
+- [x] `ListCollectionPaymentMethods`, `defaultPaymentType()`.
+- [x] `Show` computeds, pending state, openers and writers, `refreshOrderState()` additions.
+- [x] View: debt line, panel, dialogs, badge component; lang en/es.
+- [x] Pint, Larastan, targeted then full suite; hand the docs items to docs-keeper.
 
 ## Phase records
 - Phase 1 (Three Amigos) complete on 2026-11-15 — participants: product-owner (facilitator),
@@ -466,3 +466,7 @@ sees only the debt.
 - Phase 4 (security) on 2026-12-17 by appsec-auditor — approved — disclosure (panel behind `canViewInvoices`, `invoicing` computed never in the snapshot, recipient e-mails only in the send dialogs/toasts behind `invoices.send`, `failureReason` a fixed escaped category), forged ids (locked pending pair, row-membership openers, order-scoped re-load, unconditional logged authorize), payment inputs (`Rule::in` of the listed ids, `Rule::enum`, re-checked under lock by `CollectInvoice`), policy widening (grants nothing new), encoding (`Js::from()` ids, no `{!! !!}`) and double submit/throttle pass. Low notes applied in 2767a92c: N-1 the collect method list and `updatedCollectPaymentMethodId` also require `canCollectInvoices` (a client-opened modal no longer logs a 403; test dcd9e614, red without the fix); N-2 a method vanishing between validation and lookup shows `payment_method_missing` in the dialog instead of a 404.
 - Phase 5 (review) on 2026-12-17 by code-reviewer — rejected — one acceptance gap: the view hid each standard row's remaining amount whenever it equalled the total (`@if (! $isCorrective && remaining !== total)`), against Gherkin scenario 1 and FD-6, and T-1 passed anyway because the fixture's remaining equalled its total. Everything else passed (criteria and scenarios mapped to T-1..T-16 and B-1..B-5; conventions; `clearPendingInvoice()` single exit; seven computeds unset; locked pair; consumer-contract headers; the `ShowMarkAsPaidTest` exemption and the test-side fixes legitimate; `<?php ?>` blocks acceptable given the file's inline `@php(...)` pairing bug). Non-blocking: the corrective's collection badge reads the corrected row's `collected` in the view (better provided by `DescribeOrderInvoicing`, left for 0110 which owns the Billing rows); `invoicing.invoices` typed loosely in `Show`.
 - Phase 5 fix on 2026-12-17 by the orchestrator: 39ba1d87 renders remaining on every standard row and gives `Show::invoicing` the describer's exact row shape; c733e6a9 asserts the remaining label on every T-1 row (red without the fix) and adds a corrected-standard case (1000 with a -400 corrective shows 600.00). Phase 5 re-review pending.
+- Phase 5 (review) re-review on 2026-12-17 by code-reviewer — approved — 39ba1d87 renders remaining on every standard row and types `Show::invoicing` with the describer's exact row shape (Larastan 0, Pint clean); c733e6a9 strengthens T-1 (fails against the old view) and adds the 1000/-400 case; the corrective-badge derivation deferred to 0110 is accepted.
+- Phase 6 (docs) on 2026-12-17 by docs-keeper (99c91e35) — `docs/api/orders.md` (invoices panel and writers under `orders.show`), `docs/api/invoices.md` (shared invoice UI pieces: `ListCollectionPaymentMethods`, `defaultPaymentType()`, the four badges and two dialogs, class-level `collect`/`uncollect`, recipient-e-mail gating), `docs/architecture/authorization/overview-catalog-seeding.md` (policy signatures), `docs/README.md`, two errors-log entries (mixed `@php` forms; class-level `Gate::allows` hidden by the Super Admin bypass), epic-6 digest.
+- Full suite on the final code (unscoped, directory chunks on four databases, 2026-12-17): Orders 1570 passed; Blog 1194 passed; Invoices+Unit 1830 passed, 2 skipped, 1 failed — `DescribeOrderInvoicingReachabilityTest` (0109a D-5) found the describer's name in two badge header comments, fixed comment-only in f8dc024e and re-run green with `InvoiceComponentsTest` (25/25); every other Feature directory 4048 passed, 5 skipped; Browser 353 passed, 3 skipped (run alone); 0 failures remaining. The Orders and remaining-Feature chunks were running when f8dc024e landed; that commit only edits `{{-- --}}` comments, which Blade strips at compile, so the rendered output they verified is identical. Pint unscoped passed; Larastan level 7 (whole project) 0 errors.
+
