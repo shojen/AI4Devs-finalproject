@@ -59,9 +59,11 @@ frontend (related_task_id: 0109a, 0109b, 0107, 0108) | includes database-expert:
   refuses an empty selection, and puts the first message of any `ValidationException` into the
   `refund` error (`<flux:error name="refund" />` inside `data-test="refund-modal"`). Hooks
   `record-refund`, `refund-quantity-{itemId}`, `refund-confirm`, `refund-dismiss`.
-- Cancel flow: `canCancel` (`Gate::allows('cancel', $order)`), `confirmCancel()` /
-  `cancelOrder(CancelOrder)`; any `ValidationException` message goes to the `cancel` error
-  (`<flux:error name="cancel" />`). Hook `cancel-order`.
+- Cancel flow: `canCancel` (`Gate::allows('cancel', $order)`), `confirmCancel()` (records
+  `pendingCancelFromStatus`) / `cancelOrder(bool $adjust, CancelOrder $cancelOrder)`, which
+  refuses with `orders.stock.cancel_changed_meanwhile` unless `confirmCancel()` ran first; any
+  `ValidationException` message goes to the `cancel` error (`<flux:error name="cancel" />`).
+  Hook `cancel-order`.
 - `lineItems` rows carry `outstandingQuantity` and the unit price; `refreshOrderState()` unsets
   the memoised computeds.
 
@@ -74,19 +76,24 @@ frontend (related_task_id: 0109a, 0109b, 0107, 0108) | includes database-expert:
 - `PreviewRegeneration::__invoke(Order $order): array{liveInvoiceCount: int, voidedTotal: string,
   collected: string, billable: string, newCollectedAmount: string, newUncollectedAmount: string,
   requiresCollect: bool, blockedReasonKey: ?string}` (0108) — read-only, logged
-  `authorize('view', Invoice::class)`; same pure `PlanRegeneration` as the action, so the dialog
+  `authorize('view', app(Invoice::class))` (the same `invoices.view` permission as
+  `canViewInvoices`); same pure `PlanRegeneration` as the action, so the dialog
   shows exactly what the action does. `blockedReasonKey`: not out of date
   (`invoices.errors.not_out_of_date`), collected above billable
   (`invoices.errors.collected_exceeds_billable`), issuer data incomplete
   (`invoices.errors.issuer_incomplete`, the 0101b key; 0108 FD-7 does not name it yet).
 - `RegenerateOrderInvoices::__invoke(Order $order): Order` (0108) — requires `invoices.create`,
   plus `invoices.collect` when collected > 0.00; refusals logged with `target_type = order`;
-  state refusals are validation errors with the keys above.
-- `Order::maxRefundableAmount(): string` (0107 FD-7) — the lower of `collected_amount` and the
-  money value of the still-refundable units; `RecordRefund` enforces the same method on the locked
-  rows and refuses above it with a validation error on **`items`**, message
-  `orders.refunds.exceeds_collected` ("Refunds are limited to the amount collected so far
-  (maximum :max)"). `RecordRefund` raises the out-of-date refusal on `items` too.
+  state refusals are validation errors on the key **`invoice`** with the keys above.
+- `Order::maxRefundableAmount(): string` (0107 FD-7) — the lower of the money value of the
+  still-refundable units and, when the order has invoices, the remaining **goods base**
+  (`subtotal`, tax-exclusive, net of its correctives) of the collected live standard invoices;
+  only for a legacy order without invoices is it the lower of `collected_amount` and the units
+  value. `RecordRefund` enforces the same method on the locked rows and refuses above it with a
+  validation error on **`items`**, message `orders.refunds.exceeds_collected` ("Refunds are
+  limited to the value of the goods collected so far (maximum :max)"). `RecordRefund` raises the
+  out-of-date refusal on `items` too. Fixtures for the "400.00 collected" scenarios are pinned to
+  no tax and no shipping, so the collected invoice's base equals 400.00.
 - `Order::isRefundable()` = `Paid`, `PartiallyRefunded` or `PartiallyPaid` (0107 FD-8);
   `CancelOrder` refuses on `status` with `orders.cancellation.collected_invoices` when a live
   invoice is collected.
@@ -127,17 +134,28 @@ Methods:
   - otherwise the same button disabled with `regenerateBlockedReason` in a tooltip;
   - without `canViewInvoices`: no button, the line "Ask someone who can issue invoices to
     regenerate them."
-- Regenerate dialog `<x-confirm-dialog>` `data-test="regenerate-dialog"`, body only from
-  `regenerationPreview`: ":count invoice(s) totalling :voided are voided with corrective
-  invoices", then, when > 0, "A new invoice of :collected, already collected (carried over)" and
-  "A new invoice of :uncollected, not collected"; warning "New numbers are used; the previous
-  documents stay on record." Confirm `data-test="regenerate-confirm"` (`wire:loading.attr`,
-  `wire:target="regenerateInvoices"`), dismiss `regenerate-dismiss`.
-- Refund button: when `isRefundable` but `invoicing.refund.stateAllowed` is false, rendered
-  disabled with `__($reasonKey)` in a tooltip (instead of absent), so the callout's "blocked" is
-  visible where the manager looks.
-- Cancel button: when `invoicing.cancel.blockedReasonKey` is set, rendered disabled with that
-  reason in a tooltip (instead of the generic "not allowed").
+- Regenerate dialog: the existing `<x-confirm-dialog>`, unchanged, with
+  `:show="$showRegenerateConfirm"`, `model="showRegenerateConfirm"`, `test-prefix="regenerate"`
+  (hooks `confirm-dialog-regenerate`, `confirm-dialog-regenerate-confirm`,
+  `confirm-dialog-regenerate-dismiss`, all generated by the component, which already puts
+  `wire:loading.attr` / `wire:target` on its confirm button), `confirm-action="regenerateInvoices"`,
+  `dismiss-action="dismissRegenerate"`, heading `invoicing.regenerate_title`, confirm label
+  `invoicing.regenerate`, dismiss label `orders.lifecycle.dialog_dismiss`. Text only from
+  `regenerationPreview`, amounts formatted with `FormatInvoiceMoney` (`<x-money>` cannot go inside
+  `__()`): `body` = ":count invoice(s) totalling :voided are voided with corrective invoices";
+  the slot holds, when > 0, "A new invoice of :amount, already collected (carried over)"
+  (`data-test="regenerate-collected"`) and "A new invoice of :amount, not collected"
+  (`data-test="regenerate-uncollected"`), then the warning "New numbers are used; the previous
+  documents stay on record."
+- Refund button (precedence): not `isRefundable` -> absent (unchanged); `canRefund` false ->
+  disabled with the existing `$notAllowed` tooltip (unchanged); `canRefund` true and
+  `invoicing.refund.stateAllowed` false -> disabled with `__(invoicing.refund.reasonKey)`
+  (`invoices.errors.out_of_date`) in a tooltip, so the callout's "blocked" is visible where the
+  manager looks; otherwise enabled.
+- Cancel button (precedence): `canCancel` false -> the existing `$notAllowed` tooltip
+  (unchanged; a Shipped or Completed order is never told to "record a refund"); `canCancel` true
+  and `invoicing.cancel.blockedReasonKey` set -> disabled with that reason in a tooltip;
+  otherwise enabled.
 - Refund modal (`data-test="refund-modal"`), refund quantity inputs become
   `wire:model.live.debounce.300ms`; per line, next to the outstanding units, the unit price
   (`data-test="refund-unit-price-{itemId}"`); under the lines a block
@@ -278,10 +296,13 @@ Component level
   panel refreshed (computeds unset); not out of date: refused with a toast, nothing changes;
   without `invoices.create`: 403, logged; with collected > 0 and no `collect`: 403, logged.
 - [ ] T-5 `confirmRegenerate` forged when not allowed: no dialog.
-- [ ] T-6 Out of date: refund disabled with the reason (not absent); `openRefundModal` forced:
+- [ ] T-6 Out of date: refund disabled with the reason (not absent); without `orders.refund`:
+  the generic not-allowed tooltip instead; `openRefundModal` forced:
   no modal; send/collect/undo disabled with the same reason (0109b buttons); Mark as paid absent.
-- [ ] T-7 Cancel with a collected invoice: disabled with `orders.cancellation.collected_invoices`;
-  forced `cancelOrder`: the message in the `cancel` error, nothing changes. Out of date with
+- [ ] T-7 Cancel with a collected invoice (Pending/Processing): disabled with
+  `orders.cancellation.collected_invoices`; forced `confirmCancel()` then `cancelOrder(false)`:
+  the message in the `cancel` error, nothing changes. A Shipped order with a collected invoice:
+  the generic not-allowed tooltip, not the refund reason. Out of date with
   nothing collected: cancel enabled.
 - [ ] T-8 Refund modal on Paid, PartiallyPaid and PartiallyRefunded orders: `refund-max` equals
   `maxRefundableAmount()`; not refundable: no refund control.
@@ -352,3 +373,23 @@ the maximum and prevents an over-limit submission.
 ## Phase records
 - Phase 1 (Three Amigos) complete on 2026-11-15 — participants: product-owner (facilitator),
   frontend-expert, frontend-qa, backend-expert (contract answers). Phase 2 (INVEST) pending.
+- Phase 2 (INVEST) on 2026-12-18 by code-reviewer — rejected — INVEST holds ("Small" borderline:
+  `Show.php` is 1702 lines and gains ~6 computeds and 3 methods), but three contract errors against
+  the merged code block it: the regenerate dialog's hooks (`regenerate-dialog/-confirm/-dismiss`)
+  and hand-written `wire:loading` contradict `<x-confirm-dialog>`, which generates
+  `confirm-dialog-{testPrefix}*` hooks and needs `:show`/`model`/`confirm-action`/`dismiss-action`;
+  `cancelOrder` is `cancelOrder(bool $adjust, CancelOrder)` and refuses with
+  `cancel_changed_meanwhile` unless `confirmCancel()` ran, so T-7's forced call was wrong; and the
+  refund/cancel reason tooltips had no precedence against `canRefund`/`canCancel`, so a Shipped
+  order with a collected invoice would be told to "record a refund". Non-blocking:
+  `maxRefundableAmount()` caps by the collected invoices' goods base, not `collected_amount`;
+  `PreviewRegeneration` authorizes on `app(Invoice::class)`; `RegenerateOrderInvoices` refuses on
+  `invoice`; dialog amounts need `FormatInvoiceMoney`; all referenced reason keys exist, every new
+  key is new; 0109b renders none of this story's callout or reasons.
+- Phase 1 amendment on 2026-12-18 by the orchestrator (story text only), closing the three blocking
+  issues: the dialog uses `<x-confirm-dialog>` unchanged with `test-prefix="regenerate"` and the
+  full prop list (amounts via `FormatInvoiceMoney`, extra lines in the slot); the cancel flow and
+  T-7 use `confirmCancel()` then `cancelOrder(false)`; refund and cancel tooltips have an explicit
+  precedence (not-allowed first), with T-6/T-7 cases for it. Non-blocking notes folded into
+  "Backend contracts used" (goods-base cap and pinned no-tax/no-shipping fixtures,
+  `app(Invoice::class)`, the `invoice` error key). Phase 2 (INVEST) re-review pending.
