@@ -34,7 +34,11 @@ Binding owner decisions:
 - U-8 (owner decision, 2026-11-15): a partly collected order is "Partially paid".
 
 ## Type
-frontend (related_task_id: 0109a, 0102, 0104, 0106) | includes database-expert: no
+frontend + bounded backend (related_task_id: 0109a, 0102, 0104, 0106) | includes database-expert: no
+
+The backend part is the class owned below (`ListCollectionPaymentMethods`), one enum method and a
+nullable target on two existing policy methods; it is kept here rather than split because the
+panel is its only consumer and the change is a signature widening with no new rule.
 
 ## Ownership across the split
 - **0109b (this story):** the panel, figures, debt line, the four invoice badge components
@@ -92,13 +96,22 @@ frontend (related_task_id: 0109a, 0102, 0104, 0106) | includes database-expert: 
   code's `label()`; `defaultType = PaymentMethodCode::tryFrom($code)?->defaultPaymentType()`.
 - `App\Enums\PaymentMethodCode::defaultPaymentType(): OrderPaymentType` — `BankTransfer` ->
   `Transfer`; an exhaustive `match`, so a new case fails static analysis until mapped.
+- `App\Policies\InvoicePolicy::collect(User $actor, ?Invoice $invoice = null)` and
+  `uncollect(User $actor, ?Invoice $invoice = null)` — the target becomes optional, exactly as
+  `send(User $actor, ?Invoice $target = null)` already is (story 0104). Today both require an
+  `Invoice`, so a class-level `authorize('collect', Invoice::class)` /
+  `Gate::allows('collect', Invoice::class)` throws `ArgumentCountError` for every actor except
+  the Super Admin (whose `before()` bypass hides it). The rule is unchanged (`invoices.collect`);
+  `CollectInvoice` and `UndoInvoiceCollection` keep authorizing against the instance.
 
 ## Component changes: `App\Livewire\Orders\Show`
 Computeds (all `unset` in `refreshOrderState()`):
 - `invoicing` — `DescribeOrderInvoicing::__invoke($this->order)`, once per render (0109c reads it
   too).
-- `canViewInvoices` (`Gate::allows('viewAny', Invoice::class)`), `canSendInvoices`,
-  `canCreateInvoices`, `canCollectInvoices` (policy abilities, UI hints only).
+- `canViewInvoices` (`Gate::allows('viewAny', Invoice::class)`), `canSendInvoices` (`send`),
+  `canCreateInvoices` (`create`), `canCollectInvoices` (`collect`) and `canUndoCollections`
+  (`uncollect`, the ability `UndoInvoiceCollection` authorizes) — all class-level
+  `Gate::allows(<ability>, Invoice::class)`, UI hints only.
 - `collectPaymentMethods` — `ListCollectionPaymentMethods`, read only while the collect modal is
   open.
 
@@ -113,21 +126,25 @@ State:
   the host contract of the shared dialog components (FD-10); 0110a's `Invoices\Index` uses the
   same names.
 
-Methods (each opener verifies the id is a row of `invoicing.invoices` with the matching `can*`
+Methods (each opener and writer starts with `resetErrorBag()`, as every existing `Show` action does;
+each opener verifies the id is a row of `invoicing.invoices` with the matching `can*`
 flag and the actor's ability, else a silent no-op; each writer re-loads the invoice with
 `Invoice::query()->whereBelongsTo($this->order)->find($this->pendingInvoiceId)`, calls the
 action unconditionally, toasts or puts the `invoice` error in its modal, then clears the pending
 state through one private `clearPendingInvoice()` and calls `refreshOrderState()`):
 - `confirmSendInvoice(string $invoiceId)` / `sendInvoice(SendInvoice $sendInvoice)`;
 - `confirmSendOrderInvoices()` / `sendOrderInvoices(SendOrderInvoices $sendOrderInvoices)` —
-  same modes, dialog text and toasts as the list (0109a);
+  same modes, dialog text and toasts as the list (0109a); a send refusal (`invoice`, including
+  `invoices.errors.send_throttled` from `ThrottleInvoiceSend`) toasts the action's message and
+  closes the dialog, as the list does;
 - `openCollectModal(string $invoiceId)` — preselects the first method and its `defaultType`;
   `updatedCollectPaymentMethodId()` — selects the new method's `defaultType` when it has one;
   `collectInvoice(CollectInvoice $collectInvoice)` — validates `collectPaymentMethodId` is one of
   `collectPaymentMethods` ids and `collectType` is an `OrderPaymentType` value (errors on those
   properties), resolves `PaymentMethod::query()->findOrFail()` and `OrderPaymentType::from()`; an
-  action refusal (key `invoice`) goes to `$collectError` and the dialog stays open; success toast
-  with the new debt and payment status from the returned `order`;
+  action refusal keyed `invoice` or `payment_method` (`invoices.errors.payment_method_missing`,
+  e.g. a method deleted while the modal is open) goes to `$collectError` and the dialog stays
+  open; success toast with the new debt and payment status from the returned `order`;
 - `confirmUndoCollection(string $invoiceId)` / `undoCollection(UndoInvoiceCollection $undo)` (a
   refusal toasts the action's message and closes);
 - dismissers `closeCollectModal()`, `cancelUndo()`, `dismissInvoiceDialog()` (the two send
@@ -157,12 +174,27 @@ state through one private `clearPendingInvoice()` and calls `refreshOrderState()
     (`figures.isLegacy`) "Paid before invoicing existed".
 - Send dialogs: per invoice `data-test="send-invoice-dialog"` (number, original/copy text from
   0109a's `orders.invoice_send.dialog_original|dialog_copy`, recipient), confirm
-  `send-invoice-confirm`; order-level `data-test="order-send-dialog"` with 0109a's texts, confirm
-  `order-send-confirm`. Every confirm has `wire:loading.attr="disabled"` + `wire:target`.
-- **Shared dialog components (new, FD-10)**, rendered once on the page:
+  `send-invoice-confirm`, dismiss `send-invoice-dismiss`; order-level
+  `data-test="order-send-dialog"` with 0109a's texts and its attachment count from
+  `invoicing.send.attachmentCount` (`orders.invoice_send.dialog_count`, as the list), confirm
+  `order-send-confirm`, dismiss `order-send-dismiss` (`orders.invoice_send.dialog_dismiss`).
+  Every confirm has `wire:loading.attr="disabled"` + `wire:target`. On this page
+  `send-invoice-{id}` carries the **invoice** id; on the orders list the same hook carries the
+  order id (0109a) — the hooks are page-scoped, recorded for 0110.
+- **Recipient e-mails** (`invoicing.send.recipientEmail`, every row's
+  `lastDelivery.recipientEmail`) render only when `canSendInvoices` — in the send dialogs (which
+  only `invoices.send` holders can open) and nowhere in the rows, badges or tooltips otherwise
+  (0109a Phase 4 F-2). The delivery badge never receives the e-mail.
+- **Shared dialog components (new, FD-10)**, rendered once on the page. Both are anonymous
+  components with a consumer-contract header comment (the rule in
+  `docs/conventions/naming/livewire-components-and-views.md`, story 0071), both take the host's
+  bool as a `:show` prop (an anonymous component cannot read the host's property), and both keep
+  their data-test hooks on inner content wrapped in `@if ($show)`, never on `<flux:modal>`
+  (`confirm-dialog`'s binding markup rule):
   - `resources/views/components/invoice/collect-dialog.blade.php` —
-    `<x-invoice.collect-dialog :invoice-number :methods :types :error />`: a `flux:modal`
-    `wire:model="showCollectModal"` `@close="closeCollectModal"`, `data-test="collect-invoice-modal"`;
+    `<x-invoice.collect-dialog :show="$showCollectModal" :invoice-number :methods :types :error />`:
+    a `flux:modal` `wire:model="showCollectModal"` `@close="closeCollectModal"`, inner content
+    `data-test="collect-invoice-modal"`;
     `flux:select wire:model.live="collectPaymentMethodId"` `data-test="collect-method"` over
     `methods` (`ListCollectionPaymentMethods` rows); `flux:select wire:model="collectType"`
     `data-test="collect-type"` over `types` (`OrderPaymentType::cases()` with `label()`); field
@@ -170,10 +202,13 @@ state through one private `clearPendingInvoice()` and calls `refreshOrderState()
     submit `data-test="collect-submit"` (`wire:click="collectInvoice"`, loading-disabled), dismiss
     `data-test="collect-dismiss"` (`closeCollectModal`).
   - `resources/views/components/invoice/undo-collection-dialog.blade.php` —
-    `<x-invoice.undo-collection-dialog :invoice-number />`: `<x-confirm-dialog>` bound to
-    `showUndoDialog`, `data-test="undo-collection-dialog"`, the `undo.warning` text, confirm
-    `data-test="undo-collection-confirm"` (`undoCollection`), dismiss `undo-collection-dismiss`
-    (`cancelUndo`).
+    `<x-invoice.undo-collection-dialog :show="$showUndoDialog" :invoice-number />`: a thin wrapper
+    over `<x-confirm-dialog>` (`show` passed through, `model="showUndoDialog"`,
+    `confirm-action="undoCollection"`, `dismiss-action="cancelUndo"`,
+    `test-prefix="undo-collection"`, heading `undo.title`, body `undo.warning`), so its hooks are
+    the ones `confirm-dialog` generates: `confirm-dialog-undo-collection`,
+    `confirm-dialog-undo-collection-confirm`, `confirm-dialog-undo-collection-dismiss`.
+    `confirm-dialog` itself is not changed.
 - **Shared badge components (new, FD-9)**, each printing escaped text only:
   - `<x-invoice.type-badge :type />` — Invoice / Corrective;
   - `<x-invoice.state-badge :state />` — Live (none) / Voided; renders nothing for a corrective;
@@ -305,12 +340,14 @@ Feature: Invoices panel on the order detail
   delivery-badge, collect-dialog, undo-collection-dialog}.blade.php` (new, shared with 0110 /
   0110a).
 - `app/Actions/Invoices/ListCollectionPaymentMethods.php` (new), `app/Enums/PaymentMethodCode.php`
-  (`defaultPaymentType()`).
+  (`defaultPaymentType()`), `app/Policies/InvoicePolicy.php` (nullable target on `collect` /
+  `uncollect`).
 - `lang/{en,es}/invoices.php` (`panel`, `badges`, `collect`, `undo`), `lang/{en,es}/orders.php`
   (`debt`).
 - New `tests/Feature/Orders/{ShowInvoicesPanelTest, ShowInvoiceActionsTest}.php`,
   `tests/Feature/Invoices/ListCollectionPaymentMethodsTest.php`,
-  `tests/Unit/Enums/PaymentMethodCodeTest.php` (extend if it exists); extend
+  `tests/Unit/Enums/PaymentMethodCodeTest.php` (extend), `tests/Feature/Invoices/InvoicePolicyTest.php`
+  (extend); extend
   `tests/Feature/Orders/ShowRenderingTest.php`; browser `tests/Browser/Orders/InvoicesPanelTest.php`.
 
 ## Tests to perform
@@ -327,11 +364,14 @@ Component level
   `order-debt` 400.00; Paid order with debt 0.00: no debt line; orders-only viewer sees the debt.
 - [ ] T-5 Per-invoice send: original then copy; label follows the last delivery; voided standard
   invoice: send disabled with the action's reason.
-- [ ] T-6 Order-level send in the panel: same three modes as the list; issued-not-queued warning.
+- [ ] T-6 Order-level send in the panel: same three modes as the list; attachment count from
+  `send.attachmentCount`; issued-not-queued warning; a forced send while the order is throttled
+  (`ThrottleInvoiceSend`) toasts `invoices.errors.send_throttled` and sends nothing.
 - [ ] T-7 Collect: valid method/type collects, debt and status refreshed (computeds unset); forged
   `collectType = 'x'` or an unknown method id: error on the property, nothing written; action
-  refusal (already collected) shown in `collect-error`, dialog still open; changing the method
-  reselects its default type.
+  refusal (already collected) shown in `collect-error`, dialog still open; the method deleted
+  while the modal is open: `payment_method_missing` shown in `collect-error`, nothing written;
+  changing the method reselects its default type.
 - [ ] T-8 Undo: reverses; refused after a refund (disabled with reason; forced call shows the
   action's message).
 - [ ] T-9 Each action needs its own ability: without `send` / `collect` the button is absent;
@@ -341,7 +381,13 @@ Component level
 - [ ] T-11 Download link targets `route('invoices.download', $id)` with `target="_blank"` and no
   Livewire action.
 - [ ] T-12 `ListCollectionPaymentMethods`: every method listed with `defaultType`; refused (logged)
-  without `invoices.collect`. `defaultPaymentType()` maps every `PaymentMethodCode` case.
+  without `invoices.collect`; allowed for a **non-Super-Admin** holder of `invoices.collect` (the
+  class-level check must not throw). `defaultPaymentType()` maps every `PaymentMethodCode` case.
+- [ ] T-15 `InvoicePolicy`: `collect` and `uncollect` with no target (class-level) and with an
+  invoice, for a holder and a non-holder of `invoices.collect` who are not Super Admin; the
+  instance checks of `CollectInvoice` / `UndoInvoiceCollection` are unchanged.
+- [ ] T-16 Recipient e-mails: an actor with `invoices.view` but not `invoices.send` sees no
+  recipient e-mail anywhere in the page HTML for an invoice that has a delivery.
 - [ ] T-13 Badge components (rendered with `Blade::render`): every prop combination renders its
   label; `failureReason` escaped; null delivery renders "—". Dialog components render every hook
   listed above and bind the fixed host names.
@@ -368,7 +414,8 @@ sees only the debt.
   orders viewer when debt > 0.00 (FD-5).
 - [ ] Download, send/resend, order-level send, collect and undo work through their actions; each
   is absent without its ability and disabled with the action's reason when the state blocks.
-- [ ] The collect modal lists every payment method with a default type (FD-3).
+- [ ] The collect modal lists every payment method with a default type (FD-3), and works for a
+  non-Super-Admin holder of `invoices.collect` (class-level `collect`/`uncollect` checks).
 - [ ] Ids are scoped to the order and locked (FD-7).
 - [ ] `ListCollectionPaymentMethods`, `defaultPaymentType()`, the four badge components and the
   two dialog components exist for reuse by 0110/0110a (FD-9, FD-10).
@@ -411,3 +458,5 @@ sees only the debt.
 ## Phase records
 - Phase 1 (Three Amigos) complete on 2026-11-15 — participants: product-owner (facilitator),
   frontend-expert, frontend-qa, backend-expert (contract answers). Phase 2 (INVEST) pending.
+- Phase 2 (INVEST) on 2026-12-17 by code-reviewer — rejected — INVEST holds ("Small" borderline: `Show.php` is 1263 lines, so the single `clearPendingInvoice()` grouping is mandatory), but two contract errors against the merged code block it: `InvoicePolicy::collect`/`uncollect` require an `Invoice` (`app/Policies/InvoicePolicy.php:58,66`), so the story's class-level `authorize('collect', Invoice::class)` (in `ListCollectionPaymentMethods` and `canCollectInvoices`) throws `ArgumentCountError` for every non-Super-Admin; and the undo dialog's hooks (`undo-collection-*`) and prop list contradict `<x-confirm-dialog>`, which generates `confirm-dialog-{testPrefix}*` hooks and needs a `show` prop an anonymous component cannot read from its host. Non-blocking: `CollectInvoice` also refuses on `payment_method`; `send.attachmentCount` omitted; no throttled-send test; no per-invoice dismiss hook; error-bag reset; consumer-contract header comments; explicit recipient-e-mail gating.
+- Phase 1 amendment on 2026-12-17 by the orchestrator (story text only), closing both blocking issues: `InvoicePolicy::collect`/`uncollect` take an optional target as `send` does (file list, T-12, T-15), with `canUndoCollections` reading `uncollect`; both dialog components take `:show`, keep hooks inside `@if ($show)`, and the undo dialog wraps `<x-confirm-dialog>` with `test-prefix="undo-collection"` (hooks `confirm-dialog-undo-collection*`), `confirm-dialog` unchanged. Non-blocking notes folded in (`payment_method` refusal to `collectError`, `send.attachmentCount`, throttled forced send in T-6, `send-invoice-dismiss`/`order-send-dismiss`, `resetErrorBag()`, header comments, recipient-e-mail gating and T-16). Type is now "frontend + bounded backend". Phase 2 (INVEST) re-review pending.
