@@ -28,6 +28,7 @@ return [
         'undo_has_refund' => 'No se puede deshacer el cobro porque el pedido tiene un reembolso.',
         'payment_method_missing' => 'El método de pago no existe.',
         'issued_but_not_queued' => 'La factura se emitió pero el correo no se pudo encolar. Envía la factura manualmente.',
+        'send_throttled' => 'Demasiados envíos para este pedido. Inténtalo más tarde.',
     ],
 
     'mail' => [

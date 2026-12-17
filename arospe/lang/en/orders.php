@@ -111,6 +111,21 @@ return [
         'collected_invoices' => 'This order has collected invoices. Record a refund of the collected amount, or undo the collection if it was recorded by mistake.',
     ],
 
+    // Story 0109a -- the invoice send button and confirmation dialog on the orders list.
+    'invoice_send' => [
+        'issue_and_send' => 'Issue and send',
+        'send' => 'Send invoice',
+        'resend' => 'Resend (copy)',
+        'needs_create' => 'You also need permission to issue invoices',
+        'dialog_title' => 'Send the invoice of order :number?',
+        'dialog_original' => 'The customer receives the invoice at :email.',
+        'dialog_copy' => 'The customer receives a copy at :email.',
+        'dialog_issue' => 'An invoice for :amount is issued (it takes the next number) and sent to :email.',
+        'dialog_count' => ':count invoices in one e-mail',
+        'queued' => 'Invoice :numbers queued for sending to :email.',
+        'issued_not_queued' => 'The invoice was issued but could not be queued. Send it from the order.',
+    ],
+
     // Story 0084 -- App\Actions\Orders\MarkOrderAsPaid's two state refusals.
     'payment' => [
         'already_paid' => 'This order has already been paid.',

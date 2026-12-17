@@ -28,6 +28,7 @@ return [
         'undo_has_refund' => 'The collection cannot be undone because the order has a refund.',
         'payment_method_missing' => 'The payment method does not exist.',
         'issued_but_not_queued' => 'The invoice was issued but the e-mail could not be queued. Send the invoice manually.',
+        'send_throttled' => 'Too many sends for this order. Try again later.',
     ],
 
     'mail' => [

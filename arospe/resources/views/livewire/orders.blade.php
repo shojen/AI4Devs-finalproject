@@ -7,7 +7,7 @@
  * Its sibling Orders\Show resolves NESTED (orders/show.blade.php): the two live at different
  * depths, which is expected rather than a mistake.
  *
- * One write (story 0085): a per-row "Mark as paid" button, shown only when the row's server-built
+ * Two writes (stories 0085, 0109a: the send-invoice button and dialog follow the same pattern): a per-row "Mark as paid" button, shown only when the row's server-built
  * `canMarkPaid` is true (hidden, never disabled), and one page-level confirm dialog. Everything else is
  * read-only: seven columns, an explicit empty state and NO create control (D-13 -- an order-creation
  * form is a materially larger surface, backlogged). The needs-attention marker is an inline icon
@@ -100,7 +100,7 @@
                             <flux:table.cell>{{ $order['createdAt'] }}</flux:table.cell>
 
                             <flux:table.cell>
-                                <div class="flex items-center gap-2 whitespace-nowrap">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <flux:button
                                         variant="ghost"
                                         size="sm"
@@ -124,6 +124,50 @@
                                             {{ __('orders.payment.action') }}
                                             <span class="sr-only">{{ $order['orderNumber'] }}</span>
                                         </flux:button>
+                                    @endif
+
+                                    @if ($this->canSendInvoices)
+                                        @php
+                                            $sendMode = $order['invoiceSend']['mode'];
+                                            $sendReason = $order['invoiceSend']['reasonKey'];
+                                            $sendBlockedKey = $sendReason ?? ($sendMode === 'none' ? 'invoices.errors.nothing_to_send' : null);
+                                            $needsCreate = $sendMode === 'issue_and_send' && ! $this->canCreateInvoices;
+                                            $sendLabel = __('orders.invoice_send.'.($sendMode === 'none' ? 'send' : $sendMode));
+                                            $sendIcon = match ($sendMode) {
+                                                'issue_and_send' => 'document-plus',
+                                                'resend' => 'arrow-path',
+                                                default => 'paper-airplane',
+                                            };
+                                        @endphp
+
+                                        @if ($sendBlockedKey !== null || $needsCreate)
+                                            <flux:tooltip :content="$sendBlockedKey === null ? __('orders.invoice_send.needs_create') : __($sendBlockedKey, ['max' => config('invoicing.delivery.max_attachments')])">
+                                                <span class="inline-flex">
+                                                    <flux:button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        :icon="$sendIcon"
+                                                        disabled
+                                                        data-test="send-invoice-{{ $order['id'] }}"
+                                                    >
+                                                        {{ $sendLabel }}
+                                                        <span class="sr-only">{{ $order['orderNumber'] }}</span>
+                                                    </flux:button>
+                                                </span>
+                                            </flux:tooltip>
+                                        @else
+                                            <flux:button
+                                                variant="ghost"
+                                                size="sm"
+                                                :icon="$sendIcon"
+                                                data-test="send-invoice-{{ $order['id'] }}"
+                                                wire:click="confirmSendInvoices('{{ $order['id'] }}')"
+                                                class="cursor-pointer!"
+                                            >
+                                                {{ $sendLabel }}
+                                                <span class="sr-only">{{ $order['orderNumber'] }}</span>
+                                            </flux:button>
+                                        @endif
                                     @endif
                                 </div>
                             </flux:table.cell>
@@ -161,4 +205,45 @@
             @endif
         @endif
     </x-confirm-dialog>
+
+    {{-- Story 0109a: the send-invoice dialog. Own markup (not <x-confirm-dialog>) because the browser
+         hooks are fixed as send-invoice-dialog / -confirm / -dismiss. Same two Flux rules: the inner
+         content sits in @if so only one dismiss control exists, and the hooks are on that inner content. --}}
+    <flux:modal name="send-invoice-modal" class="max-w-md md:min-w-md" wire:model="showSendConfirm" @close="dismissSendInvoices">
+        @if ($showSendConfirm && $this->confirmingSendRow)
+            @php($sendRow = $this->confirmingSendRow)
+            <div class="space-y-6" data-test="send-invoice-dialog">
+                <div class="space-y-2">
+                    <flux:heading size="lg">{{ __('orders.invoice_send.dialog_title', ['number' => $sendRow['orderNumber']]) }}</flux:heading>
+                    <flux:text>
+                        @if ($sendRow['invoiceSend']['mode'] === 'issue_and_send')
+                            {{ __('orders.invoice_send.dialog_issue', ['amount' => '€ '.$sendRow['issueAmount'], 'email' => $sendRow['recipientEmail']]) }}
+                        @elseif ($sendRow['invoiceSend']['mode'] === 'resend')
+                            {{ __('orders.invoice_send.dialog_copy', ['email' => $sendRow['recipientEmail']]) }}
+                        @else
+                            {{ __('orders.invoice_send.dialog_original', ['email' => $sendRow['recipientEmail']]) }}
+                        @endif
+                    </flux:text>
+                    @if ($sendRow['attachmentCount'] > 1)
+                        <flux:text>{{ __('orders.invoice_send.dialog_count', ['count' => $sendRow['attachmentCount']]) }}</flux:text>
+                    @endif
+                </div>
+
+                <div class="flex gap-3 justify-end">
+                    <flux:button variant="outline" wire:click="dismissSendInvoices" data-test="send-invoice-dismiss">
+                        {{ __('orders.payment.dialog_dismiss') }}
+                    </flux:button>
+                    <flux:button
+                        variant="primary"
+                        wire:click="sendInvoices"
+                        wire:loading.attr="disabled"
+                        wire:target="sendInvoices"
+                        data-test="send-invoice-confirm"
+                    >
+                        {{ $sendRow['invoiceSend']['mode'] === 'issue_and_send' ? __('orders.invoice_send.issue_and_send') : ($sendRow['invoiceSend']['mode'] === 'resend' ? __('orders.invoice_send.resend') : __('orders.invoice_send.send')) }}
+                    </flux:button>
+                </div>
+            </div>
+        @endif
+    </flux:modal>
 </div>
