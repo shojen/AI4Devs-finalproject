@@ -19,6 +19,7 @@ use App\Actions\Orders\CancelOrder;
 use App\Actions\Orders\MarkOrderAsPaid;
 use App\Actions\Orders\RecordRefund;
 use App\Enums\OrderPaymentType;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\Invoices\Collecting;
 use Tests\Support\Invoices\Correcting;
 use Tests\Support\Invoices\Describing;
@@ -44,6 +45,28 @@ it('describes the order send exactly as SendOrderInvoices refuses it', function 
         ->and($batch['reasonKey'])->toBe($expected)
         ->and($batch['mode'])->toBe($single['mode']);
 })->with(fn () => Describing::statesFor('sendOrder'));
+
+it('counts the attachments of the order send exactly as SendOrderInvoices sends them', function (string $state) {
+    $built = Describing::scenario($state);
+    $order = $built['order'];
+
+    $described = app(DescribeOrderInvoicing::class)($order->fresh())['send']['attachmentCount'];
+
+    DB::beginTransaction();
+
+    try {
+        $sent = count(app(SendOrderInvoices::class)($order->fresh()));
+    } finally {
+        DB::rollBack();
+    }
+
+    Describing::restoreHits($state, $order);
+
+    expect($described)->toBe($sent);
+})->with(fn () => array_filter(
+    Describing::statesFor('sendOrder'),
+    fn (array $row): bool => Describing::expected($row[0], 'sendOrder') === null,
+));
 
 it('describes the invoice send exactly as SendInvoice refuses it', function (string $state) {
     $built = Describing::scenario($state);

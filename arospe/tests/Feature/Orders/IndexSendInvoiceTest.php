@@ -554,7 +554,7 @@ test('the recipient e-mail is neither component state nor part of any log line (
 });
 
 test('the invoice_send lang keys exist in English and Spanish with the same set, and no raw key is rendered (T-15)', function () {
-    $keys = ['issue_and_send', 'send', 'resend', 'needs_create', 'dialog_title', 'dialog_original', 'dialog_copy', 'dialog_issue', 'dialog_count', 'queued', 'issued_not_queued'];
+    $keys = ['issue_and_send', 'send', 'resend', 'needs_create', 'dialog_title', 'dialog_original', 'dialog_copy', 'dialog_issue', 'dialog_count', 'queued', 'issued_not_queued', 'dialog_dismiss'];
     $missing = [];
 
     foreach (['en', 'es'] as $locale) {

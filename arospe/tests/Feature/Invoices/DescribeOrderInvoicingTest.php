@@ -73,7 +73,7 @@ it('returns the documented sections and keys, each of the documented type', func
 
     expect(array_keys($described))->toBe(['figures', 'send', 'regenerate', 'markPaid', 'refund', 'cancel', 'invoices'])
         ->and(array_keys($described['figures']))->toBe(['total', 'billable', 'netInvoiced', 'uninvoiced', 'collected', 'debt', 'isLegacy'])
-        ->and(array_keys($described['send']))->toBe(['mode', 'reasonKey', 'recipientUsable', 'recipientEmail'])
+        ->and(array_keys($described['send']))->toBe(['mode', 'reasonKey', 'recipientUsable', 'recipientEmail', 'attachmentCount'])
         ->and(array_keys($described['regenerate']))->toBe(['available', 'reasonKey'])
         ->and(array_keys($described['markPaid']))->toBe(['available', 'reasonKey'])
         ->and(array_keys($described['refund']))->toBe(['stateAllowed', 'reasonKey'])

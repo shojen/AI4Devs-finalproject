@@ -71,7 +71,7 @@ it('gives, slice by slice, what __invoke gives for each order and invoice', func
     foreach ($orders as $order) {
         $single = $describer(Order::query()->findOrFail($order->id));
 
-        expect($batch[$order->id]['send'])->toBe(Arr::except($single['send'], 'recipientEmail'))
+        expect($batch[$order->id]['send'])->toBe(Arr::except($single['send'], ['recipientEmail', 'attachmentCount']))
             ->and($batch[$order->id]['markPaid'])->toBe($single['markPaid']);
 
         foreach ($single['invoices'] as $row) {
