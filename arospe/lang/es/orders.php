@@ -78,6 +78,22 @@ return [
         'collected_invoices' => 'Este pedido tiene facturas cobradas. Registra un reembolso del importe cobrado o deshaz el cobro si se registró por error.',
     ],
 
+    // Story 0109a -- the invoice send button and confirmation dialog on the orders list.
+    'invoice_send' => [
+        'issue_and_send' => 'Emitir y enviar',
+        'send' => 'Enviar factura',
+        'resend' => 'Reenviar (copia)',
+        'needs_create' => 'También necesitas permiso para emitir facturas',
+        'dialog_title' => '¿Enviar la factura del pedido :number?',
+        'dialog_original' => 'El cliente recibe la factura en :email.',
+        'dialog_copy' => 'El cliente recibe una copia en :email.',
+        'dialog_issue' => 'Se emite una factura de :amount (toma el siguiente número) y se envía a :email.',
+        'dialog_count' => ':count facturas en un solo correo',
+        'queued' => 'Factura :numbers en cola para enviarse a :email.',
+        'issued_not_queued' => 'La factura se emitió, pero no se pudo poner en cola. Envíala desde el pedido.',
+        'dialog_dismiss' => 'Cancelar',
+    ],
+
     // Story 0084 -- App\Actions\Orders\MarkOrderAsPaid's two state refusals.
     'payment' => [
         'already_paid' => 'Este pedido ya está pagado.',

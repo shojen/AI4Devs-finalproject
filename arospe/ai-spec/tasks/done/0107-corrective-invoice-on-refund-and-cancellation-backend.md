@@ -11,7 +11,7 @@
 > through invoices, Real income = `SUM(collected_amount)`, plain-read-then-lock pattern), all in
 > `done/`. Dependents:
 > [0108](0108-regenerate-invoices-after-order-edit-backend.md) (reuses `CreateCorrectiveInvoice`
-> and `VoidLiveInvoices`), [0109a](../0109a-orders-list-invoice-send-ui.md) (the describer reads the
+> and `VoidLiveInvoices`), [0109a](0109a-orders-list-invoice-send-ui.md) (the describer reads the
 > refund and cancel rules), [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md) (refund
 > limit). Related: [0109b](../0109b-order-detail-invoices-panel-ui.md) shows the cancel rules through
 > 0109a's describer (not a direct dependency).
@@ -275,7 +275,7 @@ voiding lines. `down()`: drop the FK, then the column. Nothing else in the schem
   collected-invoice refusal and its re-keyed numbering refusals on `status` and does not call
   `AssertInvoicesAreCurrent` (FD-11). The
   order screens describe these states through `DescribeOrderInvoicing` (owned by
-  [0109a](../0109a-orders-list-invoice-send-ui.md)), whose parity test checks it against these actions.
+  [0109a](0109a-orders-list-invoice-send-ui.md)), whose parity test checks it against these actions.
 
 ## Class contracts
 Signatures are indicative; Phase 3 may add the issuing instant `CarbonInterface $at` (FD-1) where

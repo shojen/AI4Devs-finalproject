@@ -133,7 +133,7 @@ No route and no screen: two self-authorizing actions plus a queued notification.
 
 | Key | Raised for | Message key |
 | --- | --- | --- |
-| `invoice` | soft-deleted customer; unusable address; nothing to send; more than the attachment cap; out-of-date order; voided invoice; cancelled order | `customer_deleted`, `customer_email_unusable`, `nothing_to_send`, `too_many_attachments`, plus the existing `out_of_date`, `cancelled` |
+| `invoice` | soft-deleted customer; unusable address; nothing to send; more than the attachment cap; out-of-date order; voided invoice; cancelled order; sixth counted send for the order inside the throttle window (checked first, right after authorization) | `customer_deleted`, `customer_email_unusable`, `nothing_to_send`, `too_many_attachments`, `send_throttled`, plus the existing `out_of_date`, `cancelled` |
 | `delivery` | "Issue and send" committed the invoice but the delivery step failed | `issued_but_not_queued` (the screen must say the invoice exists and is sent manually) |
 
 Permission refusals are `AuthorizationException` only. Refusal log: `target_type` `invoice` (single) or `order` (order-level). Mail strings live in `lang/{en,es}/invoices.php` under `mail` (`subject`, `greeting`, `body`, `copy_notice`).
@@ -146,9 +146,37 @@ Permission refusals are `AuthorizationException` only. Refusal log: `target_type
 - **A queue worker is required** (`QUEUE_CONNECTION=database`), with headless Chrome on the worker host (see the [deployment note](../architecture/overview.md#deployment-note)); without one rows stay `queued`.
 - **Schedule `queue:prune-failed`.** The customer's address sits in the `jobs` and `failed_jobs` payloads (delivery ids only, but the notifiable is serialized); prune failed jobs on a schedule, for example `queue:prune-failed --hours=168`.
 - **At-least-once delivery.** If `MarkInvoiceDeliverySent` fails after the mail left, a retry can send a duplicate mail; the rows still never end both failed and sent.
-- **No rate limit on resend** in this story; the screen stories (0109a, 0109b, 0110) must add one.
+- **Resends are throttled per order** (story 0109a): see [The per-order send throttle](#the-per-order-send-throttle-story-0109a). The automatic send of story 0105 is not throttled.
 - **`invoices.send` does not need `invoices.view`** (intended).
 - **Accepted edge cases.** A customer deleted after queueing still receives the mail; a queued original that finally fails leaves a copy made meanwhile marked copy.
+
+### The per-order send throttle (story 0109a)
+
+`App\Actions\Invoices\ThrottleInvoiceSend` bounds manual sends per order; `SendInvoice` and `SendOrderInvoices` share it (constructor-injected).
+
+- **Limit.** `MAX_ATTEMPTS = 5` counted sends per order in a **fixed** `DECAY_SECONDS = 3600` window that starts at the first counted send, whoever sends and through whichever action. Key: `invoice-send:order:{orderId}` (`ThrottleInvoiceSend::key()`).
+- **Order of steps.** `assertWithinLimit($orderId, $actor)` runs right after `authorize('send')` and before any state is read or anything is issued, so a throttled "Issue and send" issues nothing. `record($orderId)` runs once, only after the deliveries were recorded and whatever the attachment count; a refused or failed call consumes nothing.
+- **Refusal.** `ValidationException` on key `invoice`, message `invoices.errors.send_throttled`. It is logged through `LogRefusedPrivilegedAttempt` as `send_rate_limited` (target `order`) **once per window**: the marker `invoice-send-log:{key}` expires with the window (`availableIn`), so the next window's burst is logged again.
+- **Not throttled.** The automatic issue-and-send of story 0105.
+- **Accepted.** Check-then-hit is not atomic: a concurrent overshoot is possible; the limit bounds abuse and is not exact.
+- **Read side.** `throttledOrderIds(list<string> $orderIds): list<string>` reads the counters and timers with one cache read and **no write** (unlike `RateLimiter::tooManyAttempts`, it never resets an expired counter); `DescribeOrderInvoicing` uses it.
+
+## Describing what can be done with an order's invoices (story 0109a)
+
+`App\Actions\Invoices\DescribeOrderInvoicing`: the read side of the orders list, the order detail and the billing screens. No route; constructor-free (collaborators resolved with `app()`, see [code style](../conventions/code-style.md#exception-a-read-collaborator-called-from-livewire-computeds-resolves-with-app-story-0109a)). A hint for screens, never a guard: enforcement stays in the actions and **no action may call it**.
+
+| Form | Signature | Budget |
+| --- | --- | --- |
+| `__invoke` | `(Order $order): array{figures, send, regenerate, markPaid, refund, cancel, invoices}` | one order, everything |
+| `forOrders` | `(Collection<Order> $orders): array<orderId, array{send: {mode, reasonKey, recipientUsable}, markPaid: {available, reasonKey}}>` | at most **4 statements** whatever N (invoices, invoice deliveries, customers incl. soft-deleted, `invoice_settings`) plus **1 cache read** |
+| `forInvoices` | `(Collection\|list<Invoice\|string> $invoices): array<invoiceId, array{canSend, sendReasonKey, canCollect, collectReasonKey, canUndo, undoReasonKey, lastDelivery}>` | at most 4 statements whatever N, plus the cache read |
+
+- **Return shape (`__invoke`).** `figures` is `{total, billable, netInvoiced, uninvoiced, collected, debt, isLegacy}` (strings, scale 2); `send` is `{mode, reasonKey, recipientUsable, recipientEmail, attachmentCount}` where `mode` is `send`, `resend`, `issue_and_send` or `none`; `attachmentCount` exists **only** in `__invoke` (the send dialog reads it there, the screen never re-derives it); `regenerate` and `markPaid` are `{available, reasonKey}`; `refund` is `{stateAllowed, reasonKey}`; `cancel` is `{blockedReasonKey}`; `invoices` rows carry the per-invoice fields of `forInvoices` plus `id, number, type, issuedAt, total, remaining, state, correctsNumber, collected, collectedAt, collectionType, collectionMethodName`. `lastDelivery.at` is `sent_at ?? failed_at ?? queued_at`. A corrective row's `remaining` is `0.00`.
+- **Reason keys are the exact lang keys** of the refusal the matching action throws (`invoices.errors.*`), so a screen can show them verbatim.
+- **Ungated by design, with one RECIPIENTS rule.** It holds no permission data and reads state every caller can already see (callers sit behind `orders.view` or `invoices.view`; the view asks the policy). The recipient e-mail addresses it returns (`send.recipientEmail`, `invoices.*.lastDelivery.recipientEmail`) are for actors with `invoices.send` only: a screen shown to anyone else must drop them. The list reads the address per render for the one confirming order, only for senders, and never stores or logs it.
+- **Parity risk (FD-2).** The class mirrors the refusals of `SendOrderInvoices`, `SendInvoice`, `CollectInvoice`, `UndoInvoiceCollection`, `MarkOrderAsPaid`, `RecordRefund`, `CancelOrder` and `RegenerateOrderInvoices`. A parity test (`tests/Support/Invoices/Describing.php` plus the describer feature tests) runs each action and the describer on the same state; **changing the refusal of any of those actions must update the describer in the same story**. The throttle is one of the mirrored refusals.
+- **Out-of-scope refusals.** Refusals that depend on input the screen does not have (an amount typed into a partial invoice, a concurrent lock race) are not described; the action still raises them.
+- **Query budget.** `forOrders` and `forInvoices` are pinned by tests with `DomainQueryLog::capture(..., DomainQueryLog::INVOICING_TABLES)` at two data scales, and the describer performs no write ([testing](../testing/backend/feature-integration-tests.md#counting-queries-per-domain-table)).
 
 ## Amount format (FD-11)
 
@@ -235,4 +263,4 @@ $correctives = ($this->voidLiveInvoices)($lockedOrder, InvoiceCorrectionReason::
 
 The issuing lock order and its rationale are in [orders.md](orders.md#lock-order-convention-project-wide).
 
-_Last updated: 2026-12-14 — Story 0108: regeneration, its shared plan and preview, authorization, the `order_edited` voiding of collected invoices and the same-transaction `lock()` cache added; earlier action contracts unchanged._
+_Last updated: 2026-12-17 — Story 0109a: the read-only `DescribeOrderInvoicing` and the per-order `ThrottleInvoiceSend` added (the resend rate-limit limitation is closed); the send actions refuse with `send_throttled`; earlier action contracts unchanged._

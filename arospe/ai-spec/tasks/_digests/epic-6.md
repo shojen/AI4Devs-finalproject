@@ -112,3 +112,12 @@ backfilled here (read its `done/` file or `docs/database/schema-other/invoice-se
 - Blocked while the mark is set (guard enumeration test owned here): issue, send, collect, undo, Mark as paid, refund. Allowed: view, download, further edits, status/customer edits, cancellation, regeneration — story 0108, FD-4.
 - `PlanRegeneration` reads invoices without a lock, safe only because every invoice writer locks `orders` first; recorded in `docs/security/model-instance-trust.md` — story 0108, S-3.
 - Tests under `tests/Feature/Invoices/Regeneration/` — story 0108.
+
+## Story 0109a
+
+- `DescribeOrderInvoicing` (constructor-free, ungated, read-only; forms `__invoke`, `forOrders` <= 4 statements + 1 cache read, `forInvoices` 4 statements) is the one source of "can this be sent/collected/undone/refunded/cancelled and why not"; reason keys are the exact lang keys of the action's refusal; `send.attachmentCount` exists only in `__invoke` — story 0109a.
+- Parity rule: changing a refusal in `SendOrderInvoices`, `SendInvoice`, `CollectInvoice`, `UndoInvoiceCollection`, `MarkOrderAsPaid`, `RecordRefund`, `CancelOrder` or `RegenerateOrderInvoices` must update the describer in the same story (parity test, FD-2); recipient e-mails are returned for `invoices.send` actors only (FD-6) — story 0109a.
+- `ThrottleInvoiceSend` closes limitation L1: 5 counted sends per order per fixed 3600 s window, key `invoice-send:order:{id}`, shared by both send actions, checked after `authorize('send')`, counted after deliveries are recorded, refusal `invoices.errors.send_throttled`, `send_rate_limited` logged once per window; 0105 automatic path is not throttled — story 0109a.
+- `DomainQueryLog::capture/statements` take an optional `$tables` scope; `INVOICING_TABLES` is the invoicing scope — story 0109a.
+- Orders list: `markAsPaid()` + `sendInvoices()` are its two writers; hooks `send-invoice-{id}`, `send-invoice-dialog`, `send-invoice-confirm`, `send-invoice-dismiss` are reused by story 0110; send button is absent without `invoices.send`, disabled with the reason as tooltip, "Issue and send" disabled without `invoices.create` — story 0109a.
+- Decisions: a corrective invoice's `remaining` is `'0.00'`; `lastDelivery.at` = `sent_at ?? failed_at ?? queued_at`; dismiss label key `orders.invoice_send.dialog_dismiss`; finding F-2 follow-up (recipient e-mail dropped for non-senders on later screens) recorded in story 0109b; F-4 accepted — story 0109a.

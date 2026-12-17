@@ -84,7 +84,7 @@ test('mounting the Index component without orders.view throws AuthorizationExcep
     expect(fn () => Livewire::test(Index::class))->toThrow(AuthorizationException::class);
 });
 
-test('the list component exposes exactly the allow-listed public methods, and markAsPaid is the only writer', function () {
+test('the list component exposes exactly the allow-listed public methods, and markAsPaid and sendInvoices are the only writers', function () {
     $publicMethods = collect((new ReflectionClass(Index::class))->getMethods(ReflectionMethod::IS_PUBLIC))
         ->reject(fn (ReflectionMethod $method): bool => $method->getDeclaringClass()->getName() !== Index::class)
         ->map(fn (ReflectionMethod $method): string => $method->getName())
@@ -97,6 +97,10 @@ test('the list component exposes exactly the allow-listed public methods, and ma
     // the class docblock states that markAsPaid is the only writer, and IndexMarkAsPaidTest pins its
     // behaviour. confirmMarkAsPaid / dismissMarkAsPaid only toggle dialog state, and
     // confirmingPaidRow is a read-only computed.
+    //
+    // Story 0109a (FD-7) extends the list ON PURPOSE with a second writer, `sendInvoices()`:
+    // confirmSendInvoices / dismissSendInvoices only toggle dialog state, and canSendInvoices,
+    // canCreateInvoices and confirmingSendRow are read-only computeds.
     expect($publicMethods)->toEqualCanonicalizing([
         'mount',
         'orders',
@@ -106,5 +110,11 @@ test('the list component exposes exactly the allow-listed public methods, and ma
         'dismissMarkAsPaid',
         'markAsPaid',
         'confirmingPaidRow',
+        'canSendInvoices',
+        'canCreateInvoices',
+        'confirmingSendRow',
+        'confirmSendInvoices',
+        'dismissSendInvoices',
+        'sendInvoices',
     ]);
 });

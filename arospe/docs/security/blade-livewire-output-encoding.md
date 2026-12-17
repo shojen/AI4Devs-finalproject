@@ -82,6 +82,20 @@ and the HTML-entity round-trip cannot resurrect one.
 attribute. Use `@js(...)` for every argument, unconditionally — including ids you believe are
 machine-generated.** The reviewer should not have to trace a value's provenance to judge a template.
 
+**Flux component that Flux does not pre-compile (e.g. a `<flux:button>` with a dynamic `:icon`):** the
+tag is compiled as a normal Blade component, where a bare `@js(...)` inside an attribute is *not*
+compiled and reaches the browser verbatim. Use the encoder `@js()` calls, inside an echo:
+
+```blade
+{{-- resources/views/livewire/orders.blade.php (story 0109a) --}}
+<flux:button :icon="$sendIcon" wire:click="confirmSendInvoices({{ \Illuminate\Support\Js::from($order['id']) }})">
+```
+
+The compiled attribute is `'confirmSendInvoices('.e(\Illuminate\Support\Js::from(...)).')'`; `Js` is
+`Htmlable`, so `e()` returns its `toHtml()` unchanged and the value leaves `JSON_HEX`-encoded
+(`x'<y` renders as `'x\u0027\u003Cy'`) — equivalent to `@js()`, and it satisfies the rule above.
+Never write the quotes yourself in this case either.
+
 ## The client can rewrite any public property that is not `#[Locked]`, including the one feeding the loop
 
 `App\Livewire\Users\Index::$users` is a plain `public array` — server-built by `loadUsers()`, never
@@ -214,6 +228,6 @@ Recorded so a future audit does not re-litigate them:
   Alpine auto-invokes the returned function. This is the same pattern already in
   `resources/views/livewire/settings/security.blade.php`; it is not a silently-dead handler.
 
-_Last updated: 2026-10-03 — Story 0086: added the rule that chart payloads and sr-only tables are plain text (escaped attributes, no HTML sink). Earlier: story 0082 (plain text derived from HTML is output-escaped by the caller) and story 0057a (layout-slot rule)._
+_Last updated: 2026-12-17 — Story 0109a: added the `Js::from()` form of the `@js()` rule for Flux components that Flux does not pre-compile (dynamic `:icon`)._
 
 _Earlier revision notes: [security--blade-livewire-output-encoding.md](../history/security--blade-livewire-output-encoding.md)._

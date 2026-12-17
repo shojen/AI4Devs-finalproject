@@ -224,6 +224,10 @@ actually correct: a `#[Computed]` method takes no parameters at all (Livewire ca
 neither constructor nor method injection is available, and manual container resolution is the only
 option. Don't read this as license to reach for `app()` elsewhere.
 
+### Exception: a read collaborator called from Livewire computeds resolves with `app()` (story 0109a)
+
+`App\Actions\Invoices\DescribeOrderInvoicing` is deliberately **constructor-free**: the story requires that a screen can call it from a `#[Computed]` method and a Blade view, where no parameter injection exists, and that building it costs nothing. It therefore resolves its own collaborators with `app()` when needed, and `App\Livewire\Orders\Index` resolves it with `app(DescribeOrderInvoicing::class)` inside `orders()` and `confirmingSendRow()`. This is the same shape as the `app()` carve-out above (no signature to widen), now also covering a read-side action; it is not a licence to use `app()` in write actions, which keep constructor or method injection.
+
 Task 0015b repeats the same split for `App\Actions\Auth\LogRefusedPrivilegedAttempt` across seven
 classes — constructor-injected into all five domain actions, method-injected into both Livewire
 components' action methods — which is the rule and its documented exception applied unchanged, not a
@@ -309,6 +313,6 @@ app(RequestEmailChange::class)($user, 'new-address@example.com');
 (new RequestEmailChange)($user, 'new-address@example.com');
 ```
 
-_Last updated: 2026-09-28 — Story 0065 (Blog post published — notification, backend). Added the constructor-injection exception's **third** shape: an event listener's `handle(EventClass $event)` method has exactly one framework-fixed parameter, so a collaborator like `NotifyBlogPostPublished` has no signature to widen and goes into the constructor because there is no alternative slot, not by the "public contract" choice the earlier shapes describe. Earlier history: Story 0029 (Product variants — core backend) extended the "one action depending on another" confirming instances (task 0017's `SetSalesRegionActive`/`SetDefaultSalesRegion`) with `CreateProductVariant` (four collaborators, two pure/dependency-free) and `UpdateProduct` (`DeriveVariantSku` as its private re-derivation method's collaborator)._
+_Last updated: 2026-12-17 — Story 0109a: recorded the constructor-free read collaborator exception (`DescribeOrderInvoicing`); the rest is current from story 0065._
 
 _Earlier revision notes: [conventions--code-style.md](../history/conventions--code-style.md)._

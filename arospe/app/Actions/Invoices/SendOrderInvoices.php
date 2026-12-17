@@ -25,6 +25,12 @@ use Throwable;
  * for the whole uninvoiced amount ("Issue and send"), which also needs `invoices.create`; the
  * pre-checks run before anything is issued. The issue commits in its own transaction; if recording
  * the delivery then fails the invoice stays issued and unsent, reported as a `delivery` error.
+ *
+ * Story 0109a (FD-9): right after the authorization and before any state is read or anything is issued,
+ * the per-order send throttle (`ThrottleInvoiceSend`, shared with `SendInvoice`) refuses a sixth send in
+ * the window; one attempt is counted only after the deliveries were recorded, so a refused or failed send
+ * consumes nothing. Any change to this action's refusals must update the invoicing describer (the read side of
+ * the orders screens) in the same story (parity risk).
  */
 class SendOrderInvoices
 {
@@ -36,6 +42,7 @@ class SendOrderInvoices
         private readonly IssueInvoiceForOrder $issueInvoiceForOrder,
         private readonly RecordInvoiceDeliveries $recordInvoiceDeliveries,
         private readonly ClassifyDeliveryFailure $classifyDeliveryFailure,
+        private readonly ThrottleInvoiceSend $throttleInvoiceSend,
     ) {}
 
     /**
@@ -52,6 +59,8 @@ class SendOrderInvoices
         $actor = $actor instanceof User ? $actor : null;
         $issued = false;
 
+        $this->throttleInvoiceSend->assertWithinLimit((string) $order->getKey(), $actor);
+
         $hasLiveStandard = Invoice::query()->where('order_id', $order->getKey())->standard()->live()->exists();
 
         if (! $hasLiveStandard) {
@@ -59,7 +68,7 @@ class SendOrderInvoices
         }
 
         try {
-            return DB::transaction(fn (): array => $this->record($order, $actor));
+            $deliveries = DB::transaction(fn (): array => $this->record($order, $actor));
         } catch (Throwable $exception) {
             if (! $issued) {
                 throw $exception;
@@ -69,6 +78,10 @@ class SendOrderInvoices
 
             throw ValidationException::withMessages(['delivery' => [__('invoices.errors.issued_but_not_queued')]]);
         }
+
+        $this->throttleInvoiceSend->record((string) $order->getKey());
+
+        return $deliveries;
     }
 
     /**

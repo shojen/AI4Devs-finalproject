@@ -582,7 +582,8 @@ test('no client-writable public property can change the payment method or type',
         ->map(fn (ReflectionProperty $property): string => $property->getName())
         ->all();
 
-    expect($properties)->toEqualCanonicalizing(['showMarkPaidConfirm', 'confirmingPaidOrderId']);
+    // Story 0109a adds the send dialog's own two properties (neither carries a method or type).
+    expect($properties)->toEqualCanonicalizing(['showMarkPaidConfirm', 'confirmingPaidOrderId', 'showSendConfirm', 'confirmingSendOrderId']);
 
     foreach ($properties as $name) {
         expect($name)->not->toMatch('/method|type|payment(?!Paid)/i');

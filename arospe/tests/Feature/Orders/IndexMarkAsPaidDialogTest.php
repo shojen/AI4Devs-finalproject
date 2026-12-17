@@ -107,8 +107,11 @@ test('opening the dialog adds no query beyond the memoised page query: no per-ro
     $standalone = array_filter($queries, fn (string $sql): bool => str_contains($sql, 'invoices') && ! str_contains($sql, 'from `orders`'));
     $orderQueries = array_filter($queries, fn (string $sql): bool => str_contains($sql, 'from `orders`'));
 
+    // Story 0109a: the page's one batch invoice read (DescribeOrderInvoicing::forOrders, FD-8) is a
+    // page-level `where order_id in (...)` query, never a per-row or per-dialog one.
     expect($orderQueries)->toHaveCount(1)
-        ->and($standalone)->toBe([]);
+        ->and($standalone)->toHaveCount(1)
+        ->and(array_values($standalone)[0])->toMatch('/`order_id` in \\(/');
 });
 
 test('the per-page query count is the same for 1 order as for 12 mixed situations (T-9d, T-26)', function () {
