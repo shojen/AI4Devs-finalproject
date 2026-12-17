@@ -436,7 +436,12 @@ test('the only new public property is the dialog bool, and no public property ca
     expect($properties)->toContain('showMarkPaidConfirm')
         ->and((string) (new ReflectionProperty(Show::class, 'showMarkPaidConfirm'))->getType())->toBe('bool');
 
-    foreach ($properties as $name) {
+    // Story 0109b: the collect dialog's two fields are the only exception. They belong to the
+    // per-invoice collection (validated by Show::collectInvoice() and again by CollectInvoice),
+    // never to mark-as-paid, which keeps its fixed bank-transfer shortcut.
+    $collectDialogFields = ['collectPaymentMethodId', 'collectType'];
+
+    foreach (array_diff($properties, $collectDialogFields) as $name) {
         expect($name)->not->toMatch('/method|payment|^type$|Type$/i');
     }
 });

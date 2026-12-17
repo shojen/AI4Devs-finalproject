@@ -101,3 +101,40 @@ test('the seeded Administrator role holds both new permissions (T-9)', function 
     expect($granted)->toContain('invoices.view')->toContain('invoices.create')
         ->and(Permission::query()->whereIn('name', ['invoices.view', 'invoices.create'])->count())->toBe(2);
 });
+
+// ---------------------------------------------------------------------------------------------
+// Story 0109b (T-15) -- collect and uncollect take an OPTIONAL target, exactly as send() does. Before the
+// widening a class-level check (`Gate::allows('collect', Invoice::class)`, `authorize('collect',
+// Invoice::class)`) threw ArgumentCountError for every actor but the Super Admin, whose Gate::before bypass
+// hid it; every actor below is therefore a plain permission holder, never a Super Admin.
+// ---------------------------------------------------------------------------------------------
+
+test('collect and uncollect are allowed at class level for a non-Super-Admin holder of invoices.collect (T-15)', function (string $ability) {
+    $holder = invoicePolicyUser('invoices.collect');
+
+    expect($holder->hasRole('Super Admin'))->toBeFalse()
+        ->and(Gate::forUser($holder)->allows($ability, Invoice::class))->toBeTrue()
+        ->and(fn () => Gate::forUser($holder)->authorize($ability, Invoice::class))->not->toThrow(Throwable::class);
+})->with(['collect', 'uncollect']);
+
+test('collect and uncollect are denied at class level, without any error, for a non-holder (T-15)', function (string $ability, array $permissions) {
+    $user = invoicePolicyUser(...$permissions);
+
+    expect(Gate::forUser($user)->allows($ability, Invoice::class))->toBeFalse()
+        ->and(fn () => Gate::forUser($user)->authorize($ability, Invoice::class))->toThrow(AuthorizationException::class);
+})->with(['collect', 'uncollect'])->with([
+    'no permission' => [[]],
+    'the other invoice permissions' => [['invoices.view', 'invoices.create', 'invoices.send']],
+]);
+
+test('collect and uncollect on an invoice instance keep their rule: invoices.collect, nothing else (T-15)', function (string $ability) {
+    $invoice = Invoice::factory()->standard()->create();
+    $holder = invoicePolicyUser('invoices.collect');
+    $viewer = invoicePolicyUser('invoices.view', 'invoices.create', 'invoices.send');
+
+    expect(Gate::forUser($holder)->allows($ability, $invoice))->toBeTrue()
+        ->and(Gate::forUser($viewer)->allows($ability, $invoice))->toBeFalse()
+        ->and((new InvoicePolicy)->{$ability}($holder))->toBeTrue()
+        ->and((new InvoicePolicy)->{$ability}($holder, $invoice))->toBeTrue()
+        ->and((new InvoicePolicy)->{$ability}($viewer))->toBeFalse();
+})->with(['collect', 'uncollect']);
