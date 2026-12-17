@@ -216,3 +216,26 @@ test('a write re-reads the order once for the refresh, not once per computed', f
 
     expect($orderReads)->toBeLessThanOrEqual(8);
 });
+
+// Story 0109b (FD-5) -- the debt line of the header: an order fact next to the payment badge, shown to every
+// orders viewer when Order::debt() is above 0.00 (the invoices panel itself is covered by ShowInvoicesPanelTest).
+test('the header shows the debt next to the payment badge when the order owes money, to a viewer holding only orders.view (story 0109b)', function () {
+    $order = Order::factory()->partiallyPaid()->withCollectedAmount('600.00')->create(['subtotal' => '1000.00', 'total' => '1000.00']);
+
+    $header = OrdersUi::section(ordersUiShowHtml($order, ['orders.view']), 'header-section');
+
+    expect($header)->toContain('data-test="order-payment-badge"')
+        ->and($header)->toContain('data-test="order-debt"')
+        ->and((string) preg_replace('/\s+/', ' ', strip_tags(substr($header, (int) strpos($header, 'data-test="order-debt"')))))->toContain(__('orders.debt'))
+        ->toContain('€ 400.00');
+});
+
+test('the header shows no debt line when nothing is owed or the order is unpaid with no collection to subtract from (story 0109b)', function (Closure $arrange, bool $shown) {
+    $html = ordersUiShowHtml($arrange(), ['orders.view']);
+
+    expect(str_contains($html, 'data-test="order-debt"'))->toBe($shown);
+})->with([
+    'paid, debt 0.00' => [fn () => Order::factory()->paidViaInvoice()->create(['subtotal' => '1000.00', 'total' => '1000.00']), false],
+    'pending, nothing collected, debt = billable' => [fn () => Order::factory()->create(['subtotal' => '1000.00', 'total' => '1000.00']), true],
+    'cancelled, billable 0.00' => [fn () => Order::factory()->create(['status' => OrderStatus::Cancelled, 'subtotal' => '1000.00', 'total' => '1000.00']), false],
+]);

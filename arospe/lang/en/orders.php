@@ -271,4 +271,6 @@ return [
         'dialog_dismiss' => 'Keep as it is',
     ],
 
+    // Story 0109b: the debt line next to the payment badge of the order detail.
+    'debt' => 'Debt',
 ];

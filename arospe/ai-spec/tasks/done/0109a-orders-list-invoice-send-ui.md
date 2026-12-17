@@ -6,7 +6,7 @@
 > [0104](0104-send-invoice-by-email-backend.md), [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
 > [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md) and
 > [0108](0108-regenerate-invoices-after-order-edit-backend.md) (their refusals are what the
-> read side mirrors). Dependents: [0109b](../0109b-order-detail-invoices-panel-ui.md),
+> read side mirrors). Dependents: [0109b](0109b-order-detail-invoices-panel-ui.md),
 > [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md),
 > [0110](../0110-billing-section-ui.md) and [0110a](../0110a-billing-collect-and-undo-ui.md)
 > (through `forInvoices`).
@@ -24,7 +24,7 @@ Request item served (owner, 2026-11-14, translated):
 > order was placed, it is sent as a copy. Inside the order the invoice can also be resent or
 > downloaded.
 
-The "inside the order" half is [0109b](../0109b-order-detail-invoices-panel-ui.md).
+The "inside the order" half is [0109b](0109b-order-detail-invoices-panel-ui.md).
 
 Binding owner decisions and accepted defaults:
 - U-3 (owner decision, 2026-11-14): the invoice can be issued and sent automatically on order
@@ -47,7 +47,7 @@ in the Phase records.
   and reachability tests; the list row button, dialog and `sendInvoices()`; the reflection-test
   edit; the per-order send throttle (`ThrottleInvoiceSend`, FD-9) in both send actions; the
   `INVOICING_TABLES` scope of `DomainQueryLog`.
-- **[0109b](../0109b-order-detail-invoices-panel-ui.md):** the order-detail invoices panel, figures,
+- **[0109b](0109b-order-detail-invoices-panel-ui.md):** the order-detail invoices panel, figures,
   debt line, shared badge component, download, per-invoice send/resend, order-level send in the
   panel, collect/undo, `ListCollectionPaymentMethods`, `PaymentMethodCode::defaultPaymentType()`,
   and the `Show::invoicing` computed.

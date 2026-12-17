@@ -6,7 +6,7 @@
 > [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) (refund cap, cancel
 > block), [0108](done/0108-regenerate-invoices-after-order-edit-backend.md) (regenerate, preview),
 > [0109a](done/0109a-orders-list-invoice-send-ui.md) (`DescribeOrderInvoicing`) and
-> [0109b](0109b-order-detail-invoices-panel-ui.md) (the `Show::invoicing` and `canViewInvoices`
+> [0109b](done/0109b-order-detail-invoices-panel-ui.md) (the `Show::invoicing` and `canViewInvoices`
 > computeds, and the panel buttons this story's callout explains). No dependents.
 
 ## Description
@@ -44,7 +44,7 @@ frontend (related_task_id: 0109a, 0109b, 0107, 0108) | includes database-expert:
 - **[0109a](done/0109a-orders-list-invoice-send-ui.md):** `DescribeOrderInvoicing` (whose `regenerate`,
   `refund`, `cancel`, `markPaid` slices this story reads) and the list button (its out-of-date
   disabled state).
-- **[0109b](0109b-order-detail-invoices-panel-ui.md):** the panel and its send/collect/undo
+- **[0109b](done/0109b-order-detail-invoices-panel-ui.md):** the panel and its send/collect/undo
   buttons, which already show the out-of-date reason from the describer, and the `invoicing`
   computed.
 - **Not here:** "Mark as paid" visibility (`Order::canMarkAsPaid()` excludes out-of-date orders,
@@ -329,7 +329,7 @@ the maximum and prevents an over-limit submission.
 ## Dependencies, risks, open questions
 - Upstream (final list): [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
   [0108](done/0108-regenerate-invoices-after-order-edit-backend.md),
-  [0109a](done/0109a-orders-list-invoice-send-ui.md), [0109b](0109b-order-detail-invoices-panel-ui.md).
+  [0109a](done/0109a-orders-list-invoice-send-ui.md), [0109b](done/0109b-order-detail-invoices-panel-ui.md).
   0109b is a real dependency: this story reads `Show::invoicing` and `canViewInvoices`, which
   0109b creates.
 - Risk: `refundQuantities` becoming live adds a round trip per keystroke (debounced); acceptable

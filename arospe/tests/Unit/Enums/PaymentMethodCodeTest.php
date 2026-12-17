@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\OrderPaymentType;
 use App\Enums\PaymentMethodCode;
 use Illuminate\Support\Facades\App;
 use Tests\TestCase;
@@ -28,5 +29,16 @@ test('label resolves through the translator rather than returning a literal', fu
         expect(PaymentMethodCode::BankTransfer->label())->toBe(trans('payment-methods.names.bank_transfer'));
     } finally {
         App::setLocale($originalLocale);
+    }
+});
+
+// Story 0109b (T-12) -- the payment type a collection defaults to for each method.
+test('defaultPaymentType maps bank_transfer to the transfer payment type', function () {
+    expect(PaymentMethodCode::BankTransfer->defaultPaymentType())->toBe(OrderPaymentType::Transfer);
+});
+
+test('defaultPaymentType maps every payment method code to an order payment type', function () {
+    foreach (PaymentMethodCode::cases() as $code) {
+        expect($code->defaultPaymentType())->toBeInstanceOf(OrderPaymentType::class);
     }
 });

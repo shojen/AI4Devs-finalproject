@@ -91,4 +91,60 @@ return [
             'unexpected' => 'An unexpected error occurred; see the application log.',
         ],
     ],
+
+    // Story 0109b: the invoices panel of the order detail and the dialogs and badges shared with Billing.
+    'panel' => [
+        'heading' => 'Invoices',
+        'figures' => [
+            'total' => 'Order total',
+            'billable' => 'Billable',
+            'net_invoiced' => 'Invoiced',
+            'uninvoiced' => 'Not yet invoiced',
+            'collected' => 'Collected',
+            'debt' => 'Debt',
+        ],
+        'empty' => 'No invoices yet',
+        'legacy' => 'Paid before invoicing existed',
+        'download' => 'Download',
+        'send' => 'Send',
+        'resend' => 'Resend (copy)',
+        'collect' => 'Mark collected',
+        'undo' => 'Undo collection',
+        'follows_corrected' => 'Follows the corrected invoice',
+        'columns' => [
+            'issued' => 'Issued',
+            'total' => 'Total',
+            'remaining' => 'Remaining',
+            'corrects' => 'Corrects',
+        ],
+    ],
+
+    'badges' => [
+        'standard' => 'Invoice',
+        'corrective' => 'Corrective',
+        'collected' => 'Collected',
+        'not_collected' => 'Not collected',
+        'voided' => 'Voided',
+        'queued' => 'Queued :age',
+        'sent' => 'Sent',
+        'failed' => 'Failed',
+        'copy' => 'Copy',
+    ],
+
+    'collect' => [
+        'title' => 'Mark invoice :number as collected',
+        'method' => 'Payment method',
+        'type' => 'Payment type',
+        'confirm' => 'Mark collected',
+        'dismiss' => 'Cancel',
+        'done' => 'Invoice collected. Order debt: :debt (:status).',
+    ],
+
+    'undo' => [
+        'title' => 'Undo the collection of :number?',
+        'warning' => "The invoice becomes uncollected and the order's payment status is recalculated.",
+        'confirm' => 'Undo collection',
+        'dismiss' => 'Keep it',
+        'done' => 'Collection undone.',
+    ],
 ];
