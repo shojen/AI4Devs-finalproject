@@ -3,10 +3,10 @@
 > **Status: In progress (Phase 2 approved 2026-12-17, Phase 3 started).** Epic 6 — Invoicing (ad-hoc; requested by the
 > owner on 2026-11-14, not yet in docs/PRD). Second of three stories split from the former 0109
 > (INVEST "Small", approved 2026-11-15). Blocked on
-> [0102](../done/0102-invoice-pdf-rendering-and-templates-backend.md) (download route),
-> [0104](../done/0104-send-invoice-by-email-backend.md) (send actions),
-> [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) (collect, undo, debt) and
-> [0109a](../done/0109a-orders-list-invoice-send-ui.md) (`DescribeOrderInvoicing`). Dependents:
+> [0102](0102-invoice-pdf-rendering-and-templates-backend.md) (download route),
+> [0104](0104-send-invoice-by-email-backend.md) (send actions),
+> [0106](0106-invoice-collection-order-debt-partially-paid-backend.md) (collect, undo, debt) and
+> [0109a](0109a-orders-list-invoice-send-ui.md) (`DescribeOrderInvoicing`). Dependents:
 > [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md) (`Show::invoicing`),
 > [0110](../0110-billing-section-ui.md) (invoice badge components) and
 > [0110a](../0110a-billing-collect-and-undo-ui.md) (collect and undo dialog components,
@@ -46,7 +46,7 @@ panel is its only consumer and the change is a signature widening with no new ru
   collect and undo dialog components (reused by 0110a), `Show::invoicing` computed,
   `ListCollectionPaymentMethods` and `PaymentMethodCode::defaultPaymentType()` (first consumer;
   0110a reuses them).
-- **[0109a](../done/0109a-orders-list-invoice-send-ui.md):** `DescribeOrderInvoicing`, the list row button.
+- **[0109a](0109a-orders-list-invoice-send-ui.md):** `DescribeOrderInvoicing`, the list row button.
 - **[0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md):** out-of-date callout,
   regenerate, refund/cancel disabled reasons, refund cap.
 - **Not here:** the payment line "recorded by ... on ..." (0106a FD-10), the `PartiallyPaid`
@@ -432,10 +432,10 @@ sees only the debt.
 - [x] Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream (final list): [0102](../done/0102-invoice-pdf-rendering-and-templates-backend.md),
-  [0104](../done/0104-send-invoice-by-email-backend.md),
-  [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md),
-  [0109a](../done/0109a-orders-list-invoice-send-ui.md). Downstream:
+- Upstream (final list): [0102](0102-invoice-pdf-rendering-and-templates-backend.md),
+  [0104](0104-send-invoice-by-email-backend.md),
+  [0106](0106-invoice-collection-order-debt-partially-paid-backend.md),
+  [0109a](0109a-orders-list-invoice-send-ui.md). Downstream:
   [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md), [0110](../0110-billing-section-ui.md),
   [0110a](../0110a-billing-collect-and-undo-ui.md).
 - Risk: `Show` grows again; the new state is grouped behind one pending-invoice pair and one
@@ -470,3 +470,4 @@ sees only the debt.
 - Phase 6 (docs) on 2026-12-17 by docs-keeper (99c91e35) — `docs/api/orders.md` (invoices panel and writers under `orders.show`), `docs/api/invoices.md` (shared invoice UI pieces: `ListCollectionPaymentMethods`, `defaultPaymentType()`, the four badges and two dialogs, class-level `collect`/`uncollect`, recipient-e-mail gating), `docs/architecture/authorization/overview-catalog-seeding.md` (policy signatures), `docs/README.md`, two errors-log entries (mixed `@php` forms; class-level `Gate::allows` hidden by the Super Admin bypass), epic-6 digest.
 - Full suite on the final code (unscoped, directory chunks on four databases, 2026-12-17): Orders 1570 passed; Blog 1194 passed; Invoices+Unit 1830 passed, 2 skipped, 1 failed — `DescribeOrderInvoicingReachabilityTest` (0109a D-5) found the describer's name in two badge header comments, fixed comment-only in f8dc024e and re-run green with `InvoiceComponentsTest` (25/25); every other Feature directory 4048 passed, 5 skipped; Browser 353 passed, 3 skipped (run alone); 0 failures remaining. The Orders and remaining-Feature chunks were running when f8dc024e landed; that commit only edits `{{-- --}}` comments, which Blade strips at compile, so the rendered output they verified is identical. Pint unscoped passed; Larastan level 7 (whole project) 0 errors.
 
+- Phase 7 (closure) on 2026-12-17 — moved to `done/`, link check both directions, tasks map and status regenerated; PR against `main`.

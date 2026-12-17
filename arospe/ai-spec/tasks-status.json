@@ -1,54 +1,13 @@
 {
-  "generated_at": "2026-12-17T13:00:00Z",
+  "generated_at": "2026-12-17T14:00:00Z",
   "note": "Lightweight claim registry for two parallel Claude Code sessions working ai-spec/tasks/. Covers PENDING tasks only (done tasks are irrelevant to claiming and are never listed here). See ai-spec/tasks-map.md for the human-readable dependency diagram and analysis this file's depends_on/conflict_risk_with data is derived from, and ai-spec/tasks-coordination.md for the protocol that reads and writes this file. Keep both in sync: if tasks-map.md's dependency graph changes, this file's depends_on/status must be regenerated to match, and vice versa.",
   "tasks": [
-    {
-      "id": "0109b",
-      "slug": "0109b-order-detail-invoices-panel-ui",
-      "title": "Order detail: invoices panel with download, send, collect and undo (frontend)",
-      "depends_on": [],
-      "status": "claimed",
-      "claimed_by": "worktree-0109b-order-detail-invoices-panel-ui",
-      "claimed_at": "2026-12-17T10:10:37Z",
-      "touches": [
-        "app/Livewire/Orders/Show.php",
-        "resources/views/livewire/orders/show.blade.php",
-        "resources/views/components/invoice/type-badge.blade.php",
-        "resources/views/components/invoice/state-badge.blade.php",
-        "resources/views/components/invoice/collection-badge.blade.php",
-        "resources/views/components/invoice/delivery-badge.blade.php",
-        "resources/views/components/invoice/collect-dialog.blade.php",
-        "resources/views/components/invoice/undo-collection-dialog.blade.php",
-        "app/Actions/Invoices/ListCollectionPaymentMethods.php",
-        "app/Enums/PaymentMethodCode.php",
-        "app/Policies/InvoicePolicy.php",
-        "tests/Feature/Invoices/InvoicePolicyTest.php",
-        "lang/en/invoices.php",
-        "lang/es/invoices.php",
-        "lang/en/orders.php",
-        "lang/es/orders.php",
-        "tests/Feature/Orders/ShowInvoicesPanelTest.php",
-        "tests/Feature/Orders/ShowInvoiceActionsTest.php",
-        "tests/Feature/Invoices/ListCollectionPaymentMethodsTest.php",
-        "tests/Unit/Enums/PaymentMethodCodeTest.php",
-        "tests/Feature/Orders/ShowRenderingTest.php",
-        "tests/Browser/Orders/InvoicesPanelTest.php"
-      ],
-      "conflict_risk_with": [
-        "0095",
-        "0109c",
-        "0110",
-        "0110a"
-      ]
-    },
     {
       "id": "0109c",
       "slug": "0109c-order-detail-regenerate-and-refund-limit-ui",
       "title": "Order detail: regenerate out-of-date invoices, and the refund limit (frontend)",
-      "depends_on": [
-        "0109b"
-      ],
-      "status": "blocked",
+      "depends_on": [],
+      "status": "ready",
       "claimed_by": null,
       "claimed_at": null,
       "touches": [
@@ -63,18 +22,15 @@
         "tests/Browser/Orders/RegenerateAndRefundLimitTest.php"
       ],
       "conflict_risk_with": [
-        "0095",
-        "0109b"
+        "0095"
       ]
     },
     {
       "id": "0110",
       "slug": "0110-billing-section-ui",
       "title": "Billing section: invoice list, filters, send and create invoice (frontend)",
-      "depends_on": [
-        "0109b"
-      ],
-      "status": "blocked",
+      "depends_on": [],
+      "status": "ready",
       "claimed_by": null,
       "claimed_at": null,
       "touches": [
@@ -94,7 +50,6 @@
         "tests/Browser/Invoices/"
       ],
       "conflict_risk_with": [
-        "0109b",
         "0110a"
       ]
     },
@@ -103,7 +58,6 @@
       "slug": "0110a-billing-collect-and-undo-ui",
       "title": "Billing: collect and undo a collection from the invoice list (frontend)",
       "depends_on": [
-        "0109b",
         "0110"
       ],
       "status": "blocked",
@@ -119,7 +73,6 @@
         "tests/Browser/Invoices/CollectInvoiceTest.php"
       ],
       "conflict_risk_with": [
-        "0109b",
         "0110"
       ]
     },

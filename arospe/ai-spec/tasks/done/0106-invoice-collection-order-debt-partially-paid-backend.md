@@ -170,7 +170,7 @@ table, so the two cannot drift.
   with its `order` relation loaded, so a screen can show the order's new debt and payment status;
   its state refusals are `ValidationException`s keyed `invoice`. The payment-method list a collect
   dialog offers comes from `ListCollectionPaymentMethods` (owned by
-  [0109b](../in-progress/0109b-order-detail-invoices-panel-ui.md)).
+  [0109b](0109b-order-detail-invoices-panel-ui.md)).
 
 ## Class contracts
 - `App\Enums\PaymentStatus::PartiallyPaid`.
