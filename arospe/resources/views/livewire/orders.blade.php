@@ -156,12 +156,14 @@
                                                 </span>
                                             </flux:tooltip>
                                         @else
+                                            {{-- The dynamic :icon keeps Flux from pre-compiling this button, so a bare @js() would reach
+                                                 the browser verbatim; Js::from() is the same encoder @js() calls (Htmlable, not re-escaped). --}}
                                             <flux:button
                                                 variant="ghost"
                                                 size="sm"
                                                 :icon="$sendIcon"
                                                 data-test="send-invoice-{{ $order['id'] }}"
-                                                wire:click="confirmSendInvoices('{{ $order['id'] }}')"
+                                                wire:click="confirmSendInvoices({{ \Illuminate\Support\Js::from($order['id']) }})"
                                                 class="cursor-pointer!"
                                             >
                                                 {{ $sendLabel }}

@@ -26,6 +26,9 @@ use Illuminate\Support\Facades\Validator;
  * `invoices.view`; the view asks the policy for permissions). It is a hint for screens, never a guard:
  * enforcement stays in the actions and no action may call it.
  *
+ * RECIPIENTS: the e-mail addresses it returns (`send.recipientEmail`, `invoices.*.lastDelivery.recipientEmail`)
+ * are for actors with `invoices.send` only (FD-6, Phase 4 F-2); a screen shown to anyone else must drop them.
+ *
  * Constructor-free on purpose; the collaborators are resolved when needed. Every reason key is the exact
  * lang key of the refusal the matching action throws. PARITY RISK: this class mirrors the refusals of
  * `SendOrderInvoices`, `SendInvoice`, `CollectInvoice`, `UndoInvoiceCollection`, `MarkOrderAsPaid`,

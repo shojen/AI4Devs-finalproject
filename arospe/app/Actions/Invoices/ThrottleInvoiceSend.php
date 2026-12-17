@@ -54,7 +54,9 @@ class ThrottleInvoiceSend
             return;
         }
 
-        if (RateLimiter::attempt('invoice-send-log:'.$key, maxAttempts: 1, callback: fn (): bool => true, decaySeconds: self::DECAY_SECONDS)) {
+        // The log marker lives only as long as the throttle window itself (story 0109a Phase 4, F-3), so the
+        // refusal of the next window's burst is logged again instead of hiding behind a marker that started later.
+        if (RateLimiter::attempt('invoice-send-log:'.$key, maxAttempts: 1, callback: fn (): bool => true, decaySeconds: max(1, RateLimiter::availableIn($key)))) {
             $this->logRefusedPrivilegedAttempt->log($actor, 'send_rate_limited', 'order', $orderId);
         }
 
