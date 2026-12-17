@@ -156,6 +156,25 @@ describe('with a signed-in sender', function () {
             ->once();
     });
 
+    it('logs the refusal again for a burst in the next window, the log marker ending with the throttle window', function () {
+        [$order] = orderWithInvoice();
+        Describing::hit($order, 5);
+        $this->travel(1800)->seconds();
+        Log::spy();
+
+        sendRefusal(fn () => app(SendOrderInvoices::class)($order));
+
+        $this->travel(1801)->seconds();
+        Describing::hit($order, 5);
+
+        sendRefusal(fn () => app(SendOrderInvoices::class)($order));
+
+        Log::shouldHaveReceived('warning')
+            ->withArgs(fn (string $message, array $context): bool => $message === 'Privileged action refused'
+                && ($context['ability'] ?? null) === 'send_rate_limited')
+            ->twice();
+    });
+
     // S-3
     it('does not count refused sends (a state refusal) against the quota', function () {
         [$order] = orderWithInvoice();
