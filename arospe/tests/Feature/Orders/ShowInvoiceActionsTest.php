@@ -711,6 +711,20 @@ test('rendering the order page logs no refusal, for a viewer of invoices without
     'holder of everything' => [['invoices.view', 'invoices.send', 'invoices.create', 'invoices.collect']],
 ]);
 
+test('a viewer without invoices.collect who opens the collect modal from the client gets no method list and logs no refusal (T-9, Phase 4 N-1)', function () {
+    [$order] = InvoicesPanel::partlyCollected();
+    InvoicesPanel::actor(['invoices.view']);
+    Log::spy();
+
+    InvoicesPanel::open($order)
+        ->set('showCollectModal', true)
+        ->set('collectPaymentMethodId', PaymentMethod::query()->value('id'))
+        ->assertOk()
+        ->assertSet('collectType', '');
+
+    Log::shouldNotHaveReceived('warning');
+});
+
 // ---------------------------------------------------------------------------------------------
 // T-10 -- ids are scoped and locked (FD-7)
 // ---------------------------------------------------------------------------------------------
