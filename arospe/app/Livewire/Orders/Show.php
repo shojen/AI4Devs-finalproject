@@ -1375,7 +1375,7 @@ class Show extends Component
     {
         $this->resetErrorBag('collectPaymentMethodId');
 
-        if (! $this->showCollectModal) {
+        if (! $this->showCollectModal || ! $this->canCollectInvoices) {
             return;
         }
 
@@ -1408,7 +1408,14 @@ class Show extends Component
             'collectType' => ['required', 'string', Rule::enum(OrderPaymentType::class)],
         ]);
 
-        $method = PaymentMethod::query()->findOrFail($this->collectPaymentMethodId);
+        $method = PaymentMethod::query()->find($this->collectPaymentMethodId);
+
+        if ($method === null) {
+            $this->collectError = __('invoices.errors.payment_method_missing');
+            $this->refreshOrderState();
+
+            return;
+        }
 
         try {
             $collected = $collectInvoice($invoice, $method, OrderPaymentType::from($this->collectType));

@@ -902,7 +902,7 @@
         <x-invoice.collect-dialog
             :show="$showCollectModal"
             :invoice-number="$dialogRow['number'] ?? ''"
-            :methods="$showCollectModal ? $this->collectPaymentMethods : []"
+            :methods="$showCollectModal && $this->canCollectInvoices ? $this->collectPaymentMethods : []"
             :types="\App\Enums\OrderPaymentType::cases()"
             :error="$collectError"
         />
