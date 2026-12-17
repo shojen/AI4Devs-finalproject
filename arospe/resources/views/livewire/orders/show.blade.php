@@ -524,7 +524,7 @@
                                     <flux:text size="sm">{{ __('invoices.panel.columns.total') }}</flux:text>
                                     <x-money :amount="$row['total']" class="font-medium {{ $negative ? 'text-red-600 dark:text-red-400' : '' }}" />
                                 </div>
-                                @if (! $isCorrective && $row['remaining'] !== $row['total'])
+                                @if (! $isCorrective)
                                     <div>
                                         <flux:text size="sm">{{ __('invoices.panel.columns.remaining') }}</flux:text>
                                         <x-money :amount="$row['remaining']" />

@@ -16,6 +16,8 @@ use App\Actions\Orders\RemoveOrderItem;
 use App\Actions\Orders\TransitionOrderStatus;
 use App\Actions\Orders\UpdateOrderItemQuantity;
 use App\Concerns\ResolvesFlagReasonLabel;
+use App\Enums\InvoiceDeliveryStatus;
+use App\Enums\InvoiceType;
 use App\Enums\OrderPaymentType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethodCode;
@@ -31,6 +33,7 @@ use App\Models\OrderItem;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Gate;
@@ -74,7 +77,7 @@ use LogicException;
  * @property-read bool $isRefundable
  * @property-read bool $canMarkPaid
  * @property-read bool $needsInvoiceToMarkAsPaid
- * @property-read array{figures: array{total: string, billable: string, netInvoiced: string, uninvoiced: string, collected: string, debt: string, isLegacy: bool}, send: array{mode: string, reasonKey: ?string, recipientUsable: bool, recipientEmail: ?string, attachmentCount: int}, regenerate: array{available: bool, reasonKey: ?string}, markPaid: array{available: bool, reasonKey: ?string}, refund: array{stateAllowed: bool, reasonKey: ?string}, cancel: array{blockedReasonKey: ?string}, invoices: list<array<string, mixed>>} $invoicing
+ * @property-read array{figures: array{total: string, billable: string, netInvoiced: string, uninvoiced: string, collected: string, debt: string, isLegacy: bool}, send: array{mode: string, reasonKey: ?string, recipientUsable: bool, recipientEmail: ?string, attachmentCount: int}, regenerate: array{available: bool, reasonKey: ?string}, markPaid: array{available: bool, reasonKey: ?string}, refund: array{stateAllowed: bool, reasonKey: ?string}, cancel: array{blockedReasonKey: ?string}, invoices: list<array{id: string, number: string, type: InvoiceType, issuedAt: CarbonImmutable, total: string, remaining: string, state: string, correctsNumber: ?string, collected: bool, collectedAt: ?CarbonImmutable, collectionType: ?OrderPaymentType, collectionMethodName: ?string, canSend: bool, sendReasonKey: ?string, canCollect: bool, collectReasonKey: ?string, canUndo: bool, undoReasonKey: ?string, lastDelivery: ?array{status: InvoiceDeliveryStatus, isCopy: bool, recipientEmail: string, at: CarbonImmutable, failureReason: ?string}}>} $invoicing
  * @property-read bool $canViewInvoices
  * @property-read bool $canSendInvoices
  * @property-read bool $canCreateInvoices
@@ -384,7 +387,7 @@ class Show extends Component
      * Ungated and a hint only: the panel renders it for `invoices.view` holders alone, and recipient e-mails
      * only for `invoices.send` holders.
      *
-     * @return array{figures: array{total: string, billable: string, netInvoiced: string, uninvoiced: string, collected: string, debt: string, isLegacy: bool}, send: array{mode: string, reasonKey: ?string, recipientUsable: bool, recipientEmail: ?string, attachmentCount: int}, regenerate: array{available: bool, reasonKey: ?string}, markPaid: array{available: bool, reasonKey: ?string}, refund: array{stateAllowed: bool, reasonKey: ?string}, cancel: array{blockedReasonKey: ?string}, invoices: list<array<string, mixed>>}
+     * @return array{figures: array{total: string, billable: string, netInvoiced: string, uninvoiced: string, collected: string, debt: string, isLegacy: bool}, send: array{mode: string, reasonKey: ?string, recipientUsable: bool, recipientEmail: ?string, attachmentCount: int}, regenerate: array{available: bool, reasonKey: ?string}, markPaid: array{available: bool, reasonKey: ?string}, refund: array{stateAllowed: bool, reasonKey: ?string}, cancel: array{blockedReasonKey: ?string}, invoices: list<array{id: string, number: string, type: InvoiceType, issuedAt: CarbonImmutable, total: string, remaining: string, state: string, correctsNumber: ?string, collected: bool, collectedAt: ?CarbonImmutable, collectionType: ?OrderPaymentType, collectionMethodName: ?string, canSend: bool, sendReasonKey: ?string, canCollect: bool, collectReasonKey: ?string, canUndo: bool, undoReasonKey: ?string, lastDelivery: ?array{status: InvoiceDeliveryStatus, isCopy: bool, recipientEmail: string, at: CarbonImmutable, failureReason: ?string}}>}
      */
     #[Computed]
     public function invoicing(): array
