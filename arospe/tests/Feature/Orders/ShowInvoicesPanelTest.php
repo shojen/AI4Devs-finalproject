@@ -44,6 +44,7 @@ test('the panel lists each invoice with number, type, total, remaining, collecti
         ->and($rowA)->toContain($collected->number)
         ->and($rowA)->toContain(e(__('invoices.badges.standard')))
         ->and($rowA)->toContain('€ 600.00')
+        ->and($rowA)->toContain(e(__('invoices.panel.columns.remaining')))
         ->and($rowA)->toContain('€ '.$describedA['remaining'])
         ->and($rowA)->toContain(e(__('invoices.badges.collected')))
         ->and($rowA)->toContain(e($describedA['collectionMethodName']))
@@ -51,6 +52,7 @@ test('the panel lists each invoice with number, type, total, remaining, collecti
         ->and($rowA)->toContain(e(__('invoices.badges.sent')))
         ->and($rowB)->toContain($open->number)
         ->and($rowB)->toContain('€ 400.00')
+        ->and($rowB)->toContain(e(__('invoices.panel.columns.remaining')))
         ->and($rowB)->toContain('€ '.$describedB['remaining'])
         ->and($rowB)->toContain(e(__('invoices.badges.not_collected')))
         ->and($rowB)->toContain(e(__('invoices.badges.failed')));
@@ -91,6 +93,21 @@ test('a corrective shows a negative total, its corrected invoice number and no s
         ->and($row)->toContain($standard->number)
         ->and($row)->toContain(e(__('invoices.panel.follows_corrected')))
         ->and($row)->not->toContain(e(__('invoices.badges.voided')));
+});
+
+test('a corrected standard invoice shows what remains after its corrective next to its total (T-1, Phase 5)', function () {
+    $order = Invoicing::thousandOrder();
+    $standard = Collecting::invoice($order, '1000.00');
+    Collecting::corrective($standard, '-400.00');
+    InvoicesPanel::actor(['invoices.view']);
+
+    $component = InvoicesPanel::open($order);
+    $row = InvoicesPanel::row($component->html(), $standard->id);
+
+    expect(InvoicesPanel::rowOf($component, $standard)['remaining'])->toBe('600.00')
+        ->and($row)->toContain('€ 1000.00')
+        ->and($row)->toContain(e(__('invoices.panel.columns.remaining')))
+        ->and($row)->toContain('€ 600.00');
 });
 
 test('a voided standard invoice shows the Voided badge (T-1)', function () {
