@@ -3,10 +3,10 @@
 > **Status: New (Phase 1 complete 2026-11-15).** Epic 6 — Invoicing (ad-hoc; requested by the
 > owner on 2026-11-14, not yet in docs/PRD). Third of three stories split from the former 0109
 > (INVEST "Small", approved 2026-11-15). Blocked on
-> [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) (refund cap, cancel
-> block), [0108](done/0108-regenerate-invoices-after-order-edit-backend.md) (regenerate, preview),
-> [0109a](done/0109a-orders-list-invoice-send-ui.md) (`DescribeOrderInvoicing`) and
-> [0109b](done/0109b-order-detail-invoices-panel-ui.md) (the `Show::invoicing` and `canViewInvoices`
+> [0107](../done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) (refund cap, cancel
+> block), [0108](../done/0108-regenerate-invoices-after-order-edit-backend.md) (regenerate, preview),
+> [0109a](../done/0109a-orders-list-invoice-send-ui.md) (`DescribeOrderInvoicing`) and
+> [0109b](../done/0109b-order-detail-invoices-panel-ui.md) (the `Show::invoicing` and `canViewInvoices`
 > computeds, and the panel buttons this story's callout explains). No dependents.
 
 ## Description
@@ -41,10 +41,10 @@ frontend (related_task_id: 0109a, 0109b, 0107, 0108) | includes database-expert:
 ## Ownership across the split
 - **0109c (this story):** the out-of-date callout, Regenerate button and dialog, the disabled
   reasons on refund and cancel, the refund-limit block in the refund modal.
-- **[0109a](done/0109a-orders-list-invoice-send-ui.md):** `DescribeOrderInvoicing` (whose `regenerate`,
+- **[0109a](../done/0109a-orders-list-invoice-send-ui.md):** `DescribeOrderInvoicing` (whose `regenerate`,
   `refund`, `cancel`, `markPaid` slices this story reads) and the list button (its out-of-date
   disabled state).
-- **[0109b](done/0109b-order-detail-invoices-panel-ui.md):** the panel and its send/collect/undo
+- **[0109b](../done/0109b-order-detail-invoices-panel-ui.md):** the panel and its send/collect/undo
   buttons, which already show the out-of-date reason from the describer, and the `invoicing`
   computed.
 - **Not here:** "Mark as paid" visibility (`Order::canMarkAsPaid()` excludes out-of-date orders,
@@ -348,9 +348,9 @@ the maximum and prevents an over-limit submission.
 - [ ] Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream (final list): [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
-  [0108](done/0108-regenerate-invoices-after-order-edit-backend.md),
-  [0109a](done/0109a-orders-list-invoice-send-ui.md), [0109b](done/0109b-order-detail-invoices-panel-ui.md).
+- Upstream (final list): [0107](../done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
+  [0108](../done/0108-regenerate-invoices-after-order-edit-backend.md),
+  [0109a](../done/0109a-orders-list-invoice-send-ui.md), [0109b](../done/0109b-order-detail-invoices-panel-ui.md).
   0109b is a real dependency: this story reads `Show::invoicing` and `canViewInvoices`, which
   0109b creates.
 - Risk: `refundQuantities` becoming live adds a round trip per keystroke (debounced); acceptable
@@ -393,3 +393,12 @@ the maximum and prevents an over-limit submission.
   precedence (not-allowed first), with T-6/T-7 cases for it. Non-blocking notes folded into
   "Backend contracts used" (goods-base cap and pinned no-tax/no-shipping fixtures,
   `app(Invoice::class)`, the `invoice` error key). Phase 2 (INVEST) re-review pending.
+- Phase 2 (INVEST) re-review on 2026-12-18 by code-reviewer — approved — all three blocking issues
+  are closed against the code: the regenerate dialog supplies every `<x-confirm-dialog>` prop
+  (`:show`, `model`, `test-prefix="regenerate"`, actions, heading, labels, `body`) and uses the
+  hooks it generates, with the extra lines in the slot; the cancel flow and T-7 use the real
+  `cancelOrder(bool $adjust, CancelOrder)` after `confirmCancel()`; refund and cancel check
+  permission before their reason (T-6/T-7 cover it); the `maxRefundableAmount()` wording matches
+  `Order.php` and the fixtures are pinned. Non-blocking, for the implementer: `FormatInvoiceMoney`
+  is `__invoke(string $amount, string $locale)`, so pass `app()->getLocale()`;
+  `invoicing.regenerate_title` needs `['number' => $order->order_number]`.
