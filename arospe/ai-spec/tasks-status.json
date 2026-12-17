@@ -7,9 +7,9 @@
       "slug": "0109b-order-detail-invoices-panel-ui",
       "title": "Order detail: invoices panel with download, send, collect and undo (frontend)",
       "depends_on": [],
-      "status": "ready",
-      "claimed_by": null,
-      "claimed_at": null,
+      "status": "claimed",
+      "claimed_by": "worktree-0109b-order-detail-invoices-panel-ui",
+      "claimed_at": "2026-12-17T10:10:37Z",
       "touches": [
         "app/Livewire/Orders/Show.php",
         "resources/views/livewire/orders/show.blade.php",
