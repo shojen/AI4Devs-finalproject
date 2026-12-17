@@ -238,7 +238,7 @@ the column). No backfill.
   `AssertNumberingFormatIsFree` throws on `<series>_prefix` with
   `invoice-settings.numbering.next_number_exists`. Screens build their read sides on these tables
   through their own read actions (`DescribeOrderInvoicing` in
-  [0109a](../in-progress/0109a-orders-list-invoice-send-ui.md); `ListInvoices` and `FindInvoiceableOrders` in
+  [0109a](0109a-orders-list-invoice-send-ui.md); `ListInvoices` and `FindInvoiceableOrders` in
   [0110](../0110-billing-section-ui.md)).
 - **FD-18 Logo restrict.** `invoices.logo_media_id` is `restrictOnDelete`, so a gallery image used
   on an issued invoice cannot be deleted (the frozen look; owner question Q-0102-5 (a)). No media

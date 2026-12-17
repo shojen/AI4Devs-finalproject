@@ -1,11 +1,11 @@
 # [0109a] Orders list: invoice send button, and the order invoicing read side (frontend)
 
-> **Status: In progress (Phase 3 started 2026-12-17; Phase 2 re-review approved 2026-12-17).** Epic 6 — Invoicing (ad-hoc; requested by the
+> **Status: Done (closed 2026-12-17).** Epic 6 — Invoicing (ad-hoc; requested by the
 > owner on 2026-11-14, not yet in docs/PRD). First of three stories split from the former 0109
 > (INVEST "Small", approved 2026-11-15). Blocked on
-> [0104](../done/0104-send-invoice-by-email-backend.md), [0106a](../done/0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
-> [0107](../done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) and
-> [0108](../done/0108-regenerate-invoices-after-order-edit-backend.md) (their refusals are what the
+> [0104](0104-send-invoice-by-email-backend.md), [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
+> [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md) and
+> [0108](0108-regenerate-invoices-after-order-edit-backend.md) (their refusals are what the
 > read side mirrors). Dependents: [0109b](../0109b-order-detail-invoices-panel-ui.md),
 > [0109c](../0109c-order-detail-regenerate-and-refund-limit-ui.md),
 > [0110](../0110-billing-section-ui.md) and [0110a](../0110a-billing-collect-and-undo-ui.md)
@@ -366,10 +366,10 @@ Real `RolePermissionSeeder`, `Notification::fake()` / `Queue::fake()` as 0104 do
 `Log::spy()`, factories for invoices and deliveries.
 
 Read side
-- [ ] D-1 `__invoke` shape and figures equal `ComputeOrderInvoiceBalance` for: no invoice,
+- [x] D-1 `__invoke` shape and figures equal `ComputeOrderInvoiceBalance` for: no invoice,
   legacy paid (`isLegacy` true, debt 0.00), one live uncollected, 600 collected + 400 not,
   voided with corrective, cancelled.
-- [ ] D-2 Parity dataset (FD-2): states x {`SendOrderInvoices`, `SendInvoice`, `CollectInvoice`,
+- [x] D-2 Parity dataset (FD-2): states x {`SendOrderInvoices`, `SendInvoice`, `CollectInvoice`,
   `UndoInvoiceCollection`, `MarkOrderAsPaid`, `RecordRefund` state check, `CancelOrder` collected
   block, `RegenerateOrderInvoices`}: allowed iff the action succeeds (run in a rolled-back
   transaction with an all-permissions actor), reason key equals the thrown message key. Rows
@@ -377,64 +377,64 @@ Read side
   issuer incomplete" and "must issue + customer missing"; and, for both send actions, "throttled"
   (5 recorded sends in the window, seeded per row with `RateLimiter::hit` on that row's own
   order, since the cache counter is not rolled back with the database transaction).
-- [ ] D-3 Send-mode dataset: issue_and_send, send (incl. only failed deliveries), resend, none,
+- [x] D-3 Send-mode dataset: issue_and_send, send (incl. only failed deliveries), resend, none,
   unsent corrective after a voided invoice.
-- [ ] D-4 `forOrders` and `forInvoices` (models and ids): at most 4 queries for 1 and for 30
+- [x] D-4 `forOrders` and `forInvoices` (models and ids): at most 4 queries for 1 and for 30
   orders, measured with `DomainQueryLog::statements($callback, DomainQueryLog::INVOICING_TABLES)`;
   with the database cache store, at most 1 `cache` `SELECT` (plus the store's bounded expired-row
   cleanup) and no application cache write (no put/increment/forget through the repository) for 1
   and for 30 orders; results equal `__invoke` slice by slice.
-- [ ] D-5 Reachability: only `Orders\Index`, `Orders\Show` and (when they exist) the 0110/0110a
+- [x] D-5 Reachability: only `Orders\Index`, `Orders\Show` and (when they exist) the 0110/0110a
   components reference the class.
-- [ ] D-6 `failureReason` never contains an e-mail address or a path.
+- [x] D-6 `failureReason` never contains an e-mail address or a path.
 
 Throttle (`tests/Feature/Invoices/InvoiceSendThrottleTest.php`, FD-9)
-- [ ] S-1 5 sends of one order succeed; the 6th is refused on key `invoice` with
+- [x] S-1 5 sends of one order succeed; the 6th is refused on key `invoice` with
   `invoices.errors.send_throttled`, no delivery recorded, no invoice issued.
-- [ ] S-2 The refusal is logged (`send_rate_limited`) once per window, not once per refused call.
-- [ ] S-3 Refused sends (any state refusal) and failed sends (`issued_but_not_queued`) do not
+- [x] S-2 The refusal is logged (`send_rate_limited`) once per window, not once per refused call.
+- [x] S-3 Refused sends (any state refusal) and failed sends (`issued_but_not_queued`) do not
   consume the quota.
-- [ ] S-4 Per-order isolation: another order of the same customer and actor still sends.
-- [ ] S-5 `SendInvoice` and `SendOrderInvoices` share the counter.
-- [ ] S-6 The automatic issue-and-send path (0105) is not throttled.
-- [ ] S-7 Existing `DomainQueryLog` dashboard callers are unchanged (null `$tables` = `TABLES`).
-- [ ] S-8 `throttledOrderIds()` agrees with `tooManyAttempts` (under, at, over the limit, expired
+- [x] S-4 Per-order isolation: another order of the same customer and actor still sends.
+- [x] S-5 `SendInvoice` and `SendOrderInvoices` share the counter.
+- [x] S-6 The automatic issue-and-send path (0105) is not throttled.
+- [x] S-7 Existing `DomainQueryLog` dashboard callers are unchanged (null `$tables` = `TABLES`).
+- [x] S-8 `throttledOrderIds()` agrees with `tooManyAttempts` (under, at, over the limit, expired
   timer) and makes no application cache write (asserted on cache events, not on raw `DELETE`
   statements, since the database store prunes expired rows inside `many()`).
 
 Component level
-- [ ] T-1 Dataset situation x actor (`send` only; `send` + `create`; none): label, disabled
+- [x] T-1 Dataset situation x actor (`send` only; `send` + `create`; none): label, disabled
   reason (`out_of_date`, `customer_deleted`, `customer_email_unusable`, `issuer_incomplete`,
   `send_throttled`, nothing to send) or absence; "Issue and send" without `create` disabled with
   `needs_create`.
-- [ ] T-2 Absence asserted on the DOM: `assertDontSeeHtml('data-test="send-invoice-'.$id.'"')`.
-- [ ] T-3 Never sent: `confirmSendInvoices` then `sendInvoices`: one original delivery, dialog
+- [x] T-2 Absence asserted on the DOM: `assertDontSeeHtml('data-test="send-invoice-'.$id.'"')`.
+- [x] T-3 Never sent: `confirmSendInvoices` then `sendInvoices`: one original delivery, dialog
   closed, success toast with number and e-mail.
-- [ ] T-4 Already sent: copy delivery.
-- [ ] T-5 No invoice, uninvoiced > 0: invoice issued for the whole uninvoiced amount, one original.
-- [ ] T-6 Unusable e-mail, soft-deleted customer, out of date, throttled, forced past the UI: danger toast
+- [x] T-4 Already sent: copy delivery.
+- [x] T-5 No invoice, uninvoiced > 0: invoice issued for the whole uninvoiced amount, one original.
+- [x] T-6 Unusable e-mail, soft-deleted customer, out of date, throttled, forced past the UI: danger toast
   with the action's message, no delivery, no invoice issued.
-- [ ] T-7 `sendInvoices` called twice after one confirm: one original only; the second call is a
+- [x] T-7 `sendInvoices` called twice after one confirm: one original only; the second call is a
   silent no-op.
-- [ ] T-8 `confirmSendInvoices` with an unlisted id or a disabled row: no-op, id stays null.
-- [ ] T-9 `set('confirmingSendOrderId', $other)` refused (`#[Locked]`).
-- [ ] T-10 Without `invoices.send`, `sendInvoices` called directly: 403, one logged refusal, no
+- [x] T-8 `confirmSendInvoices` with an unlisted id or a disabled row: no-op, id stays null.
+- [x] T-9 `set('confirmingSendOrderId', $other)` refused (`#[Locked]`).
+- [x] T-10 Without `invoices.send`, `sendInvoices` called directly: 403, one logged refusal, no
   delivery; "Issue and send" without `invoices.create`: 403, logged, no invoice.
-- [ ] T-11 Reflection allow-list equals the edited list (FD-7).
-- [ ] T-12 The total number of statements the list render runs (every table, `DB::listen`) with
+- [x] T-11 Reflection allow-list equals the edited list (FD-7).
+- [x] T-12 The total number of statements the list render runs (every table, `DB::listen`) with
   20 invoiced orders equals that with 2 (bounded; catches an N+1 on any table, `invoice_lines` or
   `payment_methods` included).
-- [ ] T-13 `delivery` refusal: warning toast, invoice exists, row mode becomes `send` after refresh.
-- [ ] T-14 The recipient e-mail is not a public property and not in any log line.
-- [ ] T-15 en/es keys with parity; no raw key rendered.
+- [x] T-13 `delivery` refusal: warning toast, invoice exists, row mode becomes `send` after refresh.
+- [x] T-14 The recipient e-mail is not a public property and not in any log line.
+- [x] T-15 en/es keys with parity; no raw key rendered.
 
 Browser level (bounded waits, `assertNoJavaScriptErrors`)
-- [ ] B-1 Click `send-invoice-{id}`, the dialog shows number and recipient, confirm, toast; after
+- [x] B-1 Click `send-invoice-{id}`, the dialog shows number and recipient, confirm, toast; after
   refresh the label is "Resend (copy)".
-- [ ] B-2 Two rapid clicks on `send-invoice-confirm`, then (after a bounded wait) one delivery
+- [x] B-2 Two rapid clicks on `send-invoice-confirm`, then (after a bounded wait) one delivery
   row (the race itself is 0104's concurrency test).
-- [ ] B-3 Disabled branch: hovering the wrapper shows the reason tooltip.
-- [ ] B-4 Phone viewport: the actions cell wraps, no horizontal page scroll.
+- [x] B-3 Disabled branch: hovering the wrapper shows the reason tooltip.
+- [x] B-4 Phone viewport: the actions cell wraps, no horizontal page scroll.
 
 ## Expected outcome
 From the orders list a manager sends, resends as a copy, or issues and sends an order's invoice
@@ -442,36 +442,36 @@ after one confirmation, and sees why the button is disabled when it is; every in
 ask one tested collaborator what is possible.
 
 ## Acceptance criteria
-- [ ] `DescribeOrderInvoicing` exists with the three forms above, parity-tested against the
+- [x] `DescribeOrderInvoicing` exists with the three forms above, parity-tested against the
   actions (the `markPaid` rule mirrors `MarkOrderAsPaid`'s full refusal chain), within the 4-query
   budget measured over `DomainQueryLog::INVOICING_TABLES`, reachable only from the listed
   components.
-- [ ] Both send actions refuse a 6th recorded send of one order within an hour with
+- [x] Both send actions refuse a 6th recorded send of one order within an hour with
   `invoices.errors.send_throttled`, log it once per window, and do not throttle the automatic
   0105 send; the describer reports the throttled state.
-- [ ] `DomainQueryLog` gains the optional table scope without changing the dashboard tests.
-- [ ] The row button follows FD-3/FD-4 and the send-mode rule; disabled states show the action's
+- [x] `DomainQueryLog` gains the optional table scope without changing the dashboard tests.
+- [x] The row button follows FD-3/FD-4 and the send-mode rule; disabled states show the action's
   own reason.
-- [ ] Every send is confirmed; success, refusal and issued-not-queued are reported by toast.
-- [ ] Forged openers, locked-id writes and unauthorized sends are refused (logged by the action).
-- [ ] The reflection allow-list is edited deliberately.
-- [ ] en/es keys with parity.
+- [x] Every send is confirmed; success, refusal and issued-not-queued are reported by toast.
+- [x] Forged openers, locked-id writes and unauthorized sends are refused (logged by the action).
+- [x] The reflection allow-list is edited deliberately.
+- [x] en/es keys with parity.
 
 ## Definition of Done
-- [ ] Tests written and green
-- [ ] Code reviewed (code-reviewer)
-- [ ] No security findings (appsec-auditor) — e-mail disclosure, forged sends, send throttle
-- [ ] Documentation updated (docs-keeper): `docs/api/orders.md` (list writers, row button),
+- [x] Tests written and green
+- [x] Code reviewed (code-reviewer)
+- [x] No security findings (appsec-auditor) — e-mail disclosure, forged sends, send throttle
+- [x] Documentation updated (docs-keeper): `docs/api/orders.md` (list writers, row button),
   the invoices API doc (`DescribeOrderInvoicing`; `docs/api/invoices.md` loses the "No rate
   limit on resend" limitation and documents the per-order send throttle)
-- [ ] Acceptance criteria met
-- [ ] Pint unscoped, Larastan level 7, full suite green
+- [x] Acceptance criteria met
+- [x] Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream (final list): [0104](../done/0104-send-invoice-by-email-backend.md),
-  [0106a](../done/0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
-  [0107](../done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
-  [0108](../done/0108-regenerate-invoices-after-order-edit-backend.md) (transitively 0101b and 0106). The
+- Upstream (final list): [0104](0104-send-invoice-by-email-backend.md),
+  [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
+  [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md),
+  [0108](0108-regenerate-invoices-after-order-edit-backend.md) (transitively 0101b and 0106). The
   send dialog texts (`orders.invoice_send.dialog_*`) and hooks `send-invoice-dialog` /
   `send-invoice-confirm` are reused by [0110](../0110-billing-section-ui.md).
 - Risk: the parity test is the only guard against drift; any later change to an action's refusal
@@ -490,16 +490,16 @@ ask one tested collaborator what is possible.
     different limit or window chosen by the owner.
 
 ## Technical tasks
-- [ ] Red tests: describer (shape, parity, query count, reachability), throttle, list component,
+- [x] Red tests: describer (shape, parity, query count, reachability), throttle, list component,
   browser.
-- [ ] `DomainQueryLog`: optional `$tables` parameter on `capture()`/`statements()` and
+- [x] `DomainQueryLog`: optional `$tables` parameter on `capture()`/`statements()` and
   `INVOICING_TABLES`.
-- [ ] `ThrottleInvoiceSend` and its call in `SendInvoice`/`SendOrderInvoices`; lang
+- [x] `ThrottleInvoiceSend` and its call in `SendInvoice`/`SendOrderInvoices`; lang
   `invoices.errors.send_throttled` en/es.
-- [ ] `DescribeOrderInvoicing` with `__invoke`, `forOrders`, `forInvoices`.
-- [ ] `Orders\Index` row key, computeds, confirm/dismiss/send; view and dialog; lang en/es.
-- [ ] Edit the reflection allow-list and the class docblock.
-- [ ] Pint, Larastan, targeted then full suite; hand the docs items to docs-keeper.
+- [x] `DescribeOrderInvoicing` with `__invoke`, `forOrders`, `forInvoices`.
+- [x] `Orders\Index` row key, computeds, confirm/dismiss/send; view and dialog; lang en/es.
+- [x] Edit the reflection allow-list and the class docblock.
+- [x] Pint, Larastan, targeted then full suite; hand the docs items to docs-keeper.
 
 ## Phase records
 - Phase 1 (Three Amigos) complete on 2026-11-15 — participants: product-owner (facilitator),
@@ -509,3 +509,10 @@ ask one tested collaborator what is possible.
 - Phase 2 (INVEST) re-review on 2026-12-16 by code-reviewer — rejected — the three earlier gaps are closed against the merged code (markPaid chain matches `MarkOrderAsPaid::assertMarkable` + `CreateStandardInvoice`; FD-9 throttle; `INVOICING_TABLES` scope), but the rework adds one new contradiction: `forOrders`/`forInvoices` call `RateLimiter::tooManyAttempts` once per order and the story calls that "a cache read, not a database query", while `CACHE_STORE` defaults to `database` (`.env.example`, `config/cache.php`) and tests run on `array`, so the unpaginated list does up to 2N `cache`-table queries (plus a possible DELETE from `resetAttempts` in a "read-only" describer) that FD-8 forbids and D-4/T-12 cannot see; batch the throttle read into one `many()` call and prove it with the database cache store.
 - Phase 1 amendment on 2026-12-17 by the orchestrator (story text only), closing the 2026-12-16 re-review's blocking issue: the describer reads the throttle through one `ThrottleInvoiceSend::throttledOrderIds()` cache `many()` call (no write, at most one `cache` statement whatever N, proven in D-4 with the database cache store, S-8); non-blocking notes folded in (numbering refusals and the in-transaction `already_paid` out of scope, invoice sum from the single invoices read, per-row throttle seeding in D-2, fixed-window wording, T-12 counts every table); Type is now "frontend + bounded backend", a deliberate exception to the full-stack split rule because 0104 assigned the resend limit to this story. Phase 2 (INVEST) re-review pending.
 - Phase 2 (INVEST) re-review on 2026-12-17 by code-reviewer — approved — the 2026-12-16 blocking issue is closed: every describer form reads the throttle through one `ThrottleInvoiceSend::throttledOrderIds()` `many()` call, bounded whatever N and proven with the database cache store (D-4, S-8); the folded-in notes are consistent with `MarkOrderAsPaid`, `AllocateInvoiceNumber` and `RateLimiter`; INVEST holds (Small at its limit, split-rule exception recorded). Non-blocking: `DatabaseStore::many()` itself deletes expired rows (`forgetManyIfExpired`), so with an expired key the bound is one SELECT plus at most one housekeeping DELETE on `cache`; D-4/S-8 should assert "no application write" (no put/increment/forget through the repository), not zero DELETE statements.
+- Phase 4 (security) on 2026-12-17 by appsec-auditor — findings — one Low must be fixed: `resources/views/livewire/orders.blade.php:164` hand-quotes the id in `wire:click="confirmSendInvoices('{{ $order['id'] }}')"`, breaking the binding `@js()` rule in `docs/security/blade-livewire-output-encoding.md` (the sibling Mark-as-paid button at :121 already uses `@js`); use `confirmSendInvoices(@js($order['id']))`. Forged sends (locked id, action-level authorize + log, unlisted ids, double submit), e-mail disclosure (dialog/toast only, behind `invoices.send`, never in state, snapshot or logs; toast rendered as a text node) and the per-order throttle (shared key, checked after authorize, only successful sends counted, log once per window) pass. Non-blocking: the describer's `__invoke`/`forInvoices` return recipient e-mails ungated (0109b must gate them on `invoices.send`); the once-per-window log marker is not aligned with the throttle window; concurrent overshoot and a 1-hour insider lockout of one order are accepted under FD-9.
+- Phase 4 (security) re-audit on 2026-12-17 by appsec-auditor — approved — F-1 fixed in f9784c7b: `confirmSendInvoices({{ \Illuminate\Support\Js::from($order['id']) }})` compiles to `e(Js::from(...))`, and `Js` is Htmlable so the output is the JSON_HEX encoding `@js()` produces (verified: `x'<y"&` gives `'x\u0027\u003Cy\u0022\u0026'`); this satisfies the encoding rule, and `docs/security/blade-livewire-output-encoding.md` now documents the form for Flux components that Flux does not pre-compile. F-3 fixed: the marker decay is `max(1, RateLimiter::availableIn($key))` (timer always present when throttled), covered by the new next-window test (InvoiceSendThrottleTest 29/29 green). F-2 closed by the describer docblock and the new 0109b acceptance criterion and test. F-4 not applied by contract (T-10, no leak) — accepted as Info.
+- Phase 5 (review) on 2026-12-17 by code-reviewer — approved — Gherkin and acceptance criteria met by the code and tests (T-1..T-15, D-1..D-6, S-1..S-8, B-1..B-4); conventions hold (class-based component, method-injected action, `app()` only in computeds, `#[Locked]` id, `Js::from` encoding); Larastan clean on the changed app files; the three edits to existing tests are legitimate (fresh copy for refreshing actions, the new state properties, one pinned page-level `order_id in (...)` read) and not weakened. Non-blocking: `confirmingSendRow` re-derives the attachment count (latest delivery instead of any queued/sent one, and omits the to-be-issued invoice under issue_and_send), so take the count from the describer (`send.attachmentCount`) now or in 0109b; the dismiss label borrows `orders.payment.dialog_dismiss` instead of an `invoice_send` leaf; the dialog amount hardcodes `€ ` (same precedent as sales-overview). Full-suite counts to be appended by the orchestrator.
+- Phase 3 (TDD) on 2026-12-17 — backend-qa and frontend-qa wrote the red tests (157 backend, 31 component + 5 browser; DomainQueryLog scope green on Dashboard 615/5 skipped), backend-expert and frontend-expert turned them green. Orchestrator corrections: the parity test hands the action `$order->fresh()` (MarkOrderAsPaid/RecordRefund refresh the model they get and the rollback does not undo it); two pre-existing mark-as-paid tests updated on purpose for the two send-dialog properties and the one page-level `forOrders` invoice read.
+- Phase 5 follow-up on 2026-12-17 by the orchestrator (reviewer's non-blocking notes): the send dialog's attachment count now comes from `DescribeOrderInvoicing::__invoke()` (`send.attachmentCount`, parity-tested against what `SendOrderInvoices` sends) instead of being re-derived in the list (FD-1); the dialog has its own `orders.invoice_send.dialog_dismiss` key. Full suite on the final code (unscoped, directory chunks, 2026-12-17): Unit+Orders+Models+Policies 2253 passed; Blog+Dashboard+Users+Customers+ProductCategories+InvoiceSettings+Seeders+StoreLanguages+Roles 3190 passed, 5 skipped; Invoices+Products and the remaining Feature directories 3030 passed, 2 skipped; Browser 347 passed, 3 skipped; 0 failures. Pint unscoped passed; Larastan level 7 0 errors.
+- Phase 6 (docs) on 2026-12-17 by docs-keeper — `docs/api/invoices.md` (describer, send throttle; the no-rate-limit limitation removed), `docs/api/orders.md` (second writer, send button and dialog), `docs/testing/backend/feature-integration-tests.md` (DomainQueryLog scope), `docs/conventions/code-style.md` (constructor-free exception), `docs/security/blade-livewire-output-encoding.md` (`Js::from()` form, by appsec-auditor), `docs/README.md`, epic-6 digest; old footers moved to `docs/history/`.
+- Phase 7 (closure) on 2026-12-17 — moved to `done/`, link check both directions, tasks map and status regenerated; PR against `main`.

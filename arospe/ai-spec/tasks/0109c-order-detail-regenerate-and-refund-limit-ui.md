@@ -5,7 +5,7 @@
 > (INVEST "Small", approved 2026-11-15). Blocked on
 > [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) (refund cap, cancel
 > block), [0108](done/0108-regenerate-invoices-after-order-edit-backend.md) (regenerate, preview),
-> [0109a](in-progress/0109a-orders-list-invoice-send-ui.md) (`DescribeOrderInvoicing`) and
+> [0109a](done/0109a-orders-list-invoice-send-ui.md) (`DescribeOrderInvoicing`) and
 > [0109b](0109b-order-detail-invoices-panel-ui.md) (the `Show::invoicing` and `canViewInvoices`
 > computeds, and the panel buttons this story's callout explains). No dependents.
 
@@ -41,7 +41,7 @@ frontend (related_task_id: 0109a, 0109b, 0107, 0108) | includes database-expert:
 ## Ownership across the split
 - **0109c (this story):** the out-of-date callout, Regenerate button and dialog, the disabled
   reasons on refund and cancel, the refund-limit block in the refund modal.
-- **[0109a](in-progress/0109a-orders-list-invoice-send-ui.md):** `DescribeOrderInvoicing` (whose `regenerate`,
+- **[0109a](done/0109a-orders-list-invoice-send-ui.md):** `DescribeOrderInvoicing` (whose `regenerate`,
   `refund`, `cancel`, `markPaid` slices this story reads) and the list button (its out-of-date
   disabled state).
 - **[0109b](0109b-order-detail-invoices-panel-ui.md):** the panel and its send/collect/undo
@@ -329,7 +329,7 @@ the maximum and prevents an over-limit submission.
 ## Dependencies, risks, open questions
 - Upstream (final list): [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
   [0108](done/0108-regenerate-invoices-after-order-edit-backend.md),
-  [0109a](in-progress/0109a-orders-list-invoice-send-ui.md), [0109b](0109b-order-detail-invoices-panel-ui.md).
+  [0109a](done/0109a-orders-list-invoice-send-ui.md), [0109b](0109b-order-detail-invoices-panel-ui.md).
   0109b is a real dependency: this story reads `Show::invoicing` and `canViewInvoices`, which
   0109b creates.
 - Risk: `refundQuantities` becoming live adds a round trip per keystroke (debounced); acceptable
