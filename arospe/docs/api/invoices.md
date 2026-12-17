@@ -217,7 +217,7 @@ When `auto_issue_on_order` is on, a new order gets one itemised invoice for its 
 
 ## Collecting an invoice (story 0106)
 
-No route and no screen yet (the UI is stories 0109b/0110a): two self-authorizing actions. Schema: [`orders.collected_amount`](../database/schema-orders/orders.md#orders) and the five collection columns on `invoices` ([invoices schema](../database/schema-other/invoices.md)); status derivation: [Orders - derived payment status](orders.md#derived-payment-status-and-the-partiallypaid-matrix-story-0106).
+Two self-authorizing actions (the order detail's UI is story 0109b; the Billing UI is 0110a). Schema: [`orders.collected_amount`](../database/schema-orders/orders.md#orders) and the five collection columns on `invoices` ([invoices schema](../database/schema-other/invoices.md)); status derivation: [Orders - derived payment status](orders.md#derived-payment-status-and-the-partiallypaid-matrix-story-0106).
 
 | Class | Contract |
 | --- | --- |
@@ -228,9 +228,20 @@ No route and no screen yet (the UI is stories 0109b/0110a): two self-authorizing
 
 - **Refusals** are `ValidationException`s keyed `invoice` (keys under `invoices.errors.*`, en/es parity). Collect: `collect_voided`, `collect_corrective` (a corrective is collected together with the invoice it corrects), `already_collected`, `collection_cancelled`, and the out-of-date guard. Undo: `not_collected`, `collect_voided`, `undo_has_corrective`, `undo_has_refund`, `collection_cancelled`, out-of-date. A missing payment method is keyed `payment_method` (`payment_method_missing`). Authorization always comes first.
 - **Net collected** = signed sum of collected standard invoices plus correctives of collected invoices; correctives carry no collection columns of their own.
-- **Permission:** both abilities share `invoices.collect` (`InvoicePolicy::COLLECT_PERMISSION`); see [authorization catalog](../architecture/authorization/overview-catalog-seeding.md#permission-catalog). Refusals are logged with `target_type = invoice`.
+- **Permission:** both abilities share `invoices.collect` (`InvoicePolicy::COLLECT_PERMISSION`); since story 0109b `collect(User, ?Invoice = null)` and `uncollect(User, ?Invoice = null)` accept a class-level check (optional target, as `send`), so `Gate::allows('collect', Invoice::class)` works for every actor, not only the Super Admin (see the [errors log](../errors-log.md)); see [authorization catalog](../architecture/authorization/overview-catalog-seeding.md#permission-catalog). Refusals are logged with `target_type = invoice`.
 - **Legacy invoicing.** `IssueInvoiceForOrder` on an order with no invoice and a paid-like stored status may only invoice the whole uninvoiced amount (error on `amount`) and the invoice is born collected (`collection_carried_over = true`).
 - **Order model additions:** `collected_amount` cast, `debt(): string`, `latestCollectedInvoice()` and `paymentLine()` (feed the order's payment line); `canMarkAsPaid()` / `needsInvoiceToMarkAsPaid()` (story 0106a); `Invoice::collectedBy()`, `collectionPaymentMethod()`, `isCollected()`, scopes `collected()` / `uncollected()`.
+
+## Shared invoice UI pieces (story 0109b)
+
+Built for the order detail panel ([orders.md](orders.md#the-invoices-panel-and-its-writers-story-0109b)) and reused by Billing (0110, 0110a). All live in `resources/views/components/invoice/`; each file's header comment is its consumer contract.
+
+- **`ListCollectionPaymentMethods`** (`__invoke(): list<array{id, name, code, defaultType: ?OrderPaymentType}>`): gated by `invoices.collect` through `LogRefusedPrivilegedAttempt::authorize('collect', Invoice::class)`; ordered by `code`. `payment_methods` has no active flag, so every method is listed; **this class is the one place an active filter goes** when story 0106 FD-6's inactive state arrives. `PaymentMethodCode::defaultPaymentType()` maps each code to its default `OrderPaymentType` (an exhaustive `match`, so a new case fails static analysis until mapped; `BankTransfer` gives `Transfer`).
+- **Badges** (anonymous components, escaped text only; extra attributes land on the badge so callers add their own `data-test`): `<x-invoice.type-badge :type>` (`InvoiceType`: standard or corrective), `<x-invoice.state-badge :state>` (`live|voided|corrective`; only `voided` renders), `<x-invoice.collection-badge :collected :derived>` (`derived` = a corrective, muted with the "follows the corrected invoice" tooltip) and `<x-invoice.delivery-badge :status :is-copy :failure-reason :at>` (`InvoiceDeliveryStatus` or null for a dash; the failure reason shows in a tooltip; it **never receives the recipient e-mail**, which stays in the send dialogs for `invoices.send` holders).
+- **`<x-invoice.collect-dialog>`** props `show`, `invoice-number`, `methods`, `types`, `error`. **Host contract:** the Livewire host owns `showCollectModal`, `collectPaymentMethodId`, `collectType`, `collectError` and the methods `collectInvoice` and `closeCollectModal`, plus the pending invoice id, its authorization and the validation of both selections. An anonymous component cannot read the host's property, hence the explicit `:show`. Hooks sit on inner content inside `@if ($show)`, never on `<flux:modal>`: `collect-invoice-modal`, `collect-method`, `collect-type`, `collect-error`, `collect-submit`, `collect-dismiss`.
+- **`<x-invoice.undo-collection-dialog>`** props `show`, `invoice-number`: a thin wrapper over `<x-confirm-dialog>` with `test-prefix="undo-collection"` (hooks `confirm-dialog-undo-collection`, `-confirm`, `-dismiss`). Host owns `showUndoDialog`, `undoCollection`, `cancelUndo`.
+- **Recipient e-mails** are rendered by the panel only for `invoices.send` holders (0109a F-2); the describer returns them ungated and the screen drops them.
+- **Corrective collection badge.** The panel reads the corrected row's `collected` in the view; having `DescribeOrderInvoicing` provide it is deferred to story 0110, which owns the Billing rows.
 
 ## Regenerating the invoices of an edited order (story 0108)
 
@@ -263,4 +274,4 @@ $correctives = ($this->voidLiveInvoices)($lockedOrder, InvoiceCorrectionReason::
 
 The issuing lock order and its rationale are in [orders.md](orders.md#lock-order-convention-project-wide).
 
-_Last updated: 2026-12-17 — Story 0109a: the read-only `DescribeOrderInvoicing` and the per-order `ThrottleInvoiceSend` added (the resend rate-limit limitation is closed); the send actions refuse with `send_throttled`; earlier action contracts unchanged._
+_Last updated: 2026-12-17 — Story 0109b: `InvoicePolicy::collect`/`uncollect` accept a class-level check, and the shared badges, collect/undo dialogs and `ListCollectionPaymentMethods` are documented; earlier action contracts unchanged._
