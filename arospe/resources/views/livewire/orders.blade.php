@@ -233,7 +233,7 @@
 
                 <div class="flex gap-3 justify-end">
                     <flux:button variant="outline" wire:click="dismissSendInvoices" data-test="send-invoice-dismiss">
-                        {{ __('orders.payment.dialog_dismiss') }}
+                        {{ __('orders.invoice_send.dialog_dismiss') }}
                     </flux:button>
                     <flux:button
                         variant="primary"

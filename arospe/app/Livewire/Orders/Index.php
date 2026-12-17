@@ -287,14 +287,8 @@ class Index extends Component
                 $description = app(DescribeOrderInvoicing::class)($order);
                 $recipientEmail = $description['send']['recipientEmail'];
                 $issueAmount = $description['figures']['uninvoiced'];
-                $attachmentCount = collect($description['invoices'])
-                    ->filter(fn (array $invoice): bool => match ($invoice['state']) {
-                        'live' => true,
-                        'corrective' => ! in_array($invoice['lastDelivery']['status']->value ?? null, ['queued', 'sent'], true),
-                        default => false,
-                    })
-                    ->count();
-                $attachmentCount = max(1, $attachmentCount);
+                // The describer's own count of the mail's attachments (FD-1: the screen never re-derives it).
+                $attachmentCount = max(1, $description['send']['attachmentCount']);
             }
         }
 

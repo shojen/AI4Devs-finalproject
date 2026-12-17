@@ -48,7 +48,7 @@ class DescribeOrderInvoicing
     /**
      * @return array{
      *     figures: array{total: string, billable: string, netInvoiced: string, uninvoiced: string, collected: string, debt: string, isLegacy: bool},
-     *     send: array{mode: string, reasonKey: ?string, recipientUsable: bool, recipientEmail: ?string},
+     *     send: array{mode: string, reasonKey: ?string, recipientUsable: bool, recipientEmail: ?string, attachmentCount: int},
      *     regenerate: array{available: bool, reasonKey: ?string},
      *     markPaid: array{available: bool, reasonKey: ?string},
      *     refund: array{stateAllowed: bool, reasonKey: ?string},
@@ -107,6 +107,7 @@ class DescribeOrderInvoicing
                 'reasonKey' => $send['reasonKey'],
                 'recipientUsable' => $recipientUsable,
                 'recipientEmail' => $recipientUsable ? (string) $customer?->email : null,
+                'attachmentCount' => $send['attachmentCount'],
             ],
             'regenerate' => ['available' => $plan['blockedReasonKey'] === null, 'reasonKey' => $plan['blockedReasonKey']],
             'markPaid' => $this->markPaidState($order, $orderInvoices, $customer, $context['settings']),
@@ -293,7 +294,7 @@ class DescribeOrderInvoicing
     /**
      * @param  Collection<int, Invoice>  $orderInvoices
      * @param  array<string, Collection<int, InvoiceDelivery>>  $deliveries
-     * @return array{mode: string, reasonKey: ?string}
+     * @return array{mode: string, reasonKey: ?string, attachmentCount: int}
      */
     private function sendState(Order $order, Collection $orderInvoices, array $deliveries, ?Customer $customer, InvoiceSetting $settings, bool $throttled): array
     {
@@ -317,7 +318,13 @@ class DescribeOrderInvoicing
             $mode = 'resend';
         }
 
-        return ['mode' => $mode, 'reasonKey' => $this->sendReasonKey($order, $liveStandard, $unsentCorrectives, $candidates->count() + ($willIssue ? 1 : 0), $uninvoiced, $customer, $settings, $throttled)];
+        $attachments = $candidates->count() + ($willIssue ? 1 : 0);
+
+        return [
+            'mode' => $mode,
+            'reasonKey' => $this->sendReasonKey($order, $liveStandard, $unsentCorrectives, $attachments, $uninvoiced, $customer, $settings, $throttled),
+            'attachmentCount' => $attachments,
+        ];
     }
 
     /**

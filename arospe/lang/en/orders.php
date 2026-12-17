@@ -124,6 +124,7 @@ return [
         'dialog_count' => ':count invoices in one e-mail',
         'queued' => 'Invoice :numbers queued for sending to :email.',
         'issued_not_queued' => 'The invoice was issued but could not be queued. Send it from the order.',
+        'dialog_dismiss' => 'Cancel',
     ],
 
     // Story 0084 -- App\Actions\Orders\MarkOrderAsPaid's two state refusals.

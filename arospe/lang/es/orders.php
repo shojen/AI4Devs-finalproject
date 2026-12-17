@@ -91,6 +91,7 @@ return [
         'dialog_count' => ':count facturas en un solo correo',
         'queued' => 'Factura :numbers en cola para enviarse a :email.',
         'issued_not_queued' => 'La factura se emitió, pero no se pudo poner en cola. Envíala desde el pedido.',
+        'dialog_dismiss' => 'Cancelar',
     ],
 
     // Story 0084 -- App\Actions\Orders\MarkOrderAsPaid's two state refusals.
