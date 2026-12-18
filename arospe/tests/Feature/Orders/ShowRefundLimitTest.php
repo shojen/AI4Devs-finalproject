@@ -257,6 +257,9 @@ test('tampered quantities are clamped in the running total (T-12, FD-7)', functi
     'above outstanding (9 units)' => [99, '900.00'],
     'non-numeric' => ['abc', '0.00'],
     'decimal string' => ['2.9', '200.00'],
+    'integer overflow string (F-1)' => ['99999999999999999999', '0.00'],
+    'exponent overflow string (F-1)' => ['1e999', '0.00'],
+    'float overflow (F-1)' => [1e20, '0.00'],
 ]);
 
 test('tampered quantities are refused by the action and write nothing (T-12)', function (mixed $tampered) {
@@ -274,4 +277,6 @@ test('tampered quantities are refused by the action and write nothing (T-12)', f
     'negative' => [-3],
     'above outstanding' => [99],
     'non-numeric' => ['abc'],
+    'integer overflow string (F-1)' => ['99999999999999999999'],
+    'exponent overflow string (F-1)' => ['1e999'],
 ]);
