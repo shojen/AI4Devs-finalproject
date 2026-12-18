@@ -9,7 +9,7 @@
 > Closes the stale-totals limitation of
 > [0105](0105-automatic-invoice-on-order-creation-backend.md). Dependents:
 > [0109a](0109a-orders-list-invoice-send-ui.md) (the describer reads the out-of-date state) and
-> [0109c](../in-progress/0109c-order-detail-regenerate-and-refund-limit-ui.md) (banner, regenerate button and its preview dialog).
+> [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md) (banner, regenerate button and its preview dialog).
 
 ## Description
 Editing an invoiced order marks it "invoice out of date" instead of issuing anything per change.
@@ -361,7 +361,7 @@ more than the order is worth.
 - Upstream: [0101b](0101b-issue-standard-invoice-backend.md),
   [0106](0106-invoice-collection-order-debt-partially-paid-backend.md),
   [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md). Downstream:
-  [0109c](../in-progress/0109c-order-detail-regenerate-and-refund-limit-ui.md) (banner, button with the "needs invoices.collect"
+  [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md) (banner, button with the "needs invoices.collect"
   hint, preview dialog).
 - Security: only the order id reaches the action; permissions are checked first and logged.
 - A holder of refund or collect rights without `invoices.create` is stuck behind an out-of-date

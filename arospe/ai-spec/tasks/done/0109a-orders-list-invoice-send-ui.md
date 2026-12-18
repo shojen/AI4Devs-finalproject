@@ -7,7 +7,7 @@
 > [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md) and
 > [0108](0108-regenerate-invoices-after-order-edit-backend.md) (their refusals are what the
 > read side mirrors). Dependents: [0109b](0109b-order-detail-invoices-panel-ui.md),
-> [0109c](../in-progress/0109c-order-detail-regenerate-and-refund-limit-ui.md),
+> [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md),
 > [0110](../0110-billing-section-ui.md) and [0110a](../0110a-billing-collect-and-undo-ui.md)
 > (through `forInvoices`).
 
@@ -51,7 +51,7 @@ in the Phase records.
   debt line, shared badge component, download, per-invoice send/resend, order-level send in the
   panel, collect/undo, `ListCollectionPaymentMethods`, `PaymentMethodCode::defaultPaymentType()`,
   and the `Show::invoicing` computed.
-- **[0109c](../in-progress/0109c-order-detail-regenerate-and-refund-limit-ui.md):** out-of-date callout,
+- **[0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md):** out-of-date callout,
   regenerate dialog, refund/cancel controls disabled with reasons, refund-cap display.
 - **Not here:** the order-detail payment line (0106a FD-10), the `PartiallyPaid` badge arm
   (0106 FD-9), `canMarkAsPaid()` (0106a FD-8).
