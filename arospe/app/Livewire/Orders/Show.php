@@ -1850,9 +1850,6 @@ class Show extends Component
     }
 
     /**
-     * Zero every refund input: a failed attempt's numbers must not survive a close and a reopen.
-     */
-    /**
      * Story 0109c F-1 -- one client-typed refund quantity as a non-negative int, truncated like the former `(int)`
      * cast (`'2.9'` is 2). Only an int, a finite float below 1e9 or a string of up to nine digits (with an optional
      * fraction) is cast; anything else (negative, non-numeric, `1e999`, twenty nines) is 0, so an out-of-range value
@@ -1875,6 +1872,9 @@ class Show extends Component
         return 0;
     }
 
+    /**
+     * Zero every refund input: a failed attempt's numbers must not survive a close and a reopen.
+     */
     private function syncRefundInputs(): void
     {
         $this->refundQuantities = $this->order->items->mapWithKeys(fn (OrderItem $item): array => [$item->id => 0])->all();
