@@ -529,7 +529,7 @@ class Show extends Component
         $total = '0.00';
 
         foreach ($this->lineItems as $line) {
-            $quantity = max(0, min((int) ($this->refundQuantities[$line['id']] ?? 0), $line['outstandingQuantity']));
+            $quantity = min($this->refundQuantity($this->refundQuantities[$line['id']] ?? 0), $line['outstandingQuantity']);
 
             if (is_numeric($line['unitPrice'])) {
                 $total = bcadd($total, bcmul((string) $quantity, $line['unitPrice'], 2), 2);
@@ -1247,7 +1247,7 @@ class Show extends Component
         $this->resetErrorBag();
 
         $items = collect($this->refundQuantities)
-            ->map(fn ($quantity): int => (int) $quantity)
+            ->map(fn (mixed $quantity): int => $this->refundQuantity($quantity))
             ->filter(fn (int $quantity): bool => $quantity > 0)
             ->all();
 
@@ -1852,6 +1852,29 @@ class Show extends Component
     /**
      * Zero every refund input: a failed attempt's numbers must not survive a close and a reopen.
      */
+    /**
+     * Story 0109c F-1 -- one client-typed refund quantity as a non-negative int, truncated like the former `(int)`
+     * cast (`'2.9'` is 2). Only an int, a finite float below 1e9 or a string of up to nine digits (with an optional
+     * fraction) is cast; anything else (negative, non-numeric, `1e999`, twenty nines) is 0, so an out-of-range value
+     * never reaches PHP's `(int)` cast, which warns (and so throws) on PHP 8.5.
+     */
+    private function refundQuantity(mixed $quantity): int
+    {
+        if (is_int($quantity)) {
+            return max(0, $quantity);
+        }
+
+        if (is_float($quantity)) {
+            return $quantity >= 0 && $quantity < 1e9 ? (int) $quantity : 0;
+        }
+
+        if (is_string($quantity) && preg_match('/^\d{1,9}(\.\d+)?$/', $quantity) === 1) {
+            return (int) $quantity;
+        }
+
+        return 0;
+    }
+
     private function syncRefundInputs(): void
     {
         $this->refundQuantities = $this->order->items->mapWithKeys(fn (OrderItem $item): array => [$item->id => 0])->all();
