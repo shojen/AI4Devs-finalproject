@@ -139,3 +139,48 @@ test('the partially_paid payment status label exists in both locales and differs
     expect($labels['partially_paid'])->toBeString()->not->toBe('')
         ->and(array_count_values($labels)[$labels['partially_paid']])->toBe(1);
 })->with(['en', 'es']);
+
+// Story 0109c (T-13): the regenerate, out-of-date and refund-limit copy exists in both locales, with the same
+// placeholders, and none of it is a bare key echoed back.
+test('the orders.invoicing and orders.refunds keys of story 0109c exist in both locales with the same placeholders (T-13)', function (string $key) {
+    $placeholders = function (?string $message): array {
+        preg_match_all('/:[a-z_]+/', (string) $message, $matches);
+        sort($matches[0]);
+
+        return $matches[0];
+    };
+
+    $english = Arr::get(require lang_path('en/orders.php'), $key);
+    $spanish = Arr::get(require lang_path('es/orders.php'), $key);
+
+    expect($english)->toBeString()->not->toBe('')
+        ->and($spanish)->toBeString()->not->toBe('')
+        ->and($placeholders($spanish))->toBe($placeholders($english))
+        ->and(__('orders.'.$key, [], 'en'))->toBe($english)
+        ->and(__('orders.'.$key, [], 'es'))->toBe($spanish);
+})->with([
+    'invoicing.out_of_date',
+    'invoicing.ask_regenerate',
+    'invoicing.regenerate',
+    'invoicing.needs_create',
+    'invoicing.needs_collect',
+    'invoicing.regenerate_title',
+    'invoicing.regenerate_voids',
+    'invoicing.regenerate_collected',
+    'invoicing.regenerate_uncollected',
+    'invoicing.regenerate_warning',
+    'invoicing.regenerated',
+    'refunds.selected_total',
+    'refunds.max_refundable',
+    'refunds.reduce_units',
+]);
+
+test('the story 0109c placeholders are the ones the screen passes (T-13)', function () {
+    $english = require lang_path('en/orders.php');
+
+    expect($english['invoicing']['regenerate_title'] ?? '')->toContain(':number')
+        ->and($english['invoicing']['regenerate_voids'] ?? '')->toContain(':count')->toContain(':voided')
+        ->and($english['invoicing']['regenerate_collected'] ?? '')->toContain(':amount')
+        ->and($english['invoicing']['regenerate_uncollected'] ?? '')->toContain(':amount')
+        ->and($english['refunds']['reduce_units'] ?? '')->toContain(':max');
+});
