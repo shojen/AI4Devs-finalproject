@@ -485,15 +485,11 @@ class Show extends Component
     {
         $preview = $this->regenerationPreview;
 
-        if (! $this->isInvoiceOutOfDate || $preview === null) {
+        if ($preview === null) {
             return null;
         }
 
         $reasonKey = $this->invoicing['regenerate']['reasonKey'] ?? $preview['blockedReasonKey'];
-
-        if (! $this->invoicing['regenerate']['available'] && $reasonKey === null) {
-            return null;
-        }
 
         if ($reasonKey !== null) {
             return (string) __($reasonKey);
@@ -539,6 +535,9 @@ class Show extends Component
         return $total;
     }
 
+    /**
+     * Story 0109c -- the typed refund is worth more than `refundCap`; the confirm button is disabled while it is.
+     */
     #[Computed]
     public function refundExceedsCap(): bool
     {

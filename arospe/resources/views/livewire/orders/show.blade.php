@@ -841,7 +841,7 @@
 
                     @if ($this->refundExceedsCap)
                         <flux:callout variant="danger" icon="exclamation-circle" data-test="refund-exceeds-cap">
-                            <flux:callout.text>{{ __('orders.refunds.reduce_units', ['max' => app(\App\Actions\Invoices\FormatInvoiceMoney::class)($this->refundCap, app()->getLocale())]) }}</flux:callout.text>
+                            <flux:callout.text>{{ __('orders.refunds.reduce_units', ['max' => $formatMoney($this->refundCap)]) }}</flux:callout.text>
                         </flux:callout>
                     @endif
                 </div>
