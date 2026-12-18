@@ -18,6 +18,8 @@ remain the source of truth for any individual story's dependencies; this file on
 and cross-references what those files already state — if the two ever disagree, the individual
 task file is correct and this one needs a refresh.
 
+**Update (2026-12-18, new task): `0113-order-detail-quantity-cast-guard.md` added to `ai-spec/tasks/`** (Phase 1 Three Amigos by `product-owner` with `backend-expert` and `backend-qa`, ad-hoc Epic 6 follow-up requested by the owner after story 0109c's Phase 4 finding F-1). Its only dependency, `0109c`, is already in `done/` (on the 0109c branch, PR #113), so it contributes no edge: `0113` is a new `ready` node with no edge. `touches` is `app/Livewire/Orders/Show.php` plus its new test file, which no other pending task touches, so `conflict_risk_with` is empty. Link check: the file's own links (`done/0109c-…`, `_digests/epic-6.md`, `../../docs/testing/philosophy.md`) resolve; no file links it yet.
+
 **Update (2026-12-18, closure): `0109c-order-detail-regenerate-and-refund-limit-ui.md` completed Phase 7 and moved from `ai-spec/tasks/in-progress/` to `ai-spec/tasks/done/`** (claimed by `worktree-0109c-order-detail-regenerate-refund-limit-ui`; Phase 2 rejected once and approved after an amendment, Phase 4 finding F-1 fixed and re-audited, Phases 3, 5 and 6 approved). Full-suite evidence (unscoped, in directory chunks, 2026-12-18): Orders 1639; Blog 1194; Invoices+Unit 1831 (2 skipped); remaining Feature 4048 (5 skipped); Browser 361 (3 skipped; one racy older test fixed test-only and its file re-run green 7 times); 0 failures remaining; Pint unscoped passed; Larastan 0 errors. Its node, `claimed` class membership, inventory row and `tasks-status.json` entry are dropped, and `0109c` is removed from every `conflict_risk_with` list; it had no outgoing edge and no dependent, so no status changes. It joins the flat `done/` inventory under Epic 6 — Invoicing (`done/` holds 141 files). No node is `claimed`; `ai-spec/tasks/in-progress/` is removed (empty). Link check, both directions: same-depth move, so the file's own `../done/…` links (`0107`, `0108`, `0109a`, `0109b`) became bare and it links no pending sibling; inbound links in `done/0107`, `done/0108`, `done/0109a` and `done/0109b` were repointed from `../in-progress/0109c-…` to bare `0109c-…`; verified with an existence check in both directions, no broken link.
 
 **Update (2026-12-18, superseded by the closure above): `0109c-order-detail-regenerate-and-refund-limit-ui.md` moved from `ai-spec/tasks/` to `ai-spec/tasks/in-progress/`** (Phase 2 INVEST re-review approved after an amendment, then Phase 3 step 0; claimed by `worktree-0109c-order-detail-regenerate-refund-limit-ui`). Still pending work, so it keeps its node (it has no outgoing edge); its graph class moves from `ready` to `claimed` (its `tasks-status.json` entry was already `claimed` since 2026-12-18; `claimed_by`, `claimed_at` and `touches` are unchanged). `ai-spec/tasks/in-progress/` now holds exactly this one file. Link check, both directions: the file's own `done/` links (`0107`, `0108`, `0109a`, `0109b`) became `../done/`, and it links no pending sibling; inbound links in `done/0107`, `done/0108`, `done/0109a` and `done/0109b` were repointed to `../in-progress/0109c-…`; no pending file links it; verified with an existence check, no broken link.
@@ -661,7 +663,9 @@ appears as a node in the dependency graph below:
   dependent, 0085, drops it and moves to `ready`.
   0093 — Confirmation dialog optional second choice (frontend), closed 2026-11-10: `<x-confirm-dialog>` gains `secondary-action` / `secondary-label`; its dependents 0094, 0094a and 0095 drop it from `depends_on` and stay `blocked` on their other pending dependencies.
 
-### Pending — not started (7 numbered + 1 infra doc)
+### Pending — not started (5 numbered + 1 infra doc)
+
+Recounted 2026-12-18 (`0113` added): `ai-spec/tasks/` holds `0110`–`0113` (5 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` is removed (empty).
 
 Recounted 2026-12-18, closure (`0109c` closed): `ai-spec/tasks/` holds `0110`–`0112` (4 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` is removed (empty).
 
@@ -709,6 +713,7 @@ Re-derived 2026-11-08 from the files actually present in `ai-spec/tasks/` (`0078
 | 0110a | Billing: collect and undo a collection from the invoice list (frontend) | Epic 6 — Invoicing |
 | 0111 | Customer report read side (backend) | Epic 3 — Customers (report) |
 | 0112 | Customer report screen with chart (frontend) | Epic 3 — Customers (report) |
+| 0113 | Order detail: no 500 on out-of-range typed quantities (backend) | Epic 6 — Invoicing (follow-up) |
 | _(no number)_ | Infrastructure fix: no test suite can open a database connection (local fresh setup or CI) — **status: already fixed and documented**, kept out of the numbering and out of the dependency graph below | Infrastructure |
 
 ## Dependency graph (pending tasks only)
@@ -823,6 +828,7 @@ flowchart LR
         direction TB
         P0110["0110 Billing section UI"]
         P0110a["0110a Billing collect/undo UI"]
+        P0113["0113 Order detail quantity cast guard BE"]
     end
     subgraph PEND_REPORT["Epic 3 — Customers (report)"]
         direction TB
@@ -845,7 +851,7 @@ flowchart LR
     %% (P0104 --> P0105/P0109a/P0109b/P0110 dropped: 0104 closed to done/ 2026-11-19; 0105 is now ready, no node is `claimed`.)
     %% (P0102 --> P0103/P0104/P0109b/P0110 dropped: 0102 closed to done/ 2026-11-19; 0103 and 0104 are now ready.)
     %% (P0103 closed to done/ 2026-11-21, P0104 to done/ 2026-11-19 and P0105 to done/ 2026-11-21; no edges touch any of them now; P0106 closed to done/ 2026-11-21 and its eight outgoing edges are dropped.)
-    class P0111,P0110 ready;
+    class P0111,P0110,P0113 ready;
     class P0110a,P0112 pending;
 ```
 
@@ -868,7 +874,7 @@ more: each closed to `done/` in this or a prior regeneration pass, so per this f
 tasks are omitted from the graph" rule none has a node at all any more. See the note at the top of
 this file.)
 
-- **0110 and 0111 — as of 2026-12-18 (`0109c` closed to `done/` the same day, with no dependent).** Previously **0109c, 0110 and 0111 — as of 2026-12-17 (`0109b` closed to `done/` the same day).** `0109b` was the only pending dependency of `0109c` and `0110`, so both are `ready` (`0110a` still waits on `0110`). Previously **0109b and 0111 — as of 2026-12-17 (`0109a` closed to `done/` the same day).** `0109a` was `0109b`'s only pending dependency, so `0109b` is `ready`; `0109c` and `0110` now wait only on `0109b`. Previously **0109a and 0111 — as of 2026-12-14 (`0108` closed to `done/` the same day).** Previously **0108 and 0111 — as of 2026-12-01 (`0107` closed to `done/` the same day).** Previously **0107 and 0111 — as of 2026-11-30.** `0107` closed, and it was `0108`'s only pending dependency, so `0108` is `ready` (alongside `0111`, which has no pending dependency). `0109a` waits on `0108`; the other UI tasks wait on their backend counterparts.
+- **0110, 0111 and 0113 — as of 2026-12-18 (`0113` added the same day; its only dependency, `0109c`, is in `done/`).** Previously **0110 and 0111 — as of 2026-12-18 (`0109c` closed to `done/` the same day, with no dependent).** Previously **0109c, 0110 and 0111 — as of 2026-12-17 (`0109b` closed to `done/` the same day).** `0109b` was the only pending dependency of `0109c` and `0110`, so both are `ready` (`0110a` still waits on `0110`). Previously **0109b and 0111 — as of 2026-12-17 (`0109a` closed to `done/` the same day).** `0109a` was `0109b`'s only pending dependency, so `0109b` is `ready`; `0109c` and `0110` now wait only on `0109b`. Previously **0109a and 0111 — as of 2026-12-14 (`0108` closed to `done/` the same day).** Previously **0108 and 0111 — as of 2026-12-01 (`0107` closed to `done/` the same day).** Previously **0107 and 0111 — as of 2026-11-30.** `0107` closed, and it was `0108`'s only pending dependency, so `0108` is `ready` (alongside `0111`, which has no pending dependency). `0109a` waits on `0108`; the other UI tasks wait on their backend counterparts.
 - **0063 — Blog posts list + editor (UI) and 0064 — Scheduled post auto-publish (backend).** Each had `0061`
   as its only pending dependency, and `0061` is `done/` now, so both are `ready`.
 - **0066 — Admin UI locale preference & resolution (backend) and 0070 — Translatable content
