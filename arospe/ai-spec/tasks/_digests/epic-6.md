@@ -134,3 +134,12 @@ backfilled here (read its `done/` file or `docs/database/schema-other/invoice-se
 - Lang keys `invoices.panel.*` (incl. `panel.columns.{issued,total,remaining,corrects}`), `invoices.badges.*`, `invoices.collect.*`, `invoices.undo.*`, `orders.debt`; panel absent without `invoices.view` (FD-4), debt line for every orders viewer (FD-5) — story 0109b.
 - Blade: this file mixes inline `@php(...)`, so multi-line PHP uses `<?php ?>` — story 0109b (errors log).
 
+
+## Story 0109c
+
+- `Orders\Show` regenerate flow: public `showRegenerateConfirm`; computeds `isInvoiceOutOfDate`, `regenerationPreview` (only while out of date and `canViewInvoices`), `canRegenerate`, `regenerateBlockedReason` (describer/preview reason, then `needs_collect`, then `needs_create`); `confirmRegenerate()` no-op unless allowed, `regenerateInvoices(RegenerateOrderInvoices)` calls the action unconditionally (403 not caught, `ValidationException` -> danger toast); dialog `<x-confirm-dialog test-prefix="regenerate">`, text only from the preview via `FormatInvoiceMoney` — story 0109c, FD-1..FD-3.
+- Callout `invoice-out-of-date-callout` is visible to every orders viewer; the button needs `invoices.view`, plus `invoices.create` and (when money is carried over) `invoices.collect` — story 0109c, FD-1/FD-2.
+- Refund/cancel stay visible and disabled with the reason; precedence is not-allowed first, then `invoicing.refund.reasonKey` / `invoicing.cancel.blockedReasonKey`; `openRefundModal()` also returns when `refund.stateAllowed` is false — story 0109c, FD-4/FD-8.
+- Refund limit: `refundCap` = `Order::maxRefundableAmount()`, `selectedRefundTotal` is a server-side bcmath sum behind `wire:model.live.debounce.300ms`, `refundExceedsCap` disables `refund-confirm` (a hint; `RecordRefund` enforces and its message lands in the modal's `refund` error) — story 0109c, FD-5..FD-7.
+- `Show::refundQuantity(mixed): int` bounds a typed quantity before casting (PHP 8.5 `(int)` throws on out-of-range input); the `newQuantity`, `editingQuantities` and `refundStockQuantities` casts are still unbounded, a candidate follow-up — story 0109c, F-1 (errors log).
+- Browser tests: hover the `ui-tooltip:has([data-test=...])` wrapper of a disabled control; assert amounts of 1000 or more in the `FormatInvoiceMoney` grouped form — story 0109c (errors log).
