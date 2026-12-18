@@ -59,10 +59,16 @@ test('a full refund through the modal re-renders the order as cancelled and remo
 test('an over-refund shows the refusal inside the modal and writes nothing', function () {
     $order = Order::factory()->paid()->create(['status' => OrderStatus::Processing]);
     $item = OrderItem::factory()->for($order)->create(['quantity' => 2]);
+    // Story 0109c: the modal disables confirm above Order::maxRefundableAmount(); settle the goods so the only
+    // refusal left is the outstanding-units one this test is about.
+    Correcting::settleLegacyGoods($order);
 
     visit('/orders/'.$order->id)
         ->click('@record-refund')
         ->fill('@refund-quantity-'.$item->id, '5')
+        // The quantity input is wire:model.live.debounce (story 0109c): wait until the debounced update has
+        // landed (the running total shows the clamped 2 units) before confirming, or the two requests race.
+        ->assertSeeIn('@refund-selected-total', number_format((float) $item->line_total, 2))
         ->click('@refund-confirm')
         ->assertNoJavaScriptErrors()
         ->assertSee(__('orders.refunds.exceeds_outstanding_units'));

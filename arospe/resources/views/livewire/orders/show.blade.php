@@ -36,6 +36,32 @@
 <div class="w-full space-y-8">
     <x-slot:heading>{{ $order->order_number }}</x-slot:heading>
 
+    {{-- Story 0109c: the order changed after it was invoiced. Visible to every orders viewer; the button needs invoices.view. --}}
+    @if ($this->isInvoiceOutOfDate)
+        <flux:callout variant="warning" icon="exclamation-triangle" data-test="invoice-out-of-date-callout">
+            <flux:callout.text>
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <span>{{ __('orders.invoicing.out_of_date') }}</span>
+                    @if ($this->canViewInvoices)
+                        @if ($this->canRegenerate)
+                            <flux:button variant="primary" size="sm" data-test="regenerate-invoices" wire:click="confirmRegenerate" class="cursor-pointer!">
+                                {{ __('orders.invoicing.regenerate') }}
+                            </flux:button>
+                        @else
+                            <flux:tooltip :content="$this->regenerateBlockedReason" class="cursor-not-allowed!">
+                                <flux:button variant="primary" size="sm" data-test="regenerate-invoices" disabled>
+                                    {{ __('orders.invoicing.regenerate') }}
+                                </flux:button>
+                            </flux:tooltip>
+                        @endif
+                    @else
+                        <span data-test="regenerate-ask">{{ __('orders.invoicing.ask_regenerate') }}</span>
+                    @endif
+                </div>
+            </flux:callout.text>
+        </flux:callout>
+    @endif
+
     {{-- 1. Header --}}
     <div data-test="header-section" class="space-y-4">
         <div>
@@ -319,12 +345,12 @@
                 </flux:tooltip>
             @endif
 
-            @if ($this->canCancel)
+            @if ($this->canCancel && $this->invoicing['cancel']['blockedReasonKey'] === null)
                 <flux:button variant="danger" data-test="cancel-order" wire:click="confirmCancel" class="cursor-pointer!">
                     {{ __('orders.lifecycle.cancel') }}
                 </flux:button>
             @else
-                <flux:tooltip :content="$notAllowed" class="cursor-not-allowed!">
+                <flux:tooltip :content="$this->canCancel ? __($this->invoicing['cancel']['blockedReasonKey']) : $notAllowed" class="cursor-not-allowed!">
                     <flux:button variant="danger" data-test="cancel-order" disabled>
                         {{ __('orders.lifecycle.cancel') }}
                     </flux:button>
@@ -369,12 +395,12 @@
                  entirely (PRD §3.2: "the refund action does not render"); its PERMISSION disables it.
                  Two dimensions, two treatments, and they must not be collapsed into one flag. --}}
             @if ($this->isRefundable)
-                @if ($this->canRefund)
+                @if ($this->canRefund && $this->invoicing['refund']['stateAllowed'])
                     <flux:button variant="outline" icon="arrow-uturn-left" data-test="record-refund" wire:click="openRefundModal" class="cursor-pointer!">
                         {{ __('orders.refunds.action') }}
                     </flux:button>
                 @else
-                    <flux:tooltip :content="$notAllowed" class="cursor-not-allowed!">
+                    <flux:tooltip :content="$this->canRefund ? __($this->invoicing['refund']['reasonKey']) : $notAllowed" class="cursor-not-allowed!">
                         <flux:button variant="outline" icon="arrow-uturn-left" data-test="record-refund" disabled>
                             {{ __('orders.refunds.action') }}
                         </flux:button>
@@ -746,6 +772,32 @@
         @endif
     </x-confirm-dialog>
 
+    {{-- Story 0109c: the regenerate dialog is the shared confirm-dialog, unchanged. Amounts are formatted here
+         because <x-money> cannot go inside __(). --}}
+    @php($regeneration = $showRegenerateConfirm ? $this->regenerationPreview : null)
+    @php($formatMoney = fn (string $amount): string => app(\App\Actions\Invoices\FormatInvoiceMoney::class)($amount, app()->getLocale()))
+    <x-confirm-dialog
+        :show="$showRegenerateConfirm"
+        model="showRegenerateConfirm"
+        :heading="__('orders.invoicing.regenerate_title', ['number' => $order->order_number])"
+        :body="$regeneration === null ? '' : __('orders.invoicing.regenerate_voids', ['count' => $regeneration['liveInvoiceCount'], 'voided' => $formatMoney($regeneration['voidedTotal'])])"
+        :confirm-label="__('orders.invoicing.regenerate')"
+        :dismiss-label="__('orders.lifecycle.dialog_dismiss')"
+        confirm-action="regenerateInvoices"
+        dismiss-action="dismissRegenerate"
+        test-prefix="regenerate"
+    >
+        @if ($regeneration !== null)
+            @if (bccomp($regeneration['newCollectedAmount'], '0', 2) > 0)
+                <flux:text data-test="regenerate-collected">{{ __('orders.invoicing.regenerate_collected', ['amount' => $formatMoney($regeneration['newCollectedAmount'])]) }}</flux:text>
+            @endif
+            @if (bccomp($regeneration['newUncollectedAmount'], '0', 2) > 0)
+                <flux:text data-test="regenerate-uncollected">{{ __('orders.invoicing.regenerate_uncollected', ['amount' => $formatMoney($regeneration['newUncollectedAmount'])]) }}</flux:text>
+            @endif
+            <flux:text data-test="regenerate-warning">{{ __('orders.invoicing.regenerate_warning') }}</flux:text>
+        @endif
+    </x-confirm-dialog>
+
     {{-- The refund modal is not a confirm-dialog: it collects per-line units. Its inner content is
          wrapped in @if so only one dismiss control is ever in the DOM. --}}
     <flux:modal name="refund-modal" class="max-w-lg md:min-w-lg" wire:model="showRefundModal" @close="closeRefundModal">
@@ -761,13 +813,14 @@
                                 <div>
                                     <div class="font-medium">{{ $item['productName'] }}</div>
                                     <flux:text size="sm">{{ trans_choice('orders.refunds.outstanding', $outstanding, ['count' => $outstanding]) }}</flux:text>
+                                    <flux:text size="sm" data-test="refund-unit-price-{{ $item['id'] }}">{{ __('orders.line_items.unit_price') }}: <x-money :amount="$item['unitPrice']" /></flux:text>
                                 </div>
                                 <flux:input
                                     type="number"
                                     min="0"
                                     :max="$outstanding"
                                     class="w-24"
-                                    wire:model="refundQuantities.{{ $item['id'] }}"
+                                    wire:model.live.debounce.300ms="refundQuantities.{{ $item['id'] }}"
                                     aria-label="{{ __('orders.refunds.units_to_refund') }}"
                                     data-test="refund-quantity-{{ $item['id'] }}"
                                 />
@@ -776,6 +829,21 @@
                     @endforeach
 
                     <flux:error name="refund" />
+                </div>
+
+                <div class="space-y-2" data-test="refund-limit">
+                    <dl class="grid grid-cols-2 gap-x-6 gap-y-1">
+                        <dt>{{ __('orders.refunds.selected_total') }}</dt>
+                        <dd class="text-right" data-test="refund-selected-total"><x-money :amount="$this->selectedRefundTotal" /></dd>
+                        <dt>{{ __('orders.refunds.max_refundable') }}</dt>
+                        <dd class="text-right" data-test="refund-max"><x-money :amount="$this->refundCap" /></dd>
+                    </dl>
+
+                    @if ($this->refundExceedsCap)
+                        <flux:callout variant="danger" icon="exclamation-circle" data-test="refund-exceeds-cap">
+                            <flux:callout.text>{{ __('orders.refunds.reduce_units', ['max' => $formatMoney($this->refundCap)]) }}</flux:callout.text>
+                        </flux:callout>
+                    @endif
                 </div>
 
                 {{-- Story 0096: deferred bindings (no .live), so the per-line inputs are always rendered for
@@ -816,7 +884,7 @@
                     <flux:button variant="outline" wire:click="closeRefundModal" data-test="refund-dismiss">
                         {{ __('orders.refunds.dismiss') }}
                     </flux:button>
-                    <flux:button variant="primary" wire:click="recordRefund" wire:loading.attr="disabled" wire:target="recordRefund" data-test="refund-confirm">
+                    <flux:button variant="primary" wire:click="recordRefund" wire:loading.attr="disabled" wire:target="recordRefund" :disabled="$this->refundExceedsCap" data-test="refund-confirm">
                         {{ __('orders.refunds.confirm') }}
                     </flux:button>
                 </div>

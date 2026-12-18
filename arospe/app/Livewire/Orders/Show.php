@@ -5,6 +5,8 @@ namespace App\Livewire\Orders;
 use App\Actions\Invoices\CollectInvoice;
 use App\Actions\Invoices\DescribeOrderInvoicing;
 use App\Actions\Invoices\ListCollectionPaymentMethods;
+use App\Actions\Invoices\PreviewRegeneration;
+use App\Actions\Invoices\RegenerateOrderInvoices;
 use App\Actions\Invoices\SendInvoice;
 use App\Actions\Invoices\SendOrderInvoices;
 use App\Actions\Invoices\UndoInvoiceCollection;
@@ -84,6 +86,13 @@ use LogicException;
  * @property-read bool $canCollectInvoices
  * @property-read bool $canUndoCollections
  * @property-read list<array{id: string, name: string, code: string, defaultType: ?OrderPaymentType}> $collectPaymentMethods
+ * @property-read bool $isInvoiceOutOfDate
+ * @property-read array{liveInvoiceCount: int, voidedTotal: numeric-string, collected: numeric-string, billable: numeric-string, newCollectedAmount: numeric-string, newUncollectedAmount: numeric-string, requiresCollect: bool, blockedReasonKey: ?string}|null $regenerationPreview
+ * @property-read bool $canRegenerate
+ * @property-read string|null $regenerateBlockedReason
+ * @property-read numeric-string $refundCap
+ * @property-read numeric-string $selectedRefundTotal
+ * @property-read bool $refundExceedsCap
  * @property-read array<int, array{value: string, label: string}> $statusOptions
  * @property-read array<int, array{id: string, name: string, sku: string}> $productOptions
  * @property-read bool $productCatalogTruncated
@@ -162,6 +171,11 @@ class Show extends Component
     public bool $showBackwardConfirm = false;
 
     public bool $showCancelConfirm = false;
+
+    /**
+     * Story 0109c -- the regenerate-invoices confirmation dialog.
+     */
+    public bool $showRegenerateConfirm = false;
 
     public bool $showRefundModal = false;
 
@@ -426,6 +440,108 @@ class Show extends Component
     public function canUndoCollections(): bool
     {
         return Gate::allows('uncollect', Invoice::class);
+    }
+
+    /**
+     * Story 0109c -- the order was edited after it was invoiced (the mark 0101b sets).
+     */
+    #[Computed]
+    public function isInvoiceOutOfDate(): bool
+    {
+        return $this->order->isInvoiceOutOfDate();
+    }
+
+    /**
+     * Story 0109c -- exactly what a regeneration would do (0108), read only while the order is out of date and
+     * for an `invoices.view` holder. The dialog text is this, never arithmetic of the component.
+     *
+     * @return array{liveInvoiceCount: int, voidedTotal: numeric-string, collected: numeric-string, billable: numeric-string, newCollectedAmount: numeric-string, newUncollectedAmount: numeric-string, requiresCollect: bool, blockedReasonKey: ?string}|null
+     */
+    #[Computed]
+    public function regenerationPreview(): ?array
+    {
+        if (! $this->isInvoiceOutOfDate || ! $this->canViewInvoices) {
+            return null;
+        }
+
+        return app(PreviewRegeneration::class)($this->order);
+    }
+
+    /**
+     * Story 0109c -- a UI hint: the regenerate button is enabled. `RegenerateOrderInvoices` re-checks everything.
+     */
+    #[Computed]
+    public function canRegenerate(): bool
+    {
+        return $this->regenerateBlockedReason === null && $this->regenerationPreview !== null;
+    }
+
+    /**
+     * Story 0109c -- the translated reason the regenerate button is disabled, or null when it is not: the
+     * describer or preview reason first, then the missing collect permission, then the missing create one.
+     */
+    #[Computed]
+    public function regenerateBlockedReason(): ?string
+    {
+        $preview = $this->regenerationPreview;
+
+        if ($preview === null) {
+            return null;
+        }
+
+        $reasonKey = $this->invoicing['regenerate']['reasonKey'] ?? $preview['blockedReasonKey'];
+
+        if ($reasonKey !== null) {
+            return (string) __($reasonKey);
+        }
+
+        if ($preview['requiresCollect'] && ! $this->canCollectInvoices) {
+            return (string) __('orders.invoicing.needs_collect');
+        }
+
+        return $this->canCreateInvoices ? null : (string) __('orders.invoicing.needs_create');
+    }
+
+    /**
+     * Story 0109c -- the most the refund modal may refund (`Order::maxRefundableAmount()`, the action's own limit).
+     *
+     * @return numeric-string
+     */
+    #[Computed]
+    public function refundCap(): string
+    {
+        return $this->order->maxRefundableAmount();
+    }
+
+    /**
+     * Story 0109c -- the value of the units typed in the refund modal, server side with bcmath. Each quantity is cast
+     * to int and clamped to `0 ... outstanding units`.
+     *
+     * @return numeric-string
+     */
+    #[Computed]
+    public function selectedRefundTotal(): string
+    {
+        $total = '0.00';
+
+        foreach ($this->lineItems as $line) {
+            $quantity = min($this->refundQuantity($this->refundQuantities[$line['id']] ?? 0), $line['outstandingQuantity']);
+
+            if (is_numeric($line['unitPrice'])) {
+                $total = bcadd($total, bcmul((string) $quantity, $line['unitPrice'], 2), 2);
+            }
+        }
+
+        return $total;
+    }
+
+    /**
+     * Story 0109c -- the typed refund is worth more than `refundCap`; the confirm button is disabled while it is.
+     */
+    #[Computed]
+    public function refundExceedsCap(): bool
+    {
+        return bccomp($this->selectedRefundTotal, $this->refundCap, 2) === 1;
     }
 
     /**
@@ -1070,12 +1186,51 @@ class Show extends Component
     {
         Gate::authorize('orders.refund');
 
-        if (! $this->order->isRefundable()) {
+        if (! $this->order->isRefundable() || ! $this->invoicing['refund']['stateAllowed']) {
             return;
         }
 
         $this->resetRefundStockState();
         $this->showRefundModal = true;
+    }
+
+    /**
+     * Story 0109c -- opens the confirmation only when the button is offered; a silent no-op otherwise.
+     */
+    public function confirmRegenerate(): void
+    {
+        if (! $this->isInvoiceOutOfDate || ! $this->canRegenerate) {
+            return;
+        }
+
+        $this->showRegenerateConfirm = true;
+    }
+
+    public function dismissRegenerate(): void
+    {
+        $this->showRegenerateConfirm = false;
+    }
+
+    /**
+     * Calls the action unconditionally with the bound order (no client parameters) so a forged call is refused and
+     * logged by the action itself; an AuthorizationException propagates.
+     */
+    public function regenerateInvoices(RegenerateOrderInvoices $regenerateOrderInvoices): void
+    {
+        try {
+            $regenerateOrderInvoices($this->order);
+        } catch (ValidationException $exception) {
+            $this->showRegenerateConfirm = false;
+            $this->refreshOrderState();
+            Flux::toast(variant: 'danger', text: $this->firstMessage($exception));
+
+            return;
+        }
+
+        $this->showRegenerateConfirm = false;
+        $this->refreshOrderState();
+
+        Flux::toast(variant: 'success', text: __('orders.invoicing.regenerated'));
     }
 
     public function closeRefundModal(): void
@@ -1091,7 +1246,7 @@ class Show extends Component
         $this->resetErrorBag();
 
         $items = collect($this->refundQuantities)
-            ->map(fn ($quantity): int => (int) $quantity)
+            ->map(fn (mixed $quantity): int => $this->refundQuantity($quantity))
             ->filter(fn (int $quantity): bool => $quantity > 0)
             ->all();
 
@@ -1665,6 +1820,13 @@ class Show extends Component
             $this->canCollectInvoices,
             $this->canUndoCollections,
             $this->collectPaymentMethods,
+            $this->isInvoiceOutOfDate,
+            $this->regenerationPreview,
+            $this->canRegenerate,
+            $this->regenerateBlockedReason,
+            $this->refundCap,
+            $this->selectedRefundTotal,
+            $this->refundExceedsCap,
             $this->statusOptions,
             $this->productOptions,
             $this->productCatalogTruncated,
@@ -1684,6 +1846,29 @@ class Show extends Component
         $this->editingQuantities = $items->mapWithKeys(fn (OrderItem $item): array => [$item->id => $item->quantity])->all();
 
         $this->syncRefundInputs();
+    }
+
+    /**
+     * Story 0109c F-1 -- one client-typed refund quantity as a non-negative int, truncated like the former `(int)`
+     * cast (`'2.9'` is 2). Only an int, a finite float below 1e9 or a string of up to nine digits (with an optional
+     * fraction) is cast; anything else (negative, non-numeric, `1e999`, twenty nines) is 0, so an out-of-range value
+     * never reaches PHP's `(int)` cast, which warns (and so throws) on PHP 8.5.
+     */
+    private function refundQuantity(mixed $quantity): int
+    {
+        if (is_int($quantity)) {
+            return max(0, $quantity);
+        }
+
+        if (is_float($quantity)) {
+            return $quantity >= 0 && $quantity < 1e9 ? (int) $quantity : 0;
+        }
+
+        if (is_string($quantity) && preg_match('/^\d{1,9}(\.\d+)?$/', $quantity) === 1) {
+            return (int) $quantity;
+        }
+
+        return 0;
     }
 
     /**
