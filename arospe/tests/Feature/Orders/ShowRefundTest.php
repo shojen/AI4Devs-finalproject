@@ -166,3 +166,17 @@ test('a full refund of every unit re-renders the order as Cancelled (0052 auto-c
         ->toContain(__('orders.payment_statuses.refunded'))
         ->and(OrdersUi::present($component->html(), 'record-refund'))->toBeFalse();
 });
+
+// Story 0109c (FD-7) -- the per-line quantity inputs update the running refund total on the server, debounced.
+test('the refund quantity inputs are bound live with a 300 ms debounce, not deferred (0109c FD-7)', function () {
+    ordersUiRefunder();
+
+    $order = Order::factory()->withItems(2)->paid()->create(['status' => OrderStatus::Processing]);
+    Correcting::settleLegacyGoods($order);
+
+    $html = Livewire::test(Show::class, ['order' => $order])->call('openRefundModal')->html();
+
+    foreach ($order->items as $item) {
+        expect($html)->toContain('wire:model.live.debounce.300ms="refundQuantities.'.$item->id.'"');
+    }
+});

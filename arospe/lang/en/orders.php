@@ -97,6 +97,9 @@ return [
         'stock_mode_invalid' => 'That choice is not valid.',
         'changed_meanwhile' => 'This order changed meanwhile. Review it and try again.',
         'stock_untracked' => 'This line has no stock to return, so no units will be returned for it.',
+        'selected_total' => 'Refund total',
+        'max_refundable' => 'Maximum refundable',
+        'reduce_units' => 'Reduce the units: the refund cannot exceed :max.',
     ],
 
     'edit' => [
@@ -109,6 +112,21 @@ return [
         'blocked' => 'This order can no longer be cancelled.',
         'already_cancelled' => 'This order is already cancelled.',
         'collected_invoices' => 'This order has collected invoices. Record a refund of the collected amount, or undo the collection if it was recorded by mistake.',
+    ],
+
+    // Story 0109c -- the out-of-date callout, the Regenerate button and its confirmation dialog on the order detail.
+    'invoicing' => [
+        'out_of_date' => 'The order changed after it was invoiced. Regenerate the invoices to continue.',
+        'ask_regenerate' => 'Ask someone who can issue invoices to regenerate them.',
+        'regenerate' => 'Regenerate invoices',
+        'needs_create' => 'You need permission to issue invoices',
+        'needs_collect' => 'This order has collected money: you also need permission to record collections',
+        'regenerate_title' => 'Regenerate the invoices of order :number?',
+        'regenerate_voids' => ':count invoice(s) totalling :voided are voided with corrective invoices.',
+        'regenerate_collected' => 'A new invoice of :amount, already collected (carried over).',
+        'regenerate_uncollected' => 'A new invoice of :amount, not collected.',
+        'regenerate_warning' => 'New numbers are used; the previous documents stay on record.',
+        'regenerated' => 'Invoices regenerated.',
     ],
 
     // Story 0109a -- the invoice send button and confirmation dialog on the orders list.

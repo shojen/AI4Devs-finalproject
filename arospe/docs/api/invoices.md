@@ -245,7 +245,7 @@ Built for the order detail panel ([orders.md](orders.md#the-invoices-panel-and-i
 
 ## Regenerating the invoices of an edited order (story 0108)
 
-No route (the screen is story 0109c). Actions in `App\Actions\Invoices\`:
+No route; the order detail's button, dialog and callout (story 0109c) are in [orders.md](orders.md#regenerating-out-of-date-invoices-and-the-refund-limit-story-0109c): `PreviewRegeneration` feeds the dialog text, `RegenerateOrderInvoices` is the only writer. Actions in `App\Actions\Invoices\`:
 
 | Action | Signature | Role |
 | --- | --- | --- |
@@ -274,4 +274,4 @@ $correctives = ($this->voidLiveInvoices)($lockedOrder, InvoiceCorrectionReason::
 
 The issuing lock order and its rationale are in [orders.md](orders.md#lock-order-convention-project-wide).
 
-_Last updated: 2026-12-17 — Story 0109b: `InvoicePolicy::collect`/`uncollect` accept a class-level check, and the shared badges, collect/undo dialogs and `ListCollectionPaymentMethods` are documented; earlier action contracts unchanged._
+_Last updated: 2026-12-18 — Story 0109c: the regeneration section points at the order detail screen that now consumes it; earlier action contracts unchanged._

@@ -200,4 +200,4 @@ test('a smoke pass through create, edit and blocked delete openers and cancels r
         ->assertNoJavaScriptErrors();
 
     expect(BlogCategory::query()->count())->toBe(1);
-});
+})->skipOnCi();

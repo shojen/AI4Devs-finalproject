@@ -66,6 +66,9 @@ return [
         'stock_mode_invalid' => 'Esa opción no es válida.',
         'changed_meanwhile' => 'Este pedido cambió mientras tanto. Revísalo e inténtalo de nuevo.',
         'stock_untracked' => 'Esta línea no tiene stock que devolver, así que no se devolverán unidades de ella.',
+        'selected_total' => 'Total a reembolsar',
+        'max_refundable' => 'Máximo reembolsable',
+        'reduce_units' => 'Reduce las unidades: el reembolso no puede superar :max.',
     ],
 
     'edit' => [
@@ -76,6 +79,21 @@ return [
         'blocked' => 'Este pedido ya no se puede cancelar.',
         'already_cancelled' => 'Este pedido ya está cancelado.',
         'collected_invoices' => 'Este pedido tiene facturas cobradas. Registra un reembolso del importe cobrado o deshaz el cobro si se registró por error.',
+    ],
+
+    // Story 0109c -- the out-of-date callout, the Regenerate button and its confirmation dialog on the order detail.
+    'invoicing' => [
+        'out_of_date' => 'El pedido cambió después de facturarse. Regenera las facturas para continuar.',
+        'ask_regenerate' => 'Pide a alguien con permiso para emitir facturas que las regenere.',
+        'regenerate' => 'Regenerar facturas',
+        'needs_create' => 'Necesitas permiso para emitir facturas',
+        'needs_collect' => 'Este pedido tiene importes cobrados: también necesitas permiso para registrar cobros',
+        'regenerate_title' => '¿Regenerar las facturas del pedido :number?',
+        'regenerate_voids' => 'Se anulan :count factura(s) por un total de :voided con facturas rectificativas.',
+        'regenerate_collected' => 'Una factura nueva de :amount, ya cobrada (se traslada el cobro).',
+        'regenerate_uncollected' => 'Una factura nueva de :amount, sin cobrar.',
+        'regenerate_warning' => 'Se usan números nuevos; los documentos anteriores se conservan.',
+        'regenerated' => 'Facturas regeneradas.',
     ],
 
     // Story 0109a -- the invoice send button and confirmation dialog on the orders list.
