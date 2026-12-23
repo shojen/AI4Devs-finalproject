@@ -1,17 +1,17 @@
 # [0110] Billing section: invoice list, filters, download and send (frontend)
 
-> **Status: In progress — Phase 3 started 2026-12-23 (Phase 1 complete 2026-11-15; rewritten and split 2026-12-23 after Phase 2 review;
+> **Status: Done 2026-12-23 (Phase 1 complete 2026-11-15; rewritten and split 2026-12-23 after Phase 2 review;
 > Phase 2 passed on re-review 2026-12-23).** Epic 6 — Invoicing (ad-hoc; requested by the owner on 2026-11-14,
 > not yet in docs/PRD). Blocked on
-> [0101b](../done/0101b-issue-standard-invoice-backend.md) (`invoices` table, `InvoicePolicy`),
-> [0102](../done/0102-invoice-pdf-rendering-and-templates-backend.md) (`invoices.download`),
-> [0104](../done/0104-send-invoice-by-email-backend.md) (`SendInvoice`),
-> [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) (collected state),
-> [0107](../done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) (corrective invoices
-> and their remainder), [0108](../done/0108-regenerate-invoices-after-order-edit-backend.md) (the
-> out-of-date block on sending), [0109a](../done/0109a-orders-list-invoice-send-ui.md)
+> [0101b](0101b-issue-standard-invoice-backend.md) (`invoices` table, `InvoicePolicy`),
+> [0102](0102-invoice-pdf-rendering-and-templates-backend.md) (`invoices.download`),
+> [0104](0104-send-invoice-by-email-backend.md) (`SendInvoice`),
+> [0106](0106-invoice-collection-order-debt-partially-paid-backend.md) (collected state),
+> [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md) (corrective invoices
+> and their remainder), [0108](0108-regenerate-invoices-after-order-edit-backend.md) (the
+> out-of-date block on sending), [0109a](0109a-orders-list-invoice-send-ui.md)
 > (`DescribeOrderInvoicing`, send dialog copy and hooks) and
-> [0109b](../done/0109b-order-detail-invoices-panel-ui.md) (shared invoice badges). All are done.
+> [0109b](0109b-order-detail-invoices-panel-ui.md) (shared invoice badges). All are done.
 > Dependents: [0110a](../0110a-billing-collect-and-undo-ui.md) (collect and undo from the same list)
 > and [0114](../0114-billing-create-invoice-dialog-ui.md) (the "Create invoice" dialog).
 
@@ -285,87 +285,87 @@ ends with `assertNoJavaScriptErrors`. Test ids R-3, T-11..T-20, B-3 and B-4 move
 [0114](../0114-billing-create-invoice-dialog-ui.md) and keep their numbers there.
 
 Read side (`tests/Feature/Invoices/`)
-- [ ] R-1 `ListInvoicesTest`: row shape (no delivery keys); newest first; `orderNumber` and
+- [x] R-1 `ListInvoicesTest`: row shape (no delivery keys); newest first; `orderNumber` and
   `recipientName` from the snapshot; corrective `collected` derived from the corrected invoice;
   corrective `remaining` `'0.00'`; standard `remaining` after correctives; `state` excludes
   correctives; `issued_to` inclusive; search escapes `%`, `_`, `\`; exactly three statements over
   `DomainQueryLog::INVOICING_TABLES` with 25 and with 100 rows of mixed kinds.
-- [ ] R-2 `ListInvoicesAuthorizationTest`: without `invoices.view` refused and logged.
-- [ ] R-4 `InvoiceFilterValidationTest`: every filter's valid and invalid values through
+- [x] R-2 `ListInvoicesAuthorizationTest`: without `invoices.view` refused and logged.
+- [x] R-4 `InvoiceFilterValidationTest`: every filter's valid and invalid values through
   `invoiceFilterRules()`.
 
 Component level
-- [ ] T-1 Standard, corrective, voided rows: columns, newest first, negative corrective in red, the
+- [x] T-1 Standard, corrective, voided rows: columns, newest first, negative corrective in red, the
   snapshot name after a customer rename, 25 per page.
-- [ ] T-2 Without `invoices.view`: route and `Livewire::test` 403; sidebar item absent (parity test
+- [x] T-2 Without `invoices.view`: route and `Livewire::test` 403; sidebar item absent (parity test
   with the route gate); `invoices.index` carries no `throttle:invoice-downloads` middleware.
-- [ ] T-3 Filter dataset (type, state, collected, date range inclusive, number prefix, order
+- [x] T-3 Filter dataset (type, state, collected, date range inclusive, number prefix, order
   number, customer name, combinations, `%` and `_` literal).
-- [ ] T-3b A corrective of a collected invoice matches collected "yes"; the state filter never
+- [x] T-3b A corrective of a collected invoice matches collected "yes"; the state filter never
   lists correctives (FD-4).
-- [ ] T-4 Every filter change resets to page 1; `clearFilters` restores defaults.
-- [ ] T-5 Bad URL state (`type=x`, `from=zzz`, `to` before `from`, `q` of 101 characters,
+- [x] T-4 Every filter change resets to page 1; `clearFilters` restores defaults.
+- [x] T-5 Bad URL state (`type=x`, `from=zzz`, `to` before `from`, `q` of 101 characters,
   `page=-3`): reset to defaults, no exception; `to` before `from` shows the date error, list
   unchanged.
-- [ ] T-6 `withQueryParams` with valid filters: applied, `assertSet` and rows agree.
-- [ ] T-7 26 invoices: 25 rows and a second page; filters keep the paginator on the filtered set.
-- [ ] T-8 Rendering 25 rows runs at most seven statements over `DomainQueryLog::INVOICING_TABLES`
+- [x] T-6 `withQueryParams` with valid filters: applied, `assertSet` and rows agree.
+- [x] T-7 26 invoices: 25 rows and a second page; filters keep the paginator on the filtered set.
+- [x] T-8 Rendering 25 rows runs at most seven statements over `DomainQueryLog::INVOICING_TABLES`
   (three from `ListInvoices`, four from `forInvoices`) whatever the mix of kinds and deliveries.
-- [ ] T-9 Permissions dataset (view; view + send; view + send without `orders.view`): download
+- [x] T-9 Permissions dataset (view; view + send; view + send without `orders.view`): download
   always; send absent without `invoices.send`, disabled with the reason when blocked; order number
   a link only with `orders.view`; no `create-invoice` element in any case.
-- [ ] T-10 Empty store: `invoices-empty` without a create button; filtered to zero:
+- [x] T-10 Empty store: `invoices-empty` without a create button; filtered to zero:
   `invoices-no-results` with `clear-filters`.
-- [ ] T-21 `confirmSendInvoice` with an unknown id, an id off the page or a blocked row: no-op;
+- [x] T-21 `confirmSendInvoice` with an unknown id, an id off the page or a blocked row: no-op;
   forged `sendInvoice` without `invoices.send`: 403 logged; refusals (out of date, deleted customer,
   throttled) as a toast; original vs copy in the toast; the recipient e-mail appears only in the
   open dialog and never for a viewer without `invoices.send`; a failed delivery's badge never
   prints its recipient.
-- [ ] T-22 `IndexMutationSurfaceTest`: the public methods are exactly those listed above.
-- [ ] T-23 Invoice number and customer name with `<b>` print escaped.
-- [ ] T-24 en/es parity of the new keys.
+- [x] T-22 `IndexMutationSurfaceTest`: the public methods are exactly those listed above.
+- [x] T-23 Invoice number and customer name with `<b>` print escaped.
+- [x] T-24 en/es parity of the new keys.
 
 Browser level (`tests/Browser/Invoices/`)
-- [ ] B-1 `BillingListTest`: filter by state and search (debounced), page 2, reload: controls,
+- [x] B-1 `BillingListTest`: filter by state and search (debounced), page 2, reload: controls,
   rows and URL (`state`, `q`, `page`) agree; clear filters restores all.
-- [ ] B-2 Phone viewport: filter bar single column, rows as cards, no horizontal page scroll; dark
+- [x] B-2 Phone viewport: filter bar single column, rows as cards, no horizontal page scroll; dark
   mode badges readable.
-- [ ] B-5 Send journey from a row, dismissed once with `send-invoice-dismiss`, then confirmed; a
+- [x] B-5 Send journey from a row, dismissed once with `send-invoice-dismiss`, then confirmed; a
   double click on confirm yields one original.
-- [ ] B-6 The download link opens in a new tab and sends no Livewire request.
+- [x] B-6 The download link opens in a new tab and sends no Livewire request.
 
 ## Expected outcome
 Managers with `invoices.view` find any invoice quickly and download it; holders of `invoices.send`
 send it from its row with the same dialog as the order screens.
 
 ## Acceptance criteria
-- [ ] Sidebar item and route gated by `invoices.view`, outside the download throttle (FD-1, FD-11,
+- [x] Sidebar item and route gated by `invoices.view`, outside the download throttle (FD-1, FD-11,
   FD-12).
-- [ ] List, columns, filters (including FD-4), pagination and URL state as specified.
-- [ ] Download and send per row follow permissions and row states; the delivery badge reads the
+- [x] List, columns, filters (including FD-4), pagination and URL state as specified.
+- [x] Download and send per row follow permissions and row states; the delivery badge reads the
   describer (FD-13).
-- [ ] `ListInvoices` meets its row shape and three-statement budget; `invoiceFilterRules()` lives
+- [x] `ListInvoices` meets its row shape and three-statement budget; `invoiceFilterRules()` lives
   in `InvoiceValidationRules`.
-- [ ] No "Create invoice" button is rendered.
-- [ ] The listed hooks exist; the mutation surface is pinned; en/es parity.
+- [x] No "Create invoice" button is rendered.
+- [x] The listed hooks exist; the mutation surface is pinned; en/es parity.
 
 ## Definition of Done
-- [ ] Tests written and green (read side, component and browser)
-- [ ] Code reviewed (code-reviewer)
-- [ ] No security findings (appsec-auditor)
-- [ ] Documentation updated (docs-keeper): `docs/api/routes.md` (`invoices.index`), the invoices API
+- [x] Tests written and green (read side, component and browser)
+- [x] Code reviewed (code-reviewer)
+- [x] No security findings (appsec-auditor)
+- [x] Documentation updated (docs-keeper): `docs/api/routes.md` (`invoices.index`), the invoices API
   doc (`ListInvoices`, `invoiceFilterRules()`), the sidebar modules doc
-- [ ] Acceptance criteria met
-- [ ] `npm run build` passes; Pint unscoped, Larastan level 7, full suite green
+- [x] Acceptance criteria met
+- [x] `npm run build` passes; Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream (all done): [0101b](../done/0101b-issue-standard-invoice-backend.md),
-  [0102](../done/0102-invoice-pdf-rendering-and-templates-backend.md),
-  [0104](../done/0104-send-invoice-by-email-backend.md),
-  [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md),
-  [0107](../done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
-  [0108](../done/0108-regenerate-invoices-after-order-edit-backend.md),
-  [0109a](../done/0109a-orders-list-invoice-send-ui.md), [0109b](../done/0109b-order-detail-invoices-panel-ui.md).
+- Upstream (all done): [0101b](0101b-issue-standard-invoice-backend.md),
+  [0102](0102-invoice-pdf-rendering-and-templates-backend.md),
+  [0104](0104-send-invoice-by-email-backend.md),
+  [0106](0106-invoice-collection-order-debt-partially-paid-backend.md),
+  [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md),
+  [0108](0108-regenerate-invoices-after-order-edit-backend.md),
+  [0109a](0109a-orders-list-invoice-send-ui.md), [0109b](0109b-order-detail-invoices-panel-ui.md).
   Downstream: [0110a](../0110a-billing-collect-and-undo-ui.md),
   [0114](../0114-billing-create-invoice-dialog-ui.md). Both extend `Invoices\Index`, its view,
   `lang/*/invoices.php` and `IndexMutationSurfaceTest`.
@@ -379,11 +379,11 @@ send it from its row with the same dialog as the order screens.
     or `-€ 200.00` (a formatter change). Q-0110-1..3 concern issuing and live in 0114.
 
 ## Technical tasks
-- [ ] `invoiceFilterRules()`, `ListInvoices` with their tests.
-- [ ] Route group, sidebar item, lang.
-- [ ] `Invoices\Index` list, filters, URL state, pagination, row actions, send dialog.
-- [ ] Component and browser tests; mutation-surface test.
-- [ ] `npm run build`; Pint, Larastan, targeted then full suite; hand docs items to docs-keeper.
+- [x] `invoiceFilterRules()`, `ListInvoices` with their tests.
+- [x] Route group, sidebar item, lang.
+- [x] `Invoices\Index` list, filters, URL state, pagination, row actions, send dialog.
+- [x] Component and browser tests; mutation-surface test.
+- [x] `npm run build`; Pint, Larastan, targeted then full suite; hand docs items to docs-keeper.
 
 ## Phase records
 - Phase 1 (Three Amigos) complete on 2026-11-15 — participants: product-owner (facilitator),
@@ -401,3 +401,40 @@ send it from its row with the same dialog as the order screens.
   the code; 0110 and 0114 consistent. Note for Phase 3: the `ListInvoices` page select self-joins
   `invoices`, so it selects `invoices.*` plus an aliased `corrected.collected_at` (a bare `select *`
   lets the joined row overwrite the model attributes, `id` included).
+- Phase 3 (TDD) on 2026-12-23 — red: backend-qa wrote R-1, R-2, R-4, T-1..T-10, T-21..T-24 (171
+  tests in nine files under `tests/Feature/Invoices/`, helper `tests/Support/Invoices/BillingList.php`),
+  frontend-qa wrote B-1, B-2, B-5, B-6 (8 tests under `tests/Browser/Invoices/`); every failure named
+  a missing production piece. Green: backend-expert built `ListInvoices` and `invoiceFilterRules()`,
+  frontend-expert the component, views, route, sidebar item and lang. Verification run (orchestrator):
+  `tests/Feature/Invoices`, `tests/Feature/Navigation` and `tests/Unit/ArchitectureTest.php` 1705
+  passed, 2 skipped, 1 failed — `DescribeOrderInvoicingReachabilityTest` caught the describer's name
+  in a Blade comment of `invoice-row-actions`; code issue (comment reworded), test unchanged, rerun
+  green; `tests/Browser/Invoices` 8/8 passed. **Approved.**
+- Phase 4 (security audit) on 2026-12-23 by appsec-auditor — **NO FINDINGS** (authorization on
+  every request, locked pending id, forged calls, LIKE escaping, URL filters, XSS, disclosure, rate
+  limiting checked). Non-blocking hardening notes, out of this story's scope: a `?page=` near
+  `PHP_INT_MAX` overflows the offset on every paginated screen (pre-existing, shared); a leading-`%`
+  search scans `order_number`/`recipient_name` (fine at admin scale); `sendDialog()` could also hide
+  when the row is no longer sendable (`SendInvoice` refuses anyway). **Approved.**
+- Phase 5 (final code review) on 2026-12-23 by code-reviewer — **PASS**: every acceptance
+  criterion and DoD item confirmed in the code; each test id covered by real assertions; the six
+  reported deviations accepted (one DOM for table and cards via `max-md:` utilities; extra key
+  `invoices.index.filters.range_error`; "to" before "from" keeps the typed value, errors on
+  `issuedTo` and ignores "to" in the query; unlocked `showSendConfirm` opens nothing without the
+  locked id; the Resend label is wording, not availability; concrete `LengthAwarePaginator` return
+  type). Optional items applied: lang comment moved, T-5 pinned to `issuedTo`. Left as follow-ups:
+  the range check in `mount()`, a stronger B-2 card/column assertion, narrowing `state` in the
+  PHPDoc, one shared resend value. Gates: Pint unscoped and Larastan (whole project) passed;
+  `npm run build` passed. Full suite, unscoped, in chunks on separate databases: Orders 1639 passed;
+  Blog + Products + Media 2017 passed; Invoices + InvoiceSettings + Unit + Customers + Dashboard
+  3201 passed, 7 skipped; every other Feature folder 2021 passed, 1 failed — `TopbarTest` (a new
+  screen must join its dataset and carry a topbar subtitle; the story did not list it), fixed with
+  the `billing` dataset row and `invoices.index.subtitle`, then `TopbarTest` 81/81; the edits
+  overlapped the Invoices chunk, so `tests/Feature/Invoices` + `InvoiceSettings` were rerun on the
+  final code: 1935 passed, 2 skipped; `tests/Browser` alone: 370 passed, 3 skipped (existing
+  `skipOnCi`). **Approved.**
+- Phase 6 (documentation) on 2026-12-23 by docs-keeper: `docs/api/routes.md`, `docs/api/invoices.md`
+  (Billing list section), `docs/conventions/directory-structure/config-registry.md` (sidebar item),
+  `docs/README.md`, and an errors-log entry (topbar dataset and subtitle for new screens).
+  **Approved.**
+- Phase 7 (closure) on 2026-12-23: moved to `done/`, link check both directions, PR against `main`.

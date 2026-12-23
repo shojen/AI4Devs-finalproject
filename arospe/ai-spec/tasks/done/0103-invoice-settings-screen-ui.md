@@ -318,7 +318,7 @@ already a leaf string (the SAMPLE / MUESTRA mark) and must not become a group.
 ## Decisions
 - **FD-1 Sidebar label "Invoice settings" / "Ajustes de facturas"** (QA gap G-2; deviates from
   the word "Invoices" in the functional rule). Reason: the Billing entry of
-  [0110](../in-progress/0110-billing-section-ui.md) ("Billing" / "Facturación") is the invoice list; a settings
+  [0110](0110-billing-section-ui.md) ("Billing" / "Facturación") is the invoice list; a settings
   item called "Invoices" would read as a second list. The page title matches.
 - **FD-2 One form, whole-record save, one button.** 0100 FD-5 replaces the whole record; per-
   section saves would need a merge the action does not have.
@@ -607,7 +607,7 @@ as a PDF; a viewer reads the same screen without being able to change it.
   [0102](0102-invoice-pdf-rendering-and-templates-backend.md) (unsaved-invoice render, SAMPLE
   mark), and [0101b](0101b-issue-standard-invoice-backend.md) (numbering refusal, T-10).
   All merged. Sibling:
-  [0110](../in-progress/0110-billing-section-ui.md) owns the "Billing" label FD-1 avoids.
+  [0110](0110-billing-section-ui.md) owns the "Billing" label FD-1 avoids.
 - Risk (INVEST Small): the screen plus two read actions, a route and a modal is the largest
   frontend story of the epic. Split line if Phase 2 asks: 0103 (form, preview lines, thumbnails)
   and a 0103a (starting number + PDF preview), both independent of each other.

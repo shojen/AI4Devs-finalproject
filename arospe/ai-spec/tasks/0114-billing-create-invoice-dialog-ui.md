@@ -2,7 +2,7 @@
 
 > **Status: New (Phase 1 complete 2026-11-15 as part of 0110; split from 0110 on 2026-12-23 after
 > Phase 2 review; Phase 2 pending).** Epic 6 — Invoicing (ad-hoc; requested by the owner on
-> 2026-11-14, not yet in docs/PRD). Blocked on [0110](in-progress/0110-billing-section-ui.md) (the Billing
+> 2026-11-14, not yet in docs/PRD). Blocked on [0110](done/0110-billing-section-ui.md) (the Billing
 > screen, `Invoices\Index`, its view and mutation-surface test; pending). Its other prerequisites
 > are done: [0101a](done/0101a-invoice-numbering-sequences-backend.md) (`PeekNextInvoiceNumber`),
 > [0101b](done/0101b-issue-standard-invoice-backend.md) (`IssueInvoice`,
@@ -19,7 +19,7 @@
 From Billing, a manager who may issue invoices opens "Create invoice", picks an order that still
 has something to invoice, sees its figures and issues an invoice for the whole uninvoiced amount
 or a part of it, never above what is left. The button sits in the page header and in the empty
-state that [0110](in-progress/0110-billing-section-ui.md) renders.
+state that [0110](done/0110-billing-section-ui.md) renders.
 
 Request item served (owner, 2026-11-14, translated):
 > 5. ... The manager can also create invoices for an order: a 1000 EUR order may have five 200 EUR
@@ -142,7 +142,7 @@ New, group `create`: `open` ("Create invoice"), `not_allowed`, `title`, `search_
 (`:number`, `:amount`).
 
 ## Decisions
-Decision numbers are shared with [0110](in-progress/0110-billing-section-ui.md); FD-3, FD-5, FD-6 and FD-9
+Decision numbers are shared with [0110](done/0110-billing-section-ui.md); FD-3, FD-5, FD-6 and FD-9
 were decided in 0110's Phase 1 and keep their numbers; FD-14..FD-16 are new.
 - **FD-3 Amount input (QA G-1).** The screen trims the input and, only when it is digits with at
   most one decimal separator (`.` or `,`) and at most two decimals (`200`, `200.5`, `200,50`), turns
@@ -308,7 +308,7 @@ the button is disabled.
 - [ ] `npm run build` passes; Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream: [0110](in-progress/0110-billing-section-ui.md) (pending); done:
+- Upstream: [0110](done/0110-billing-section-ui.md) (pending); done:
   [0101a](done/0101a-invoice-numbering-sequences-backend.md),
   [0101b](done/0101b-issue-standard-invoice-backend.md),
   [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md),
@@ -346,7 +346,7 @@ the button is disabled.
 - [ ] `npm run build`; Pint, Larastan, targeted then full suite; hand docs items to docs-keeper.
 
 ## Phase records
-- Phase 1 (Three Amigos) complete on 2026-11-15 as part of [0110](in-progress/0110-billing-section-ui.md) —
+- Phase 1 (Three Amigos) complete on 2026-11-15 as part of [0110](done/0110-billing-section-ui.md) —
   participants: product-owner (facilitator), frontend-expert, frontend-qa.
 - Split from 0110 on 2026-12-23 after its Phase 2 (INVEST) FAIL by code-reviewer (owner decision:
   split). Reviewer corrections applied here: issuing needs `orders.view` and `invoices.create`
