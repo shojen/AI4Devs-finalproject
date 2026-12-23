@@ -160,7 +160,7 @@ test('a "to" date before the "from" date shows a field error and leaves the list
 
     $component->set('issuedTo', '2026-02-01');
 
-    expect($component->errors()->has('issuedTo') || $component->errors()->has('issuedFrom'))->toBeTrue()
+    expect($component->errors()->has('issuedTo'))->toBeTrue()
         ->and(BillingList::ids($component))->toBe($before);
 });
 
