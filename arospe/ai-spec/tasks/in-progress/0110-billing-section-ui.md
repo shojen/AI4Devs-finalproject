@@ -1,25 +1,25 @@
 # [0110] Billing section: invoice list, filters, download and send (frontend)
 
-> **Status: New (Phase 1 complete 2026-11-15; rewritten and split 2026-12-23 after Phase 2 review;
+> **Status: In progress — Phase 3 started 2026-12-23 (Phase 1 complete 2026-11-15; rewritten and split 2026-12-23 after Phase 2 review;
 > Phase 2 passed on re-review 2026-12-23).** Epic 6 — Invoicing (ad-hoc; requested by the owner on 2026-11-14,
 > not yet in docs/PRD). Blocked on
-> [0101b](done/0101b-issue-standard-invoice-backend.md) (`invoices` table, `InvoicePolicy`),
-> [0102](done/0102-invoice-pdf-rendering-and-templates-backend.md) (`invoices.download`),
-> [0104](done/0104-send-invoice-by-email-backend.md) (`SendInvoice`),
-> [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md) (collected state),
-> [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) (corrective invoices
-> and their remainder), [0108](done/0108-regenerate-invoices-after-order-edit-backend.md) (the
-> out-of-date block on sending), [0109a](done/0109a-orders-list-invoice-send-ui.md)
+> [0101b](../done/0101b-issue-standard-invoice-backend.md) (`invoices` table, `InvoicePolicy`),
+> [0102](../done/0102-invoice-pdf-rendering-and-templates-backend.md) (`invoices.download`),
+> [0104](../done/0104-send-invoice-by-email-backend.md) (`SendInvoice`),
+> [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) (collected state),
+> [0107](../done/0107-corrective-invoice-on-refund-and-cancellation-backend.md) (corrective invoices
+> and their remainder), [0108](../done/0108-regenerate-invoices-after-order-edit-backend.md) (the
+> out-of-date block on sending), [0109a](../done/0109a-orders-list-invoice-send-ui.md)
 > (`DescribeOrderInvoicing`, send dialog copy and hooks) and
-> [0109b](done/0109b-order-detail-invoices-panel-ui.md) (shared invoice badges). All are done.
-> Dependents: [0110a](0110a-billing-collect-and-undo-ui.md) (collect and undo from the same list)
-> and [0114](0114-billing-create-invoice-dialog-ui.md) (the "Create invoice" dialog).
+> [0109b](../done/0109b-order-detail-invoices-panel-ui.md) (shared invoice badges). All are done.
+> Dependents: [0110a](../0110a-billing-collect-and-undo-ui.md) (collect and undo from the same list)
+> and [0114](../0114-billing-create-invoice-dialog-ui.md) (the "Create invoice" dialog).
 
 ## Description
 A "Billing" screen in the sidebar lists every invoice and corrective invoice, newest first, with
 filters that survive a reload, pagination, a download link and a send action per row. Issuing an
-invoice from this screen is [0114](0114-billing-create-invoice-dialog-ui.md); collecting and
-undoing a collection is [0110a](0110a-billing-collect-and-undo-ui.md). This story renders no
+invoice from this screen is [0114](../0114-billing-create-invoice-dialog-ui.md); collecting and
+undoing a collection is [0110a](../0110a-billing-collect-and-undo-ui.md). This story renders no
 "Create invoice" button anywhere (header or empty state): 0114 adds both.
 
 Request item served (owner, 2026-11-14, translated):
@@ -183,7 +183,7 @@ New:
   `send.sent_original|sent_copy` (`:number`).
 
 ## Decisions
-Decision numbers are shared with [0114](0114-billing-create-invoice-dialog-ui.md): FD-3, FD-5,
+Decision numbers are shared with [0114](../0114-billing-create-invoice-dialog-ui.md): FD-3, FD-5,
 FD-6 and FD-9 moved there with the split and keep their numbers.
 - **FD-1 Sidebar placement.** "Billing" is a bare top-level item right after Orders: billing is
   daily work, the owner asked for a sidebar entry, and the settings page stays in the store-settings
@@ -282,7 +282,7 @@ Feature: Billing section
 ## Tests to perform
 Amounts are strings in every assertion. Browser waits are polled conditions; each browser test
 ends with `assertNoJavaScriptErrors`. Test ids R-3, T-11..T-20, B-3 and B-4 moved to
-[0114](0114-billing-create-invoice-dialog-ui.md) and keep their numbers there.
+[0114](../0114-billing-create-invoice-dialog-ui.md) and keep their numbers there.
 
 Read side (`tests/Feature/Invoices/`)
 - [ ] R-1 `ListInvoicesTest`: row shape (no delivery keys); newest first; `orderNumber` and
@@ -359,15 +359,15 @@ send it from its row with the same dialog as the order screens.
 - [ ] `npm run build` passes; Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream (all done): [0101b](done/0101b-issue-standard-invoice-backend.md),
-  [0102](done/0102-invoice-pdf-rendering-and-templates-backend.md),
-  [0104](done/0104-send-invoice-by-email-backend.md),
-  [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md),
-  [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
-  [0108](done/0108-regenerate-invoices-after-order-edit-backend.md),
-  [0109a](done/0109a-orders-list-invoice-send-ui.md), [0109b](done/0109b-order-detail-invoices-panel-ui.md).
-  Downstream: [0110a](0110a-billing-collect-and-undo-ui.md),
-  [0114](0114-billing-create-invoice-dialog-ui.md). Both extend `Invoices\Index`, its view,
+- Upstream (all done): [0101b](../done/0101b-issue-standard-invoice-backend.md),
+  [0102](../done/0102-invoice-pdf-rendering-and-templates-backend.md),
+  [0104](../done/0104-send-invoice-by-email-backend.md),
+  [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md),
+  [0107](../done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
+  [0108](../done/0108-regenerate-invoices-after-order-edit-backend.md),
+  [0109a](../done/0109a-orders-list-invoice-send-ui.md), [0109b](../done/0109b-order-detail-invoices-panel-ui.md).
+  Downstream: [0110a](../0110a-billing-collect-and-undo-ui.md),
+  [0114](../0114-billing-create-invoice-dialog-ui.md). Both extend `Invoices\Index`, its view,
   `lang/*/invoices.php` and `IndexMutationSurfaceTest`.
 - Tampering: filters sanitised every request; page size constant; the locked id is re-resolved;
   every action re-authorizes; names and numbers print with `{{ }}`.
@@ -393,7 +393,7 @@ send it from its row with the same dialog as the order screens.
   not match the component contract; the `ListInvoices` query budget was not achievable as written;
   not Small. Resolution (owner decision, 2026-12-23): split — this story keeps the list, filters,
   download and send; the "Create invoice" dialog moved to
-  [0114](0114-billing-create-invoice-dialog-ui.md). Reviewer corrections applied the same day:
+  [0114](../0114-billing-create-invoice-dialog-ui.md). Reviewer corrections applied the same day:
   separate route group (FD-11), exact `current_when` (FD-12), delivery badge from `rowStates`
   (FD-13), a three-statement `ListInvoices` budget, `send-invoice-dismiss`, reused lang keys,
   `invoiceFilterRules()` on `InvoiceValidationRules`, 0107 and 0108 in the blocked-on list.
