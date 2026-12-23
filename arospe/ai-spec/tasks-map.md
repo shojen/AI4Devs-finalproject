@@ -18,6 +18,8 @@ remain the source of truth for any individual story's dependencies; this file on
 and cross-references what those files already state — if the two ever disagree, the individual
 task file is correct and this one needs a refresh.
 
+**Update (2026-12-23, split): `0110-billing-section-ui.md` was rewritten in place and split; new task `0114-billing-create-invoice-dialog-ui.md` added to `ai-spec/tasks/`** (0110's Phase 2 INVEST review by `code-reviewer` failed on 2026-12-23 — `orders.view` on issuing, the delivery badge's data source, the `ListInvoices` query budget, not Small; the owner decided to split). `0110` keeps the Billing list, filters, download and send (title now "Billing section: invoice list, filters, download and send (frontend)"); `0114` takes the "Create invoice" dialog (`FindInvoiceableOrders`, picker, whole/partial amount). `0110` stays `claimed` by `worktree-0110-billing-section-ui` (claim carried forward unchanged; the graph class is corrected from `ready` to `claimed`, which the 2026-12-23 claim commit had updated in `tasks-status.json` only). `0110`'s `touches` drops `FindInvoiceableOrders.php` and `InvoiceFilterValidationRules.php` (the filter rules become a protected method on the existing `app/Concerns/InvoiceValidationRules.php`). `0114` is a new `blocked` node with one solid edge `P0110 --> P0114` (its file's own blocked-on list; 0101a, 0101b, 0106, 0107, 0108 and 0109b are in `done/` and contribute no edge). `conflict_risk_with`: `0110`, `0110a` and `0114` pair-wise, since all three touch `Invoices\Index`, its view, `lang/*/invoices.php` and `IndexMutationSurfaceTest` (also added to `0110a`'s `touches`, which its file already lists). Link check, both directions: no file moved; `0110`'s and `0114`'s own links (`done/0101a…`, `done/0101b…`, `done/0102…`, `done/0104…`, `done/0106…`, `done/0107…`, `done/0108…`, `done/0109a…`, `done/0109b…`, `0110…`, `0110a…`, `0114…`) resolve; inbound links to `0110-billing-section-ui.md` from `0110a` and `done/0101b`, `0102`, `0103`, `0104`, `0106`, `0109a`, `0109b` still resolve (same path); no file links `0114` except `0110`. Verified with an existence check, no broken link.
+
 **Update (2026-12-18, new task): `0113-order-detail-quantity-cast-guard.md` added to `ai-spec/tasks/`** (Phase 1 Three Amigos by `product-owner` with `backend-expert` and `backend-qa`, ad-hoc Epic 6 follow-up requested by the owner after story 0109c's Phase 4 finding F-1). Its only dependency, `0109c`, is already in `done/` (on the 0109c branch, PR #113), so it contributes no edge: `0113` is a new `ready` node with no edge. `touches` is `app/Livewire/Orders/Show.php` plus its new test file, which no other pending task touches, so `conflict_risk_with` is empty. Link check: the file's own links (`done/0109c-…`, `_digests/epic-6.md`, `../../docs/testing/philosophy.md`) resolve; no file links it yet.
 
 **Update (2026-12-18, closure): `0109c-order-detail-regenerate-and-refund-limit-ui.md` completed Phase 7 and moved from `ai-spec/tasks/in-progress/` to `ai-spec/tasks/done/`** (claimed by `worktree-0109c-order-detail-regenerate-refund-limit-ui`; Phase 2 rejected once and approved after an amendment, Phase 4 finding F-1 fixed and re-audited, Phases 3, 5 and 6 approved). Full-suite evidence (unscoped, in directory chunks, 2026-12-18): Orders 1639; Blog 1194; Invoices+Unit 1831 (2 skipped); remaining Feature 4048 (5 skipped); Browser 361 (3 skipped; one racy older test fixed test-only and its file re-run green 7 times); 0 failures remaining; Pint unscoped passed; Larastan 0 errors. Its node, `claimed` class membership, inventory row and `tasks-status.json` entry are dropped, and `0109c` is removed from every `conflict_risk_with` list; it had no outgoing edge and no dependent, so no status changes. It joins the flat `done/` inventory under Epic 6 — Invoicing (`done/` holds 141 files). No node is `claimed`; `ai-spec/tasks/in-progress/` is removed (empty). Link check, both directions: same-depth move, so the file's own `../done/…` links (`0107`, `0108`, `0109a`, `0109b`) became bare and it links no pending sibling; inbound links in `done/0107`, `done/0108`, `done/0109a` and `done/0109b` were repointed from `../in-progress/0109c-…` to bare `0109c-…`; verified with an existence check in both directions, no broken link.
@@ -537,7 +539,7 @@ graph and from the parallelization analysis below.
 
 - [Inventory](#inventory)
   - [Done (137) — shipped, out of scope for this graph](#done-137--shipped-out-of-scope-for-this-graph)
-  - [Pending — not started (8 numbered + 1 infra doc)](#pending--not-started-8-numbered--1-infra-doc)
+  - [Pending — not started (6 numbered + 1 infra doc)](#pending--not-started-6-numbered--1-infra-doc)
 - [Dependency graph (pending tasks only)](#dependency-graph-pending-tasks-only)
 - [Analysis](#analysis)
   - [Pending tasks that are independent of each other and safe to parallelize](#pending-tasks-that-are-independent-of-each-other-and-safe-to-parallelize)
@@ -663,7 +665,9 @@ appears as a node in the dependency graph below:
   dependent, 0085, drops it and moves to `ready`.
   0093 — Confirmation dialog optional second choice (frontend), closed 2026-11-10: `<x-confirm-dialog>` gains `secondary-action` / `secondary-label`; its dependents 0094, 0094a and 0095 drop it from `depends_on` and stay `blocked` on their other pending dependencies.
 
-### Pending — not started (5 numbered + 1 infra doc)
+### Pending — not started (6 numbered + 1 infra doc)
+
+Recounted 2026-12-23 (`0114` split from `0110`): `ai-spec/tasks/` holds `0110`, `0110a`, `0111`–`0114` (6 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` does not exist (`0110` is claimed but has not moved yet).
 
 Recounted 2026-12-18 (`0113` added): `ai-spec/tasks/` holds `0110`–`0113` (5 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` is removed (empty).
 
@@ -709,11 +713,12 @@ Re-derived 2026-11-08 from the files actually present in `ai-spec/tasks/` (`0078
 
 | ID | Title | Epic area |
 | --- | --- | --- |
-| 0110 | Billing section: invoice list, filters, send and create invoice (frontend) | Epic 6 — Invoicing |
+| 0110 | Billing section: invoice list, filters, download and send (frontend) | Epic 6 — Invoicing |
 | 0110a | Billing: collect and undo a collection from the invoice list (frontend) | Epic 6 — Invoicing |
 | 0111 | Customer report read side (backend) | Epic 3 — Customers (report) |
 | 0112 | Customer report screen with chart (frontend) | Epic 3 — Customers (report) |
 | 0113 | Order detail: no 500 on out-of-range typed quantities (backend) | Epic 6 — Invoicing (follow-up) |
+| 0114 | Billing: "Create invoice" dialog for an order (frontend) | Epic 6 — Invoicing |
 | _(no number)_ | Infrastructure fix: no test suite can open a database connection (local fresh setup or CI) — **status: already fixed and documented**, kept out of the numbering and out of the dependency graph below | Infrastructure |
 
 ## Dependency graph (pending tasks only)
@@ -829,6 +834,7 @@ flowchart LR
         P0110["0110 Billing section UI"]
         P0110a["0110a Billing collect/undo UI"]
         P0113["0113 Order detail quantity cast guard BE"]
+        P0114["0114 Billing create-invoice dialog UI"]
     end
     subgraph PEND_REPORT["Epic 3 — Customers (report)"]
         direction TB
@@ -844,6 +850,7 @@ flowchart LR
     %% (P0101b --> P0102/P0103/P0104/P0105/P0106/P0106a/P0107/P0108/P0110 dropped: 0101b closed to done/ 2026-11-19; 0102 and 0106 are now ready.)
     %% Edges quoted from each task file (2026-11-15). Solid = hard dependency.
     P0110 --> P0110a
+    P0110 --> P0114
     P0111 --> P0112
     %% Dashed = related, not blocking: 0111 agrees with the Real income 0106a shipped.
     %% (P0105 -.-> P0108 dropped: 0105 closed to done/ 2026-11-21.)
@@ -851,14 +858,15 @@ flowchart LR
     %% (P0104 --> P0105/P0109a/P0109b/P0110 dropped: 0104 closed to done/ 2026-11-19; 0105 is now ready, no node is `claimed`.)
     %% (P0102 --> P0103/P0104/P0109b/P0110 dropped: 0102 closed to done/ 2026-11-19; 0103 and 0104 are now ready.)
     %% (P0103 closed to done/ 2026-11-21, P0104 to done/ 2026-11-19 and P0105 to done/ 2026-11-21; no edges touch any of them now; P0106 closed to done/ 2026-11-21 and its eight outgoing edges are dropped.)
-    class P0111,P0110,P0113 ready;
-    class P0110a,P0112 pending;
+    class P0111,P0113 ready;
+    class P0110 claimed;
+    class P0110a,P0112,P0114 pending;
 ```
 
 Legend: green (`ready`) = unblocked and unclaimed, safe to hand to a new session today; blue
 (`claimed`) = unblocked but a session already has it (per
 [`tasks-status.json`](tasks-status.json)) — do not start it without checking that registry first
-(as of 2026-12-18, after `0109c` closed, no node is `claimed`; earlier that day `0109c` was the sole `claimed` node (Phase 3 started); as of 2026-12-17, after `0109b` closed, no node was `claimed`; earlier that day `0109b` was the sole `claimed` node (Phase 3 started), and, after `0109a` closed, no node was `claimed`; `0109a` was the sole `claimed` node from its Phase 3 start that day; as of 2026-12-14, after `0108` closed, no node was `claimed`; `0108` was the sole `claimed` node from 2026-12-02; as of 2026-12-01, after `0107` closed, no node is `claimed`; `0107` was the sole `claimed` node from 2026-11-30; 2026-11-30, after `0106a` closed, no node is `claimed`; `0106a` was the sole `claimed` node from 2026-11-22; as of 2026-11-21, after `0103`, `0104`, `0105` and `0106` closed, no node was `claimed`; `0106` was the sole `claimed` node from its Phase 3 start; `0103` and `0105` were `claimed` nodes from 2026-11-19; as of 2026-11-19, after `0104` closed no node was `claimed`; earlier that day `0104` was the sole `claimed` node (Phase 3 started), and, after `0102` closed, no node was `claimed`; earlier that day `0102` was the sole `claimed` node (Phase 3 started), and after `0101b` closed no node was `claimed`; earlier on 2026-11-18 `0101b` was the sole `claimed` node; after `0100b` closed, no node was `claimed`; earlier on 2026-11-18 `0100b` was the sole `claimed` node (Phase 3 started), and after `0100a` closed, no node was `claimed`; as of 2026-11-17, `0100a` was the sole `claimed` node; as of 2026-11-14, after `0098` closed, no node was `claimed`; `0098` was the sole `claimed` node before; as of 2026-11-13, after its closure, no node was `claimed`; `0087`, the prior sole `claimed` node, closed to `done/` this pass; as of 2026-11-12 no node was `claimed`; `0079`, the prior sole `claimed` node, closed to `done/` this pass; as of 2026-11-07 no node was `claimed`; `0076`, the prior sole `claimed` node, closed to `done/` this pass; earlier: `0067`, the prior sole `claimed` node, closed to
+(as of 2026-12-23, `0110` is the sole `claimed` node (claimed before Phase 3, rewritten and split the same day); as of 2026-12-18, after `0109c` closed, no node was `claimed`; earlier that day `0109c` was the sole `claimed` node (Phase 3 started); as of 2026-12-17, after `0109b` closed, no node was `claimed`; earlier that day `0109b` was the sole `claimed` node (Phase 3 started), and, after `0109a` closed, no node was `claimed`; `0109a` was the sole `claimed` node from its Phase 3 start that day; as of 2026-12-14, after `0108` closed, no node was `claimed`; `0108` was the sole `claimed` node from 2026-12-02; as of 2026-12-01, after `0107` closed, no node is `claimed`; `0107` was the sole `claimed` node from 2026-11-30; 2026-11-30, after `0106a` closed, no node is `claimed`; `0106a` was the sole `claimed` node from 2026-11-22; as of 2026-11-21, after `0103`, `0104`, `0105` and `0106` closed, no node was `claimed`; `0106` was the sole `claimed` node from its Phase 3 start; `0103` and `0105` were `claimed` nodes from 2026-11-19; as of 2026-11-19, after `0104` closed no node was `claimed`; earlier that day `0104` was the sole `claimed` node (Phase 3 started), and, after `0102` closed, no node was `claimed`; earlier that day `0102` was the sole `claimed` node (Phase 3 started), and after `0101b` closed no node was `claimed`; earlier on 2026-11-18 `0101b` was the sole `claimed` node; after `0100b` closed, no node was `claimed`; earlier on 2026-11-18 `0100b` was the sole `claimed` node (Phase 3 started), and after `0100a` closed, no node was `claimed`; as of 2026-11-17, `0100a` was the sole `claimed` node; as of 2026-11-14, after `0098` closed, no node was `claimed`; `0098` was the sole `claimed` node before; as of 2026-11-13, after its closure, no node was `claimed`; `0087`, the prior sole `claimed` node, closed to `done/` this pass; as of 2026-11-12 no node was `claimed`; `0079`, the prior sole `claimed` node, closed to `done/` this pass; as of 2026-11-07 no node was `claimed`; `0076`, the prior sole `claimed` node, closed to `done/` this pass; earlier: `0067`, the prior sole `claimed` node, closed to
 `done/` this pass — see the update at the top of this file; `0066` and `0070`, the `claimed` nodes
 before that, both closed to `done/` in an earlier pass, on separate branches reconciled together
 here); yellow (`pending`) = still blocked on at least one open pending dependency.
@@ -874,7 +882,7 @@ more: each closed to `done/` in this or a prior regeneration pass, so per this f
 tasks are omitted from the graph" rule none has a node at all any more. See the note at the top of
 this file.)
 
-- **0110, 0111 and 0113 — as of 2026-12-18 (`0113` added the same day; its only dependency, `0109c`, is in `done/`).** Previously **0110 and 0111 — as of 2026-12-18 (`0109c` closed to `done/` the same day, with no dependent).** Previously **0109c, 0110 and 0111 — as of 2026-12-17 (`0109b` closed to `done/` the same day).** `0109b` was the only pending dependency of `0109c` and `0110`, so both are `ready` (`0110a` still waits on `0110`). Previously **0109b and 0111 — as of 2026-12-17 (`0109a` closed to `done/` the same day).** `0109a` was `0109b`'s only pending dependency, so `0109b` is `ready`; `0109c` and `0110` now wait only on `0109b`. Previously **0109a and 0111 — as of 2026-12-14 (`0108` closed to `done/` the same day).** Previously **0108 and 0111 — as of 2026-12-01 (`0107` closed to `done/` the same day).** Previously **0107 and 0111 — as of 2026-11-30.** `0107` closed, and it was `0108`'s only pending dependency, so `0108` is `ready` (alongside `0111`, which has no pending dependency). `0109a` waits on `0108`; the other UI tasks wait on their backend counterparts.
+- **0111 and 0113 — as of 2026-12-23 (`0110` is claimed by `worktree-0110-billing-section-ui`, so it is unblocked but not free; `0110a` and the new `0114` both wait on `0110` and can run in parallel with each other only with a shared-file plan, see `conflict_risk_with`).** Previously **0110, 0111 and 0113 — as of 2026-12-18 (`0113` added the same day; its only dependency, `0109c`, is in `done/`).** Previously **0110 and 0111 — as of 2026-12-18 (`0109c` closed to `done/` the same day, with no dependent).** Previously **0109c, 0110 and 0111 — as of 2026-12-17 (`0109b` closed to `done/` the same day).** `0109b` was the only pending dependency of `0109c` and `0110`, so both are `ready` (`0110a` still waits on `0110`). Previously **0109b and 0111 — as of 2026-12-17 (`0109a` closed to `done/` the same day).** `0109a` was `0109b`'s only pending dependency, so `0109b` is `ready`; `0109c` and `0110` now wait only on `0109b`. Previously **0109a and 0111 — as of 2026-12-14 (`0108` closed to `done/` the same day).** Previously **0108 and 0111 — as of 2026-12-01 (`0107` closed to `done/` the same day).** Previously **0107 and 0111 — as of 2026-11-30.** `0107` closed, and it was `0108`'s only pending dependency, so `0108` is `ready` (alongside `0111`, which has no pending dependency). `0109a` waits on `0108`; the other UI tasks wait on their backend counterparts.
 - **0063 — Blog posts list + editor (UI) and 0064 — Scheduled post auto-publish (backend).** Each had `0061`
   as its only pending dependency, and `0061` is `done/` now, so both are `ready`.
 - **0066 — Admin UI locale preference & resolution (backend) and 0070 — Translatable content
