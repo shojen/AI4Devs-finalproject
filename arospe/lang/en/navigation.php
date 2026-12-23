@@ -40,6 +40,7 @@ return [
         'invoice_settings' => 'Invoice settings',
         'customers' => 'Customers',
         'orders' => 'Orders',
+        'invoices' => 'Billing',
         'blog_posts' => 'Posts',
         'blog_tags' => 'Tags',
         'blog_categories' => 'Categories',

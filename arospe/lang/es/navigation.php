@@ -41,6 +41,7 @@ return [
         'invoice_settings' => 'Ajustes de facturas',
         'customers' => 'Clientes',
         'orders' => 'Pedidos',
+        'invoices' => 'Facturación',
         'blog_posts' => 'Entradas',
         'blog_tags' => 'Etiquetas',
         'blog_categories' => 'Categorías',

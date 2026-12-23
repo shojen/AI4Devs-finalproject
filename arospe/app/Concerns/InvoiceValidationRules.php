@@ -2,8 +2,10 @@
 
 namespace App\Concerns;
 
+use App\Enums\InvoiceType;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Validation\Rule;
 
 /**
  * Shared field rules of issuing an invoice (story 0101b, FD-11), used by
@@ -48,6 +50,38 @@ trait InvoiceValidationRules
             'max:254',
             'regex:/^[^@\s]+@[^@\s]+\.[^@\s.]+$/D',
             'email:rfc',
+        ];
+    }
+
+    /**
+     * The filters of the Billing list (story 0110), keyed by the `ListInvoices` filter names. Every
+     * filter accepts the empty default; dates are real `Y-m-d` days in the years 1000..9998 (the
+     * dashboard bounds); the search is at most 100 characters.
+     *
+     * @return array<string, array<int, ValidationRule|Closure|string>>
+     */
+    protected function invoiceFilterRules(): array
+    {
+        $day = [
+            'nullable',
+            'string',
+            'date_format:Y-m-d',
+            function (string $attribute, mixed $value, Closure $fail): void {
+                $year = is_string($value) && preg_match('/^(\d{4})-/', $value, $match) === 1 ? (int) $match[1] : null;
+
+                if ($year !== null && ($year < 1000 || $year > 9998)) {
+                    $fail(__('validation.date_format', ['attribute' => $attribute, 'format' => 'Y-m-d']));
+                }
+            },
+        ];
+
+        return [
+            'type' => ['nullable', 'string', Rule::in([InvoiceType::Standard->value, InvoiceType::Corrective->value])],
+            'state' => ['nullable', 'string', Rule::in(['live', 'voided'])],
+            'collected' => ['nullable', 'string', Rule::in(['yes', 'no'])],
+            'issued_from' => $day,
+            'issued_to' => $day,
+            'search' => ['nullable', 'string', 'max:100'],
         ];
     }
 
