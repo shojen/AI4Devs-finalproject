@@ -7,9 +7,9 @@
       "slug": "0110-billing-section-ui",
       "title": "Billing section: invoice list, filters, send and create invoice (frontend)",
       "depends_on": [],
-      "status": "ready",
-      "claimed_by": null,
-      "claimed_at": null,
+      "status": "claimed",
+      "claimed_by": "worktree-0110-billing-section-ui",
+      "claimed_at": "2026-12-23T10:00:00Z",
       "touches": [
         "app/Livewire/Invoices/Index.php",
         "resources/views/livewire/invoices.blade.php",
