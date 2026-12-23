@@ -92,10 +92,11 @@ return [
         ],
     ],
 
-    // Story 0109b: the invoices panel of the order detail and the dialogs and badges shared with Billing.
+    // Story 0110: the Billing list.
     'index' => [
         'title' => 'Billing',
         'summary' => ':count invoice|:count invoices',
+        'subtitle' => 'Find, download and send every invoice.',
         'columns' => [
             'number' => 'Number',
             'type' => 'Type',
@@ -125,6 +126,7 @@ return [
         ],
     ],
 
+    // Story 0109b: the invoices panel of the order detail and the dialogs and badges shared with Billing.
     'panel' => [
         'heading' => 'Invoices',
         'figures' => [

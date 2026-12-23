@@ -13,6 +13,7 @@
 ?>
 <div class="w-full">
     <x-slot:heading>{{ __('invoices.index.title') }}</x-slot:heading>
+    <x-slot:subheading>{{ __('invoices.index.subtitle') }}</x-slot:subheading>
 
     <div>
         <flux:subheading>
