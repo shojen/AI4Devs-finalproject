@@ -2,7 +2,7 @@
 
 > **Read this when:** you call, change or add to the invoicing actions in `app/Actions/Invoices/` (issuing a standard invoice, the invoice balance, the out-of-date guard, the numbering-format check). Tables and columns are in [database/schema-other/invoices.md](../database/schema-other/invoices.md); numbering in [invoice-sequences.md](../database/schema-other/invoice-sequences.md).
 
-Story 0101b (Epic 6 — Invoicing) ships **no Livewire component and no screen**. The contract surface is the set of actions below; screens (0109a, 0110) and system follow-ons (0104, 0105, 0106a) build on them. Since story 0102 the only invoice route is the read-only PDF download (see [the download section](#pdf-rendering-and-download-story-0102)); story 0103 adds the [settings screen](#invoice-settings-screen-story-0103) and its sample-PDF preview route; an architecture test still asserts that no route writes or deletes invoices.
+Story 0101b (Epic 6 — Invoicing) shipped **no Livewire component and no screen** (the Billing list arrived with story 0110; see [its section](#the-billing-list-story-0110)). The contract surface is the set of actions below; screens (0109a, 0110) and system follow-ons (0104, 0105, 0106a) build on them. Since story 0102 the only invoice route is the read-only PDF download (see [the download section](#pdf-rendering-and-download-story-0102)); story 0103 adds the [settings screen](#invoice-settings-screen-story-0103) and its sample-PDF preview route; an architecture test still asserts that no route writes or deletes invoices.
 
 ## Out of scope, stated plainly
 
@@ -173,10 +173,39 @@ Permission refusals are `AuthorizationException` only. Refusal log: `target_type
 
 - **Return shape (`__invoke`).** `figures` is `{total, billable, netInvoiced, uninvoiced, collected, debt, isLegacy}` (strings, scale 2); `send` is `{mode, reasonKey, recipientUsable, recipientEmail, attachmentCount}` where `mode` is `send`, `resend`, `issue_and_send` or `none`; `attachmentCount` exists **only** in `__invoke` (the send dialog reads it there, the screen never re-derives it); `regenerate` and `markPaid` are `{available, reasonKey}`; `refund` is `{stateAllowed, reasonKey}`; `cancel` is `{blockedReasonKey}`; `invoices` rows carry the per-invoice fields of `forInvoices` plus `id, number, type, issuedAt, total, remaining, state, correctsNumber, collected, collectedAt, collectionType, collectionMethodName`. `lastDelivery.at` is `sent_at ?? failed_at ?? queued_at`. A corrective row's `remaining` is `0.00`.
 - **Reason keys are the exact lang keys** of the refusal the matching action throws (`invoices.errors.*`), so a screen can show them verbatim.
-- **Ungated by design, with one RECIPIENTS rule.** It holds no permission data and reads state every caller can already see (callers sit behind `orders.view` or `invoices.view`; the view asks the policy). The recipient e-mail addresses it returns (`send.recipientEmail`, `invoices.*.lastDelivery.recipientEmail`) are for actors with `invoices.send` only: a screen shown to anyone else must drop them. The list reads the address per render for the one confirming order, only for senders, and never stores or logs it.
+- **Ungated by design, with one RECIPIENTS rule.** It holds no permission data and reads state every caller can already see (callers sit behind `orders.view` or `invoices.view`; the view asks the policy). Callers today: the orders list (`forOrders`), the order detail (`__invoke`) and the Billing list (`forInvoices` for the page's rows, `__invoke` for the one order of the open send dialog). The recipient e-mail addresses it returns (`send.recipientEmail`, `invoices.*.lastDelivery.recipientEmail`) are for actors with `invoices.send` only: a screen shown to anyone else must drop them. The list reads the address per render for the one confirming order, only for senders, and never stores or logs it.
 - **Parity risk (FD-2).** The class mirrors the refusals of `SendOrderInvoices`, `SendInvoice`, `CollectInvoice`, `UndoInvoiceCollection`, `MarkOrderAsPaid`, `RecordRefund`, `CancelOrder` and `RegenerateOrderInvoices`. A parity test (`tests/Support/Invoices/Describing.php` plus the describer feature tests) runs each action and the describer on the same state; **changing the refusal of any of those actions must update the describer in the same story**. The throttle is one of the mirrored refusals.
 - **Out-of-scope refusals.** Refusals that depend on input the screen does not have (an amount typed into a partial invoice, a concurrent lock race) are not described; the action still raises them.
 - **Query budget.** `forOrders` and `forInvoices` are pinned by tests with `DomainQueryLog::capture(..., DomainQueryLog::INVOICING_TABLES)` at two data scales, and the describer performs no write ([testing](../testing/backend/feature-integration-tests.md#counting-queries-per-domain-table)).
+
+## The Billing list (story 0110)
+
+Route `invoices.index` (`/invoices`, `can:invoices.view`, [routes](routes.md)); sidebar item `invoices` right after `orders` (`current_when` is the exact name `invoices.index` on purpose, because `invoices.*` would also match the `invoices.download` file response; see [config registry](../conventions/directory-structure/config-registry.md)). Topbar: `invoices.index.title` / `invoices.index.subtitle`, and `invoices.index` is a row of `TopbarTest`'s screen dataset.
+
+### `ListInvoices`
+
+`App\Actions\Invoices\ListInvoices::__invoke(array $filters = [], int $perPage = 25): LengthAwarePaginator` of rows `{id, number, type: InvoiceType, issuedAt: CarbonImmutable, orderId, orderNumber, recipientName, total, remaining, state: live|voided|corrective, collected}`. A pure read ordered `issued_at desc, id desc`.
+
+- **Authorization.** `viewAny` on `Invoice` through `LogRefusedPrivilegedAttempt::authorize` (target type `invoice`), so a refusal is logged.
+- **Budget: exactly three statements** whatever the page size: the count, the page (a left self-join reads the collected state of the invoice a corrective corrects) and one eager batch of correctives for the `remaining` figure (`ComputeInvoiceRemainder`; a corrective row's `remaining` is `0.00`). `orderNumber` and `recipientName` are the invoice's own snapshot columns, never a join to `orders`/`customers`.
+- **Filters** (all optional, unknown or non-string values are the empty default): `type` (`standard|corrective`), `state` (`live|voided`), `collected` (`yes|no`), `issued_from`, `issued_to`, `search`.
+  - **Corrective rules (FD-4).** `state` implies standard invoices only (a corrective has no live/voided state); `collected` on a corrective follows the invoice it corrects.
+  - **Dates** are inclusive for the user and half-open internally in the app timezone (`issued_at >= from` and `issued_at < to + 1 day`); a non-real date or a year outside 1000..9998 is ignored.
+  - **Search** is trimmed and cut to 100 characters, with `% _ \` escaped (`addcslashes`): invoice number by **prefix**, order number and recipient name by contains.
+
+`InvoiceValidationRules::invoiceFilterRules()` (protected, in `App\Concerns\InvoiceValidationRules`) holds the matching rules keyed by those filter names: every filter nullable, `Rule::in` for the three enums, `date_format:Y-m-d` plus a year bound for the dates, `max:100` for the search.
+
+### `App\Livewire\Invoices\Index`
+
+View `resources/views/livewire/invoices.blade.php`. The filters are plain string properties kept in the URL with defaults omitted (`#[Url(as:, except: '')]`): `type`, `state`, `collected`, `from`, `to`, `q`.
+
+- **Sanitising.** A bad link never throws: `mount()` and every `updated*()` hook reset a filter that fails `invoiceFilterRules()` to the default (the hooks matter because Livewire swallows exceptions in `updating*`). A range whose "to" precedes "from" shows an `issuedTo` error and ignores the "to" in the query.
+- **Pinned public methods** (reflection test; later stories extend the list deliberately): `confirmSendInvoice(string)`, `sendInvoice(SendInvoice)`, `cancelSend()` and `clearFilters()`.
+- **Send dialog.** `pendingInvoiceId` is `#[Locked]`; `confirmSendInvoice()` stores it only for an invoice on the listed page whose `rowStates` entry says `canSend`, and is a silent no-op otherwise (needs `invoices.send`). `sendInvoice()` re-loads the invoice from the locked id and calls `SendInvoice` unconditionally: the action authorizes, logs a forged refusal and decides original versus copy; an `AuthorizationException` is never caught, a `ValidationException` becomes a danger toast. The recipient e-mail is read per render, only while the dialog is open and only for an `invoices.send` holder, from `DescribeOrderInvoicing::__invoke` for the one order; it is never taken from `rowStates` and never stored.
+- **Row availability** comes from `DescribeOrderInvoicing::forInvoices($pageIds)` (the `rowStates` computed), never re-derived. The order cell links to `orders.show` only when the actor may view orders.
+- **`<x-invoice-row-actions>`** (`resources/views/components/invoice-row-actions.blade.php`, shared by the table row and the stacked card): props `invoiceId`, `state`, `canSend`; a plain Download link (`invoices.download`) always, Send (disabled with the describer's reason as tooltip when blocked) for senders, and a default **slot** that story 0110a fills with collect and undo. Hooks: `download-invoice-{id}`, `send-invoice-{id}`, `invoice-row-actions-slot-{id}`.
+- **Other hooks:** `filter-search`, `filter-type`, `filter-state`, `filter-collected`, `filter-from`, `filter-to`, `clear-filters`, `invoice-row-{id}`, `invoice-number-{id}`, `invoices-empty`, `invoices-no-results`, `send-invoice-dialog`, `send-invoice-confirm`, `send-invoice-dismiss`.
+- **Not here:** collect, undo (0110a) and the create-invoice dialog (0114).
 
 ## Amount format (FD-11)
 
@@ -241,7 +270,7 @@ Built for the order detail panel ([orders.md](orders.md#the-invoices-panel-and-i
 - **`<x-invoice.collect-dialog>`** props `show`, `invoice-number`, `methods`, `types`, `error`. **Host contract:** the Livewire host owns `showCollectModal`, `collectPaymentMethodId`, `collectType`, `collectError` and the methods `collectInvoice` and `closeCollectModal`, plus the pending invoice id, its authorization and the validation of both selections. An anonymous component cannot read the host's property, hence the explicit `:show`. Hooks sit on inner content inside `@if ($show)`, never on `<flux:modal>`: `collect-invoice-modal`, `collect-method`, `collect-type`, `collect-error`, `collect-submit`, `collect-dismiss`.
 - **`<x-invoice.undo-collection-dialog>`** props `show`, `invoice-number`: a thin wrapper over `<x-confirm-dialog>` with `test-prefix="undo-collection"` (hooks `confirm-dialog-undo-collection`, `-confirm`, `-dismiss`). Host owns `showUndoDialog`, `undoCollection`, `cancelUndo`.
 - **Recipient e-mails** are rendered by the panel only for `invoices.send` holders (0109a F-2); the describer returns them ungated and the screen drops them.
-- **Corrective collection badge.** The panel reads the corrected row's `collected` in the view; having `DescribeOrderInvoicing` provide it is deferred to story 0110, which owns the Billing rows.
+- **Corrective collection badge.** The order panel reads the corrected row's `collected` in the view; the Billing list gets it from `ListInvoices`' self-join instead (`DescribeOrderInvoicing` still does not provide it).
 
 ## Regenerating the invoices of an edited order (story 0108)
 
@@ -274,4 +303,4 @@ $correctives = ($this->voidLiveInvoices)($lockedOrder, InvoiceCorrectionReason::
 
 The issuing lock order and its rationale are in [orders.md](orders.md#lock-order-convention-project-wide).
 
-_Last updated: 2026-12-18 — Story 0109c: the regeneration section points at the order detail screen that now consumes it; earlier action contracts unchanged._
+_Last updated: 2026-12-23 — Story 0110: added the Billing list section (`ListInvoices`, `invoiceFilterRules()`, the `Invoices\Index` component, `<x-invoice-row-actions>`); earlier contracts unchanged._
