@@ -137,3 +137,20 @@ test('a pending send cannot be redirected into a collect or an undo (T-29)', fun
     expect($invoice->fresh()->isCollected())->toBeFalse()
         ->and(DB::table('orders')->where('id', $invoice->order_id)->value('collected_amount'))->toBe('0.00');
 });
+
+test('opening one collection dialog clears the other, so the undo dialog never names the invoice of a stale collect dialog (T-29)', function () {
+    $open = BillingList::uncollected();
+    $collected = BillingList::collectedInvoice();
+    BillingList::method();
+    BillingList::collector();
+
+    Livewire::test(Index::class)
+        ->call('openCollectModal', $open->id)->assertSet('collectInvoiceId', $open->id)
+        ->call('confirmUndoCollection', $collected->id)
+        ->assertSet('collectInvoiceId', null)->assertSet('showCollectModal', false)
+        ->assertSet('undoInvoiceId', $collected->id)->assertSet('showUndoDialog', true)
+        ->assertSet('dialogInvoiceNumber', $collected->number)
+        ->call('openCollectModal', $open->id)
+        ->assertSet('undoInvoiceId', null)->assertSet('showUndoDialog', false)
+        ->assertSet('collectInvoiceId', $open->id)->assertSet('dialogInvoiceNumber', $open->number);
+});
