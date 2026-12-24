@@ -7,9 +7,9 @@
       "slug": "0110a-billing-collect-and-undo-ui",
       "title": "Billing: collect and undo a collection from the invoice list (frontend)",
       "depends_on": [],
-      "status": "ready",
-      "claimed_by": null,
-      "claimed_at": null,
+      "status": "claimed",
+      "claimed_by": "worktree-0110a-billing-collect-and-undo-ui",
+      "claimed_at": "2026-12-24T10:00:00Z",
       "touches": [
         "app/Livewire/Invoices/Index.php",
         "resources/views/livewire/invoices.blade.php",
