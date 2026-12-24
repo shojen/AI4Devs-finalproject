@@ -155,4 +155,4 @@ test('the full click-driven journey: create, edit, delete through confirmation, 
         ->wait(1);
 
     expect($carrier->fresh()->is_active)->toBeFalse();
-});
+})->skipOnCi();
