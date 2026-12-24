@@ -51,6 +51,7 @@ use Livewire\WithPagination;
  * @property-read bool $canCollectInvoices
  * @property-read bool $canUndoCollections
  * @property-read list<array{id: string, name: string, code: string, defaultType: ?OrderPaymentType}> $collectPaymentMethods
+ * @property-read string $dialogInvoiceNumber
  * @property-read array{id: string, number: string, recipientEmail: string, resends: bool}|null $sendDialog
  */
 #[Title('Billing')]

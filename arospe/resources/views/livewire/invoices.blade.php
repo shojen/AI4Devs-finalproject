@@ -170,7 +170,7 @@
                                                     {{ __('invoices.panel.collect') }}
                                                 </flux:button>
                                             @else
-                                                <flux:tooltip :content="__($rowState['collectReasonKey'] ?? 'invoices.errors.nothing_to_send')" class="cursor-not-allowed!">
+                                                <flux:tooltip :content="__($rowState['collectReasonKey'] ?? 'orders.detail.action_not_allowed')" class="cursor-not-allowed!">
                                                     <span class="inline-flex">
                                                         <flux:button size="sm" variant="ghost" icon="banknotes" disabled data-test="collect-invoice-{{ $invoice['id'] }}">
                                                             {{ __('invoices.panel.collect') }}
@@ -193,7 +193,7 @@
                                                     {{ __('invoices.panel.undo') }}
                                                 </flux:button>
                                             @else
-                                                <flux:tooltip :content="__($rowState['undoReasonKey'] ?? 'invoices.errors.nothing_to_send')" class="cursor-not-allowed!">
+                                                <flux:tooltip :content="__($rowState['undoReasonKey'] ?? 'orders.detail.action_not_allowed')" class="cursor-not-allowed!">
                                                     <span class="inline-flex">
                                                         <flux:button size="sm" variant="ghost" icon="arrow-uturn-left" disabled data-test="undo-invoice-{{ $invoice['id'] }}">
                                                             {{ __('invoices.panel.undo') }}
