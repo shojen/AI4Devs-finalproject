@@ -8,7 +8,7 @@
 > [0108](0108-regenerate-invoices-after-order-edit-backend.md) (their refusals are what the
 > read side mirrors). Dependents: [0109b](0109b-order-detail-invoices-panel-ui.md),
 > [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md),
-> [0110](0110-billing-section-ui.md) and [0110a](../0110a-billing-collect-and-undo-ui.md)
+> [0110](0110-billing-section-ui.md) and [0110a](../in-progress/0110a-billing-collect-and-undo-ui.md)
 > (through `forInvoices`).
 
 ## Description

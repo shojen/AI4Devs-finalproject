@@ -12,7 +12,7 @@
 > (correctives in the net invoiced amount),
 > [0108](done/0108-regenerate-invoices-after-order-edit-backend.md) (out-of-date orders cannot be
 > invoiced) and [0109b](done/0109b-order-detail-invoices-panel-ui.md) (`invoices.panel.figures.*`).
-> Sibling: [0110a](0110a-billing-collect-and-undo-ui.md) (same component, view and lang file; no
+> Sibling: [0110a](in-progress/0110a-billing-collect-and-undo-ui.md) (same component, view and lang file; no
 > dependency either way). No dependents.
 
 ## Description
@@ -315,7 +315,7 @@ the button is disabled.
   [0107](done/0107-corrective-invoice-on-refund-and-cancellation-backend.md),
   [0108](done/0108-regenerate-invoices-after-order-edit-backend.md),
   [0109b](done/0109b-order-detail-invoices-panel-ui.md).
-  Shared files with [0110a](0110a-billing-collect-and-undo-ui.md): `Invoices\Index`, its view,
+  Shared files with [0110a](in-progress/0110a-billing-collect-and-undo-ui.md): `Invoices\Index`, its view,
   `lang/*/invoices.php`, `IndexMutationSurfaceTest`; whichever lands second rebases onto the other.
 - Tampering: the locked order id is re-resolved; the action re-authorizes and validates (the cap
   under the order lock); names and numbers print with `{{ }}`.

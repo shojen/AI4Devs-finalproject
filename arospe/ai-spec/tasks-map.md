@@ -18,6 +18,8 @@ remain the source of truth for any individual story's dependencies; this file on
 and cross-references what those files already state — if the two ever disagree, the individual
 task file is correct and this one needs a refresh.
 
+**Update (2026-12-24): `0110a-billing-collect-and-undo-ui.md` moved from `ai-spec/tasks/` to `ai-spec/tasks/in-progress/`** (Phase 2 INVEST re-review passed after a rewrite — the owner chose to mirror the order detail for undo refusals — then Phase 3 step 0; claimed by `worktree-0110a-billing-collect-and-undo-ui`). Still pending work, so it keeps its node (it has no outgoing edge); its graph class moves from `ready` to `claimed` (its `tasks-status.json` entry was already `claimed` since 2026-12-24; its `touches` drop `invoice-row-actions.blade.php` and the lang files, which the rewritten story no longer changes). `0114` stays `ready` but shares `Invoices\Index`, its view and `IndexMutationSurfaceTest` with the claimed `0110a` (`conflict_risk_with`). `ai-spec/tasks/in-progress/` now holds exactly this one file. Link check, both directions: every relative link in the moved file gained a `../` prefix; inbound links in `0114` (now `in-progress/0110a-…`) and in `done/0109a`, `0109b`, `0110` (now `../in-progress/0110a-…`) were repointed; verified with an existence check, no broken link.
+
 **Update (2026-12-23, closure): `0110-billing-section-ui.md` completed Phase 7 and moved from `ai-spec/tasks/in-progress/` to `ai-spec/tasks/done/`** (claimed by `worktree-0110-billing-section-ui`; Phases 2–6 approved, see the task file's Phase records). Its node and its `P0110 --> P0110a` / `P0110 --> P0114` edges are dropped; `0110a` and `0114` had `0110` as their only pending dependency, so both turn `ready` (they still share `Invoices\Index`, its view and `lang/*/invoices.php`: run them one after the other, or agree a shared-file plan, per `conflict_risk_with`). Its entry is removed from `tasks-status.json`; `0110a` and `0114` drop `0110` from `depends_on`/`conflict_risk_with`. Link check, both directions: the file's `../done/` links became sibling links, its links to the pending `0110a`/`0114` stay `../…`; inbound links in `0110a`, `0114` (now `done/0110-…`) and in `done/0101b`, `0102`, `0103`, `0104`, `0106`, `0109a`, `0109b` (now sibling `0110-…`) were repointed; verified with an existence check, no broken link. `ai-spec/tasks/in-progress/` is removed (empty).
 
 **Update (2026-12-23, later): `0110-billing-section-ui.md` moved from `ai-spec/tasks/` to `ai-spec/tasks/in-progress/`** (Phase 2 INVEST re-review passed after the split, then Phase 3 step 0; claimed by `worktree-0110-billing-section-ui`). Still pending work, so it keeps its node and its `P0110 --> P0110a`/`P0110 --> P0114` edges; its graph class stays `claimed` and its `tasks-status.json` entry is unchanged. `ai-spec/tasks/in-progress/` now holds exactly this one file. Link check, both directions: every relative link in the moved file gained a `../` prefix (its `done/` links became `../done/`, its pending-sibling links to `0110a` and `0114` became `../0110a-…`/`../0114-…`); inbound links in `0110a`, `0114` (now `in-progress/0110-…`) and in `done/0101b`, `0102`, `0103`, `0104`, `0106`, `0109a`, `0109b` (now `../in-progress/0110-…`) were repointed; verified with an existence check, no broken link.
@@ -671,6 +673,8 @@ appears as a node in the dependency graph below:
 
 ### Pending — not started (5 numbered + 1 infra doc)
 
+Recounted 2026-12-24 (`0110a` moved to `in-progress/`): `ai-spec/tasks/` holds `0111`–`0114` (4 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` holds only `0110a`.
+
 Recounted 2026-12-23, closure (`0110` closed): `ai-spec/tasks/` holds `0110a`, `0111`–`0114` (5 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` is removed (empty).
 
 Recounted 2026-12-23, later (`0110` moved to `in-progress/`): `ai-spec/tasks/` holds `0110a`, `0111`–`0114` (5 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` holds only `0110`.
@@ -864,7 +868,8 @@ flowchart LR
     %% (P0104 --> P0105/P0109a/P0109b/P0110 dropped: 0104 closed to done/ 2026-11-19; 0105 is now ready, no node is `claimed`.)
     %% (P0102 --> P0103/P0104/P0109b/P0110 dropped: 0102 closed to done/ 2026-11-19; 0103 and 0104 are now ready.)
     %% (P0103 closed to done/ 2026-11-21, P0104 to done/ 2026-11-19 and P0105 to done/ 2026-11-21; no edges touch any of them now; P0106 closed to done/ 2026-11-21 and its eight outgoing edges are dropped.)
-    class P0110a,P0111,P0113,P0114 ready;
+    class P0111,P0113,P0114 ready;
+    class P0110a claimed;
     class P0112 pending;
 ```
 

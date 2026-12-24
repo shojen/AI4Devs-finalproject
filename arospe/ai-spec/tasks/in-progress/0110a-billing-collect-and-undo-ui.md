@@ -2,10 +2,10 @@
 
 > **Status: In progress (Phase 2 passed 2026-12-24; Phase 3 started 2026-12-24).** Epic 6 —
 > Invoicing (ad-hoc; requested by the owner on 2026-11-14, not yet in docs/PRD). Split out of
-> [0110](done/0110-billing-section-ui.md) on INVEST "Small". Blocked on
-> [0110](done/0110-billing-section-ui.md) (the list and its row-actions slot),
-> [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md) (`CollectInvoice`,
-> `UndoInvoiceCollection`) and [0109b](done/0109b-order-detail-invoices-panel-ui.md) (the collect dialog,
+> [0110](../done/0110-billing-section-ui.md) on INVEST "Small". Blocked on
+> [0110](../done/0110-billing-section-ui.md) (the list and its row-actions slot),
+> [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) (`CollectInvoice`,
+> `UndoInvoiceCollection`) and [0109b](../done/0109b-order-detail-invoices-panel-ui.md) (the collect dialog,
 > `ListCollectionPaymentMethods`, `PaymentMethodCode::defaultPaymentType()`). No dependents.
 
 ## Description
@@ -259,9 +259,9 @@ order, with exactly the rules and dialogs of the order panel.
 - [ ] `npm run build` passes; Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream: [0110](done/0110-billing-section-ui.md),
-  [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md),
-  [0109b](done/0109b-order-detail-invoices-panel-ui.md) (the two dialog components, reused, never
+- Upstream: [0110](../done/0110-billing-section-ui.md),
+  [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md),
+  [0109b](../done/0109b-order-detail-invoices-panel-ui.md) (the two dialog components, reused, never
   copied or changed).
 - Tampering: ids locked and re-resolved; method and type validated by `Rule::in` / `Rule::enum`,
   the method re-read with `find()`, and the action; availability is a hint, the action decides.
