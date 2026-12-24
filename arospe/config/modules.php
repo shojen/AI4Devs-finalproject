@@ -306,6 +306,18 @@ return [
             'current_when' => 'orders.*',
             'permissions' => ['orders.view'],
         ],
+        // Story 0110 -- Billing, a bare item right after Orders (FD-1). 'current_when' is the exact
+        // route name on purpose (FD-12): `invoices.*` would also match `invoices.download`, a file
+        // response, not a page. 'permissions' is exactly the ability the route's `can:` enforces.
+        'invoices' => [
+            'group' => null,
+            'cluster' => null,
+            'label' => 'navigation.items.invoices',
+            'icon' => 'receipt-percent',
+            'route' => 'invoices.index',
+            'current_when' => 'invoices.index',
+            'permissions' => ['invoices.view'],
+        ],
         // Story 0063 -- Blog posts, INSERTED before `blog_tags` rather than appended: declaration
         // order is render order (sidebar-nav.blade.php's groupBy()/@foreach preserve it), and the
         // posts screen is the Blog module's headline, so it renders first in the cluster. Joins the

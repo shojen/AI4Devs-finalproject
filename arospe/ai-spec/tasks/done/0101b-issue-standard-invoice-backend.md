@@ -11,7 +11,7 @@
 > [0106](0106-invoice-collection-order-debt-partially-paid-backend.md),
 > [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md),
 > [0108](0108-regenerate-invoices-after-order-edit-backend.md),
-> [0110](../0110-billing-section-ui.md).
+> [0110](0110-billing-section-ui.md).
 
 ## Description
 Create the invoice tables and issue a standard invoice for an order: for the whole uninvoiced
@@ -239,7 +239,7 @@ the column). No backfill.
   `invoice-settings.numbering.next_number_exists`. Screens build their read sides on these tables
   through their own read actions (`DescribeOrderInvoicing` in
   [0109a](0109a-orders-list-invoice-send-ui.md); `ListInvoices` and `FindInvoiceableOrders` in
-  [0110](../0110-billing-section-ui.md)).
+  [0110](0110-billing-section-ui.md)).
 - **FD-18 Logo restrict.** `invoices.logo_media_id` is `restrictOnDelete`, so a gallery image used
   on an issued invoice cannot be deleted (the frozen look; owner question Q-0102-5 (a)). No media
   delete action exists today; a future one must turn this into a friendly refusal. The docs must

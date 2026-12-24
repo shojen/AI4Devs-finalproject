@@ -92,6 +92,40 @@ return [
         ],
     ],
 
+    // Story 0110: the Billing list.
+    'index' => [
+        'title' => 'Facturación',
+        'summary' => ':count factura|:count facturas',
+        'subtitle' => 'Busca, descarga y envía cualquier factura.',
+        'columns' => [
+            'number' => 'Número',
+            'type' => 'Tipo',
+            'order' => 'Pedido',
+            'customer' => 'Cliente',
+            'state' => 'Estado',
+            'collected' => 'Cobro',
+            'delivery' => 'Último envío',
+            'actions' => 'Acciones',
+        ],
+        'filters' => [
+            'search_placeholder' => 'Buscar número, pedido o cliente',
+            'type' => 'Tipo',
+            'state' => 'Estado',
+            'collected' => 'Cobro',
+            'from' => 'Emitida desde',
+            'to' => 'Emitida hasta',
+            'all' => 'Todas',
+            'live' => 'Vigente',
+            'clear' => 'Limpiar filtros',
+            'range_error' => 'La fecha final no puede ser anterior a la inicial.',
+        ],
+        'no_results' => 'Ninguna factura coincide con estos filtros.',
+        'send' => [
+            'sent_original' => 'La factura :number se ha puesto en cola para enviarse.',
+            'sent_copy' => 'Una copia de la factura :number se ha puesto en cola para enviarse.',
+        ],
+    ],
+
     // Story 0109b: the invoices panel of the order detail and the dialogs and badges shared with Billing.
     'panel' => [
         'heading' => 'Facturas',

@@ -6,7 +6,7 @@
 > [0101b](0101b-issue-standard-invoice-backend.md) (`invoices` with its frozen snapshot columns,
 > `InvoicePolicy`, `invoices.view`, `lang/{en,es}/invoices.php`). Dependents:
 > [0103](0103-invoice-settings-screen-ui.md), [0104](0104-send-invoice-by-email-backend.md),
-> [0109b](0109b-order-detail-invoices-panel-ui.md), [0110](../0110-billing-section-ui.md).
+> [0109b](0109b-order-detail-invoices-panel-ui.md), [0110](0110-billing-section-ui.md).
 
 ## Description
 Turn an issued invoice into a PDF, on demand, from its frozen snapshot only, with two selectable
@@ -300,7 +300,7 @@ template; 0104 can render the same PDF, marked as a copy when required, to attac
 - Upstream: [0100](0100-invoice-settings-backend.md), [0101b](0101b-issue-standard-invoice-backend.md).
   Downstream: [0104](0104-send-invoice-by-email-backend.md) attaches `RenderInvoicePdf`'s output
   and implements `hasBeenSent()`; [0103](0103-invoice-settings-screen-ui.md) may preview a sample;
-  [0109b](0109b-order-detail-invoices-panel-ui.md) / [0110](../0110-billing-section-ui.md) link the download.
+  [0109b](0109b-order-detail-invoices-panel-ui.md) / [0110](0110-billing-section-ui.md) link the download.
 - **Operations note (runtime prerequisites).** Rendering needs Node 22 or newer on the host that
   renders (web and queue worker), Chrome installed by puppeteer (or an existing Chromium pointed
   to by the package's Chrome-path key), and the package's `LARAVEL_PDF_*` environment keys (Node

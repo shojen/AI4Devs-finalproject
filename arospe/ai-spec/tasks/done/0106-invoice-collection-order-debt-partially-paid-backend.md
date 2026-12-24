@@ -8,7 +8,7 @@
 > Dependents: [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
 > [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md),
 > [0108](0108-regenerate-invoices-after-order-edit-backend.md),
-> [0110](../0110-billing-section-ui.md), [0111](../0111-customer-report-read-side-backend.md).
+> [0110](0110-billing-section-ui.md), [0111](../0111-customer-report-read-side-backend.md).
 
 ## Description
 Mark an invoice as collected (or undo a mistaken collection), keep each order's collected amount

@@ -8,7 +8,7 @@
 > [0108](0108-regenerate-invoices-after-order-edit-backend.md) (their refusals are what the
 > read side mirrors). Dependents: [0109b](0109b-order-detail-invoices-panel-ui.md),
 > [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md),
-> [0110](../0110-billing-section-ui.md) and [0110a](../0110a-billing-collect-and-undo-ui.md)
+> [0110](0110-billing-section-ui.md) and [0110a](../0110a-billing-collect-and-undo-ui.md)
 > (through `forInvoices`).
 
 ## Description
@@ -473,7 +473,7 @@ ask one tested collaborator what is possible.
   [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md),
   [0108](0108-regenerate-invoices-after-order-edit-backend.md) (transitively 0101b and 0106). The
   send dialog texts (`orders.invoice_send.dialog_*`) and hooks `send-invoice-dialog` /
-  `send-invoice-confirm` are reused by [0110](../0110-billing-section-ui.md).
+  `send-invoice-confirm` are reused by [0110](0110-billing-section-ui.md).
 - Risk: the parity test is the only guard against drift; any later change to an action's refusal
   must update the describer in the same story (stated in the class docblock).
 - Risk: the list has no pagination; the 4-query budget bounds queries, not hydration of a very

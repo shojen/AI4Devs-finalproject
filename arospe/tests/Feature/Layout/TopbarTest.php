@@ -51,6 +51,7 @@ function topbarScreens(): array
         'invoice settings' => ['invoice-settings.index', 'invoice-settings.screen.title'],
         'customers' => ['customers.index', 'topbar.customers.title'],
         'orders' => ['orders.index', 'topbar.orders.title'],
+        'billing' => ['invoices.index', 'invoices.index.title'],
         'blog posts' => ['blog-posts.index', 'blog-posts.index.title'],
         'new blog post' => ['blog-posts.create', 'blog-posts.editor.title_create'],
         'blog tags' => ['blog-tags.index', 'blog-tags.index.title'],

@@ -92,6 +92,40 @@ return [
         ],
     ],
 
+    // Story 0110: the Billing list.
+    'index' => [
+        'title' => 'Billing',
+        'summary' => ':count invoice|:count invoices',
+        'subtitle' => 'Find, download and send every invoice.',
+        'columns' => [
+            'number' => 'Number',
+            'type' => 'Type',
+            'order' => 'Order',
+            'customer' => 'Customer',
+            'state' => 'State',
+            'collected' => 'Collection',
+            'delivery' => 'Last delivery',
+            'actions' => 'Actions',
+        ],
+        'filters' => [
+            'search_placeholder' => 'Search number, order or customer',
+            'type' => 'Type',
+            'state' => 'State',
+            'collected' => 'Collection',
+            'from' => 'Issued from',
+            'to' => 'Issued to',
+            'all' => 'All',
+            'live' => 'Live',
+            'clear' => 'Clear filters',
+            'range_error' => 'The end date cannot be before the start date.',
+        ],
+        'no_results' => 'No invoices match these filters.',
+        'send' => [
+            'sent_original' => 'Invoice :number queued for sending.',
+            'sent_copy' => 'A copy of invoice :number was queued for sending.',
+        ],
+    ],
+
     // Story 0109b: the invoices panel of the order detail and the dialogs and badges shared with Billing.
     'panel' => [
         'heading' => 'Invoices',
