@@ -156,7 +156,53 @@
 
                             <flux:table.cell :class="$cellClass">
                                 <x-invoice-row-actions :invoice-id="$invoice['id']" :state="$rowState" :can-send="$this->canSendInvoices">
-                                    <span class="contents" data-test="invoice-row-actions-slot-{{ $invoice['id'] }}"></span>
+                                    <span class="contents" data-test="invoice-row-actions-slot-{{ $invoice['id'] }}">
+                                        @if ($this->canCollectInvoices && $invoice['state'] === 'live' && ! $invoice['collected'])
+                                            @if ($rowState['canCollect'] ?? false)
+                                                <flux:button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    icon="banknotes"
+                                                    wire:click="openCollectModal({{ \Illuminate\Support\Js::from($invoice['id']) }})"
+                                                    class="cursor-pointer!"
+                                                    data-test="collect-invoice-{{ $invoice['id'] }}"
+                                                >
+                                                    {{ __('invoices.panel.collect') }}
+                                                </flux:button>
+                                            @else
+                                                <flux:tooltip :content="__($rowState['collectReasonKey'] ?? 'invoices.errors.nothing_to_send')" class="cursor-not-allowed!">
+                                                    <span class="inline-flex">
+                                                        <flux:button size="sm" variant="ghost" icon="banknotes" disabled data-test="collect-invoice-{{ $invoice['id'] }}">
+                                                            {{ __('invoices.panel.collect') }}
+                                                        </flux:button>
+                                                    </span>
+                                                </flux:tooltip>
+                                            @endif
+                                        @endif
+
+                                        @if ($this->canUndoCollections && $invoice['state'] === 'live' && $invoice['collected'])
+                                            @if ($rowState['canUndo'] ?? false)
+                                                <flux:button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    icon="arrow-uturn-left"
+                                                    wire:click="confirmUndoCollection({{ \Illuminate\Support\Js::from($invoice['id']) }})"
+                                                    class="cursor-pointer!"
+                                                    data-test="undo-invoice-{{ $invoice['id'] }}"
+                                                >
+                                                    {{ __('invoices.panel.undo') }}
+                                                </flux:button>
+                                            @else
+                                                <flux:tooltip :content="__($rowState['undoReasonKey'] ?? 'invoices.errors.nothing_to_send')" class="cursor-not-allowed!">
+                                                    <span class="inline-flex">
+                                                        <flux:button size="sm" variant="ghost" icon="arrow-uturn-left" disabled data-test="undo-invoice-{{ $invoice['id'] }}">
+                                                            {{ __('invoices.panel.undo') }}
+                                                        </flux:button>
+                                                    </span>
+                                                </flux:tooltip>
+                                            @endif
+                                        @endif
+                                    </span>
                                 </x-invoice-row-actions>
                             </flux:table.cell>
                         </flux:table.row>
@@ -207,5 +253,19 @@
                 </div>
             @endif
         </flux:modal>
+    @endif
+
+    @if ($this->canCollectInvoices)
+        <x-invoice.collect-dialog
+            :show="$showCollectModal"
+            :invoice-number="$showCollectModal ? $this->dialogInvoiceNumber : ''"
+            :methods="$showCollectModal ? $this->collectPaymentMethods : []"
+            :types="\App\Enums\OrderPaymentType::cases()"
+            :error="$collectError"
+        />
+    @endif
+
+    @if ($this->canUndoCollections)
+        <x-invoice.undo-collection-dialog :show="$showUndoDialog" :invoice-number="$showUndoDialog ? $this->dialogInvoiceNumber : ''" />
     @endif
 </div>
