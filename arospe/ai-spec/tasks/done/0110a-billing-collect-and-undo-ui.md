@@ -1,11 +1,11 @@
 # [0110a] Billing: collect and undo a collection from the invoice list (frontend)
 
-> **Status: In progress (Phase 2 passed 2026-12-24; Phase 3 started 2026-12-24).** Epic 6 —
+> **Status: Done (closed 2026-12-24; Phases 2–7 approved, see Phase records).** Epic 6 —
 > Invoicing (ad-hoc; requested by the owner on 2026-11-14, not yet in docs/PRD). Split out of
-> [0110](../done/0110-billing-section-ui.md) on INVEST "Small". Blocked on
-> [0110](../done/0110-billing-section-ui.md) (the list and its row-actions slot),
-> [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) (`CollectInvoice`,
-> `UndoInvoiceCollection`) and [0109b](../done/0109b-order-detail-invoices-panel-ui.md) (the collect dialog,
+> [0110](0110-billing-section-ui.md) on INVEST "Small". Blocked on
+> [0110](0110-billing-section-ui.md) (the list and its row-actions slot),
+> [0106](0106-invoice-collection-order-debt-partially-paid-backend.md) (`CollectInvoice`,
+> `UndoInvoiceCollection`) and [0109b](0109b-order-detail-invoices-panel-ui.md) (the collect dialog,
 > `ListCollectionPaymentMethods`, `PaymentMethodCode::defaultPaymentType()`). No dependents.
 
 ## Description
@@ -202,39 +202,39 @@ Feature: Collect and undo from Billing
 
 ## Tests to perform
 Component level
-- [ ] T-24 `openCollectModal` on an eligible invoice: methods from `ListCollectionPaymentMethods`,
+- [x] T-24 `openCollectModal` on an eligible invoice: methods from `ListCollectionPaymentMethods`,
   type preselected from the method; collect with a valid pair: invoice collected, `invoices.collect.done`
   toast with the order's new debt and status, row refreshed.
-- [ ] T-25 Collect refusal dataset, each arranged after the dialog opened (voided, already collected,
+- [x] T-25 Collect refusal dataset, each arranged after the dialog opened (voided, already collected,
   cancelled order, out of date, method deleted): message in `collect-error`, dialog open, nothing
   written. A corrective cannot be opened (opener no-op, T-29), so the action's corrective refusal is
   not reachable from this screen.
-- [ ] T-26 Undo refusal dataset, each arranged after the dialog opened (not collected, voided, has a
+- [x] T-26 Undo refusal dataset, each arranged after the dialog opened (not collected, voided, has a
   corrective, order has a refund, cancelled, out of date): danger toast with the action's message,
   dialog closed and `undoInvoiceId` null, collection columns unchanged, row refreshed.
-- [ ] T-27 Forged `collectType` (`'x'`, array) and `collectPaymentMethodId` (unknown id, empty,
+- [x] T-27 Forged `collectType` (`'x'`, array) and `collectPaymentMethodId` (unknown id, empty,
   array): validation error under the property, nothing written; a listed method deleted before
   confirming: `invoices.errors.payment_method_missing` in `collect-error`, nothing written.
-- [ ] T-28 Without `invoices.collect`: buttons absent, openers are no-ops. Forged write, as 0109b T-9
+- [x] T-28 Without `invoices.collect`: buttons absent, openers are no-ops. Forged write, as 0109b T-9
   and 0110 T-21: a holder opens the dialog (locking the id), then `invoices.collect` is revoked and
   the permission cache forgotten, then the test calls `collectInvoice` / `undoCollection`:
   `AuthorizationException` (403), one logged refusal, no change. For collect the refusal comes from
   `ListCollectionPaymentMethods` (the `Rule::in` list re-authorizes `collect` on `Invoice::class`),
   so assert the ability, not a target id; undo reaches `UndoInvoiceCollection`'s `uncollect` check.
-- [ ] T-29 Locked ids: a client write to `collectInvoiceId` / `undoInvoiceId` is refused; an opener
+- [x] T-29 Locked ids: a client write to `collectInvoiceId` / `undoInvoiceId` is refused; an opener
   with an unknown id, an off-page id or a row the describer blocks is a silent no-op; a writer with no
   locked id is a no-op.
-- [ ] T-30 Two managers: the invoice is already collected when the second confirms: "already
+- [x] T-30 Two managers: the invoice is already collected when the second confirms: "already
   collected" in the dialog; the row shows it collected.
-- [ ] T-31 Buttons never on corrective or voided rows; Collect only on uncollected live rows, Undo only
+- [x] T-31 Buttons never on corrective or voided rows; Collect only on uncollected live rows, Undo only
   on collected live rows (FD-7); disabled with the describer's reason when blocked (out of date).
-- [ ] T-32 Mutation surface equals 0110's list plus this story's six methods; `pendingInvoiceId`,
+- [x] T-32 Mutation surface equals 0110's list plus this story's six methods; `pendingInvoiceId`,
   `collectInvoiceId` and `undoInvoiceId` are `#[Locked]`.
-- [ ] T-33 No new lang keys: the reused keys (`invoices.panel.collect`, `invoices.panel.undo`,
+- [x] T-33 No new lang keys: the reused keys (`invoices.panel.collect`, `invoices.panel.undo`,
   `invoices.collect.done`, `invoices.undo.done`) resolve in both en and es.
 
 Browser level
-- [ ] B-7 Collect dialog: choose method and type, confirm, the badge turns collected; when the order
+- [x] B-7 Collect dialog: choose method and type, confirm, the badge turns collected; when the order
   became out of date after she opened the dialog, the refusal appears inside the open dialog; the undo
   dialog warns and then reverses; an undo refused because the order was refunded after she opened
   the dialog closes it and shows a danger toast; `assertNoJavaScriptErrors`.
@@ -244,24 +244,24 @@ From Billing, holders of `invoices.collect` record and correct collections witho
 order, with exactly the rules and dialogs of the order panel.
 
 ## Acceptance criteria
-- [ ] Collect and Undo appear only with the matching ability and only on applicable rows (FD-7).
-- [ ] The dialog reuses 0109b's methods, default type and markup (FD-1, FD-2).
-- [ ] Collect refusals stay in the dialog (FD-3); success names the new debt (FD-4); undo warns and
+- [x] Collect and Undo appear only with the matching ability and only on applicable rows (FD-7).
+- [x] The dialog reuses 0109b's methods, default type and markup (FD-1, FD-2).
+- [x] Collect refusals stay in the dialog (FD-3); success names the new debt (FD-4); undo warns and
   its refusals close the dialog with a danger toast (FD-5).
-- [ ] The listed hooks exist; the mutation surface and locked ids are pinned; no new lang keys.
+- [x] The listed hooks exist; the mutation surface and locked ids are pinned; no new lang keys.
 
 ## Definition of Done
-- [ ] Tests written and green (component and browser)
-- [ ] Code reviewed (code-reviewer)
-- [ ] No security findings (appsec-auditor)
-- [ ] Documentation updated (docs-keeper): the invoices API doc (Billing collect and undo)
-- [ ] Acceptance criteria met
-- [ ] `npm run build` passes; Pint unscoped, Larastan level 7, full suite green
+- [x] Tests written and green (component and browser)
+- [x] Code reviewed (code-reviewer)
+- [x] No security findings (appsec-auditor)
+- [x] Documentation updated (docs-keeper): the invoices API doc (Billing collect and undo)
+- [x] Acceptance criteria met
+- [x] `npm run build` passes; Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream: [0110](../done/0110-billing-section-ui.md),
-  [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md),
-  [0109b](../done/0109b-order-detail-invoices-panel-ui.md) (the two dialog components, reused, never
+- Upstream: [0110](0110-billing-section-ui.md),
+  [0106](0106-invoice-collection-order-debt-partially-paid-backend.md),
+  [0109b](0109b-order-detail-invoices-panel-ui.md) (the two dialog components, reused, never
   copied or changed).
 - Tampering: ids locked and re-resolved; method and type validated by `Rule::in` / `Rule::enum`,
   the method re-read with `find()`, and the action; availability is a hint, the action decides.
@@ -272,10 +272,10 @@ order, with exactly the rules and dialogs of the order panel.
     0106's limits (recommended, accepted default); (b) never.
 
 ## Technical tasks
-- [ ] Collect and undo state, methods and dialogs in `Invoices\Index`, reusing the 0109b dialogs.
-- [ ] Row buttons inside the 0110 slot span in the Billing view.
-- [ ] Component and browser tests; mutation-surface allow-list and locked-id assertion.
-- [ ] `npm run build`; Pint, Larastan, targeted then full suite; hand docs items to docs-keeper.
+- [x] Collect and undo state, methods and dialogs in `Invoices\Index`, reusing the 0109b dialogs.
+- [x] Row buttons inside the 0110 slot span in the Billing view.
+- [x] Component and browser tests; mutation-surface allow-list and locked-id assertion.
+- [x] `npm run build`; Pint, Larastan, targeted then full suite; hand docs items to docs-keeper.
 
 ## Phase records
 - Phase 1 (Three Amigos) complete on 2026-11-15 — participants: product-owner (facilitator),
@@ -295,3 +295,36 @@ order, with exactly the rules and dialogs of the order panel.
   Phase 2 re-review on 2026-12-24 by code-reviewer — **PASS**: the three blocking points and every
   correction verified against the code; T-28 reworded on the reviewer's note (the collect 403 is
   raised by `ListCollectionPaymentMethods`, so the test asserts the ability, not a target id).
+- Phase 3 (TDD) on 2026-12-24 — red: backend-qa wrote T-24..T-33 (40 cases in
+  `IndexCollectionTest`, `IndexCollectionRefusalsTest`, `IndexCollectionAuthorizationTest`,
+  `IndexCollectionButtonsTest`; `IndexMutationSurfaceTest` extended; helpers added to
+  `tests/Support/Invoices/BillingList.php`), frontend-qa wrote B-7 (4 tests in
+  `tests/Browser/Invoices/CollectInvoiceTest.php`); every failure named a missing production piece.
+  Deviation: forged array values for the two `string` properties are not tested (Livewire refuses
+  them on hydration before validation). Green: frontend-expert built the state, the six methods and
+  the buttons/dialogs in `Invoices\Index` and its view (no shared component, action or lang file
+  changed). Verification run (orchestrator): `tests/Feature/Invoices`, `tests/Feature/Navigation`
+  and `tests/Unit/ArchitectureTest.php` 1748 passed, 2 skipped (pre-existing opt-in PDF);
+  `tests/Browser/Invoices` 12/12 passed. **Approved.**
+- Phase 4 (security audit) on 2026-12-24 by appsec-auditor — **PASS**, no blocking finding (locked
+  ids set only by gated openers; `Rule::in` / `Rule::enum` on the client-writable selections; every
+  writer re-resolves and the actions re-authorize and log; no raw output). Hardening note 1 (low)
+  applied: opening one collection dialog now clears the other's id and flag, so the undo dialog can
+  never name a stale collect invoice (regression test in `IndexCollectionAuthorizationTest`, red
+  before the fix); note 3 applied (the `collectInvoice` docblock). Note 2 (info) accepted as is: a
+  forged array for a `string` property or argument fails Livewire's hydration exactly as in
+  `Orders\Show` (the same class of input as story 0113); it exposes nothing and needs a signed-in user.
+- Phase 5 (final code review) on 2026-12-24 by code-reviewer — **REJECTED** once: T-26's undo
+  refusal dataset lacked the out-of-date case (blocking); non-blocking: the disabled-button tooltip
+  fell back to a send message, and the class docblock missed `dialogInvoiceNumber`. All three fixed
+  (`out of date` row added; fallback now `orders.detail.action_not_allowed`; `@property-read`
+  added). Re-review on 2026-12-24 — **APPROVED**. Full-suite evidence at the final code HEAD
+  `b761374a` (unscoped, directory chunks on four databases, then Browser alone): Orders 1639; Blog
+  1194; Invoices+Unit 2042 (2 skipped, pre-existing opt-in PDF); every other Feature directory 4051
+  (5 skipped, pre-existing); Browser 374 (3 skipped, pre-existing `GalleryTest`); 0 failures. Pint
+  unscoped passed; Larastan level 7 (full project) 0 errors; `npm run build` passed (no asset changed).
+- Phase 6 (documentation) on 2026-12-24 by docs-keeper — `docs/api/invoices.md` (the Billing list
+  section gains collect and undo: state, openers, refusal handling, buttons; the collect and shared-UI
+  sections point at it) and the `docs/README.md` Invoices row. **Done.**
+- Phase 7 (closure) on 2026-12-24 — moved to `done/`; link-integrity check in both directions;
+  task map and claim registry regenerated; PR against `main`.
