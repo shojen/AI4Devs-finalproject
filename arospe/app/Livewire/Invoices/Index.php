@@ -355,6 +355,8 @@ class Index extends Component
 
         $first = $this->collectPaymentMethods[0] ?? null;
 
+        $this->showUndoDialog = false;
+        $this->undoInvoiceId = null;
         $this->collectInvoiceId = $invoiceId;
         $this->collectError = null;
         $this->collectPaymentMethodId = $first['id'] ?? '';
@@ -384,7 +386,8 @@ class Index extends Component
     /**
      * Mark the pending invoice as collected. Method and type are client input: validated against the
      * listed methods and the enum, then resolved server-side; an action refusal stays in the dialog. The
-     * action is called unconditionally so a forged call is refused and logged by it.
+     * action runs without a permission pre-check, so a holder who lost the permission after opening the
+     * dialog is refused and logged; without a locked id it is a silent no-op.
      */
     public function collectInvoice(CollectInvoice $collectInvoice): void
     {
@@ -463,6 +466,9 @@ class Index extends Component
             return;
         }
 
+        $this->showCollectModal = false;
+        $this->collectInvoiceId = null;
+        $this->collectError = null;
         $this->undoInvoiceId = $invoiceId;
         $this->showUndoDialog = true;
         unset($this->dialogInvoiceNumber);
