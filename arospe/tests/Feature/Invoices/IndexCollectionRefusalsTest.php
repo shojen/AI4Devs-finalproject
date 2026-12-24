@@ -117,4 +117,5 @@ test('an undo refusal after the dialog opened closes it, toasts the action messa
     'has a corrective' => [fn (Invoice $invoice) => Collecting::corrective($invoice, '-100.00'), 'invoices.errors.undo_has_corrective'],
     'order has a refund' => [fn (Invoice $invoice) => DB::table('orders')->where('id', $invoice->order_id)->update(['refunded_amount' => '100.00']), 'invoices.errors.undo_has_refund'],
     'cancelled order' => [fn (Invoice $invoice) => DB::table('orders')->where('id', $invoice->order_id)->update(['status' => OrderStatus::Cancelled->value]), 'invoices.errors.collection_cancelled'],
+    'out of date' => [fn (Invoice $invoice) => DB::table('orders')->where('id', $invoice->order_id)->update(['invoice_out_of_date_at' => now()]), 'invoices.errors.out_of_date'],
 ]);
