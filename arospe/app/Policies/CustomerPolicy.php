@@ -18,8 +18,8 @@ use App\Models\User;
  *
  * Only the abilities something actually calls are defined: story 0041's own
  * two actions call `create`/`update`, and 0044's mount() is `viewAny`'s
- * first and only caller. `delete()` (story 0042) is a fourth flat, tier-free
- * ability -- any holder of `customers.delete` may delete any customer, since
+ * first and only caller; story 0111's report actions call `viewReport`.
+ * `delete()` (story 0042) is a fourth flat, tier-free ability -- any holder of `customers.delete` may delete any customer, since
  * a customer is a passive record with no privileges to escalate through
  * (0042, D-3). No Administrator-tier branch, no ownership check, no
  * self-target guard -- unlike UserPolicy::delete(), which needs all three
@@ -89,5 +89,15 @@ class CustomerPolicy
     public function delete(User $actor, Customer $target): bool
     {
         return $actor->hasPermissionTo(self::DELETE_PERMISSION);
+    }
+
+    /**
+     * Determine whether the user can read a customer's order report (story 0111): the report shows
+     * spend and debt, so it needs both `customers.view` and `orders.view`. $target is ignored, as in update().
+     */
+    public function viewReport(User $actor, Customer $target): bool
+    {
+        return $actor->hasPermissionTo(self::VIEW_PERMISSION)
+            && $actor->hasPermissionTo(OrderPolicy::VIEW_PERMISSION);
     }
 }
