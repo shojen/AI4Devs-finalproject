@@ -74,7 +74,7 @@ All live in [`app/Actions/Dashboard/`](../../app/Actions/Dashboard/), take no mo
 | `GetSalesSeries` | `Order` (`orders.view`) | logged + throws, `targetType: order` | per bucket: Sales and Real income | 1 aggregate | bucket order, zero-filled |
 | `GetOrdersSeries` | `Order` (`orders.view`) | logged + throws, `targetType: order` | per bucket: order count and a zero-filled `byStatus` | 1 aggregate | bucket order, zero-filled |
 
-The two series actions take `(SalesGranularity $granularity, CarbonInterface $from, CarbonInterface $to, ?array $statuses = null)`; `null` statuses means [`OrderStatus::defaultDashboardSet()`](../../app/Enums/OrderStatus.php), and the two charts always share identical bucket keys because both delegate to `ResolveSalesBuckets` (see [directory-structure](../conventions/directory-structure/actions.md#appactions--domain-actions-per-area)).
+The two series actions take `(SalesGranularity $granularity, CarbonInterface $from, CarbonInterface $to, ?array $statuses = null)`; `null` statuses means [`OrderStatus::defaultDashboardSet()`](../../app/Enums/OrderStatus.php), and the two charts always share identical bucket keys because both delegate to `ResolveSalesBuckets`, which two customer-report actions also call (story 0111, [customers](customers.md#customer-report-read-actions)) (see [directory-structure](../conventions/directory-structure/actions.md#appactions--domain-actions-per-area)).
 
 ## Shared rules
 
