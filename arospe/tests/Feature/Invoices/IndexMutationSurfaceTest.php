@@ -22,11 +22,14 @@ test('the public methods of the Billing component are exactly the documented one
         ->values()
         ->all();
 
-    expect($publicMethods)->toEqualCanonicalizing(['confirmSendInvoice', 'sendInvoice', 'cancelSend', 'clearFilters']);
+    expect($publicMethods)->toEqualCanonicalizing([
+        'confirmSendInvoice', 'sendInvoice', 'cancelSend', 'clearFilters',
+        'openCollectModal', 'collectInvoice', 'confirmUndoCollection', 'undoCollection', 'closeCollectModal', 'cancelUndo',
+    ]);
 });
 
-test('the pending invoice id is a locked property (T-22)', function () {
-    $property = new ReflectionProperty(Index::class, 'pendingInvoiceId');
+test('the pending, collect and undo invoice ids are locked properties (T-22, T-32)', function (string $name) {
+    $property = new ReflectionProperty(Index::class, $name);
 
     expect($property->getAttributes(Locked::class))->toHaveCount(1);
-});
+})->with(['pendingInvoiceId', 'collectInvoiceId', 'undoInvoiceId']);

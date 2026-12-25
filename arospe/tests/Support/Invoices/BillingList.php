@@ -5,6 +5,7 @@ namespace Tests\Support\Invoices;
 use App\Livewire\Invoices\Index;
 use App\Models\Invoice;
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Models\User;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -41,6 +42,45 @@ final class BillingList
         test()->actingAs($actor);
 
         return $actor;
+    }
+
+    /**
+     * Sign in a manager who may view and collect invoices (and view orders), and make sure a payment
+     * method exists (story 0110a).
+     */
+    public static function collector(): User
+    {
+        Collecting::method();
+
+        return self::actor(['invoices.view', 'invoices.collect', 'orders.view']);
+    }
+
+    /**
+     * The payment method collections are recorded with.
+     */
+    public static function method(): PaymentMethod
+    {
+        return Collecting::method();
+    }
+
+    /**
+     * An uncollected standard invoice of 600.00 on a fresh 1000.00 order.
+     */
+    public static function uncollected(): Invoice
+    {
+        return Collecting::invoice(Collecting::order('1000.00'), '600.00')->refresh();
+    }
+
+    /**
+     * A collected standard invoice of 600.00 on a fresh 1000.00 order whose collection is synced.
+     */
+    public static function collectedInvoice(): Invoice
+    {
+        $order = Collecting::order('1000.00');
+        $invoice = Collecting::invoice($order, '600.00', true);
+        Collecting::sync($order);
+
+        return $invoice->refresh();
     }
 
     /**

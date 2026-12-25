@@ -12,14 +12,14 @@
 > out-of-date block on sending), [0109a](0109a-orders-list-invoice-send-ui.md)
 > (`DescribeOrderInvoicing`, send dialog copy and hooks) and
 > [0109b](0109b-order-detail-invoices-panel-ui.md) (shared invoice badges). All are done.
-> Dependents: [0110a](../0110a-billing-collect-and-undo-ui.md) (collect and undo from the same list)
+> Dependents: [0110a](0110a-billing-collect-and-undo-ui.md) (collect and undo from the same list)
 > and [0114](../0114-billing-create-invoice-dialog-ui.md) (the "Create invoice" dialog).
 
 ## Description
 A "Billing" screen in the sidebar lists every invoice and corrective invoice, newest first, with
 filters that survive a reload, pagination, a download link and a send action per row. Issuing an
 invoice from this screen is [0114](../0114-billing-create-invoice-dialog-ui.md); collecting and
-undoing a collection is [0110a](../0110a-billing-collect-and-undo-ui.md). This story renders no
+undoing a collection is [0110a](0110a-billing-collect-and-undo-ui.md). This story renders no
 "Create invoice" button anywhere (header or empty state): 0114 adds both.
 
 Request item served (owner, 2026-11-14, translated):
@@ -366,7 +366,7 @@ send it from its row with the same dialog as the order screens.
   [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md),
   [0108](0108-regenerate-invoices-after-order-edit-backend.md),
   [0109a](0109a-orders-list-invoice-send-ui.md), [0109b](0109b-order-detail-invoices-panel-ui.md).
-  Downstream: [0110a](../0110a-billing-collect-and-undo-ui.md),
+  Downstream: [0110a](0110a-billing-collect-and-undo-ui.md),
   [0114](../0114-billing-create-invoice-dialog-ui.md). Both extend `Invoices\Index`, its view,
   `lang/*/invoices.php` and `IndexMutationSurfaceTest`.
 - Tampering: filters sanitised every request; page size constant; the locked id is re-resolved;

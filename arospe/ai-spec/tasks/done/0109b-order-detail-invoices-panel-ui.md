@@ -9,7 +9,7 @@
 > [0109a](0109a-orders-list-invoice-send-ui.md) (`DescribeOrderInvoicing`). Dependents:
 > [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md) (`Show::invoicing`),
 > [0110](0110-billing-section-ui.md) (invoice badge components) and
-> [0110a](../0110a-billing-collect-and-undo-ui.md) (collect and undo dialog components,
+> [0110a](0110a-billing-collect-and-undo-ui.md) (collect and undo dialog components,
 > `ListCollectionPaymentMethods`, `defaultPaymentType()`).
 
 ## Description
@@ -437,7 +437,7 @@ sees only the debt.
   [0106](0106-invoice-collection-order-debt-partially-paid-backend.md),
   [0109a](0109a-orders-list-invoice-send-ui.md). Downstream:
   [0109c](0109c-order-detail-regenerate-and-refund-limit-ui.md), [0110](0110-billing-section-ui.md),
-  [0110a](../0110a-billing-collect-and-undo-ui.md).
+  [0110a](0110a-billing-collect-and-undo-ui.md).
 - Risk: `Show` grows again; the new state is grouped behind one pending-invoice pair and one
   clear method, as story 0094 did for the stock dialog.
 - Risk: a `queued` delivery that never leaves (no worker) stays queued; the badge shows its age
