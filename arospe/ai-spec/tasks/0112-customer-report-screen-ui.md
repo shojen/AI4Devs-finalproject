@@ -2,7 +2,7 @@
 
 > **Status: New (Phase 1 complete 2026-11-15).** Epic 3 — Customers and orders (ad-hoc; requested
 > by the owner on 2026-11-14, not yet in docs/PRD), delivered with Epic 6 — Invoicing. Blocked on
-> [0111](0111-customer-report-read-side-backend.md) (both read actions, `viewReport`), and through
+> [0111](in-progress/0111-customer-report-read-side-backend.md) (both read actions, `viewReport`), and through
 > it on [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md) (collected amount,
 > debt, the "Partially paid" status). No dependents.
 
@@ -45,7 +45,9 @@ frontend | includes database-expert: no
 
 ## Backend contracts used (from 0111)
 - `GetCustomerReportSummary::__invoke(Customer $customer, ?CarbonInterface $from = null,
-  ?CarbonInterface $to = null)` returns `from` (start of the first day), `to` (start of the last
+  ?CarbonInterface $to = null, SalesGranularity $granularity = SalesGranularity::Day)` (the
+  granularity only selects the bucket cap; pass the screen's current one so a range the chart would
+  refuse is refused here too) returns `from` (start of the first day), `to` (start of the last
   included day), `orderCount` (every counted order, never the list length), `totalSpent`,
   `averageSpend` (`?string`), `totalCollected`, `debtInRange`, `owedNow`, `orders` (max 200 rows:
   `id`, `orderNumber`, `createdAt`, `status`, `paymentStatus`, `total`, `billable`, `debt`),
@@ -79,7 +81,8 @@ frontend | includes database-expert: no
   `customers.report.errors.range_both_bounds`, nothing changes; none -> back to the default);
   `updating()` / `updated()` record and restore a refused URL property (0086 mechanism); a
   non-scalar write to a URL property is 422.
-- Computed `summary` (memoised): the summary action with both bounds or none; `activePreset`.
+- Computed `summary` (memoised): the summary action with both bounds or none and the current
+  granularity; `activePreset`.
 - Every request re-reads the customer; a customer deleted mid-session makes the next request 404.
 
 ### `App\Livewire\Customers\ReportChart` (routeless `#[Lazy]` child)
@@ -383,7 +386,7 @@ can share or reload the address with the same period; others never see the butto
 - [ ] `npm run build` passes; Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream: [0111](0111-customer-report-read-side-backend.md);
+- Upstream: [0111](in-progress/0111-customer-report-read-side-backend.md);
   [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md) for the `partially_paid`
   case. No new dependency (Chart.js installed).
 - Tampering: `customerId` and the child props are locked; the three URL properties are validated

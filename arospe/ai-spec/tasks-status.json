@@ -15,6 +15,7 @@
         "app/Actions/Customers/GetCustomerReportSeries.php",
         "app/Actions/Customers/CustomerReportQuery.php",
         "app/Policies/CustomerPolicy.php",
+        "app/Actions/Dashboard/ResolveSalesBuckets.php",
         "tests/Feature/Customers/Report/",
         "tests/Feature/Policies/CustomerPolicyTest.php",
         "tests/Feature/Dashboard/ResolveSalesBucketsTest.php",
