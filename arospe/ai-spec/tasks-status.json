@@ -7,9 +7,9 @@
       "slug": "0111-customer-report-read-side-backend",
       "title": "Customer report read side (backend)",
       "depends_on": [],
-      "status": "ready",
-      "claimed_by": null,
-      "claimed_at": null,
+      "status": "claimed",
+      "claimed_by": "worktree-0111-customer-report-read-side-backend",
+      "claimed_at": "2026-12-25T09:00:00Z",
       "touches": [
         "app/Actions/Customers/GetCustomerReportSummary.php",
         "app/Actions/Customers/GetCustomerReportSeries.php",
