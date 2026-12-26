@@ -2,7 +2,6 @@
 
 // Story 0111 (T-1..T-5, T-7, T-9, T-10, T-13, T-14, T-15, T-18; FD-5, FD-6, FD-8) -- the figures of
 // GetCustomerReportSummary: which orders are counted, the exact money arithmetic, the order list.
-// Phase 3 TDD red step: the action does not exist yet.
 
 use App\Actions\Dashboard\ResolveSalesBuckets;
 use App\Enums\OrderStatus;

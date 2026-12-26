@@ -2,7 +2,6 @@
 
 // Story 0111 (T-20, T-21, T-28; FD-2, FD-9) -- the query budget (constant however many orders), the shape of the
 // SQL (bound inputs, sargable range) and the read-only, unrouted architecture of the report side.
-// Phase 3 TDD red step: the actions do not exist yet.
 
 use App\Actions\Customers\CustomerReportQuery;
 use App\Actions\Customers\GetCustomerReportSeries;
@@ -86,7 +85,8 @@ it('binds the customer and the dates, never interpolating input, and keeps the r
     foreach ([...$summaryStatements, ...$seriesStatements] as $statement) {
         expect($statement['sql'])->not->toContain($customer->id)
             ->and($statement['sql'])->not->toContain('2026-05')
-            ->and($statement['bindings'])->toContain($customer->id);
+            ->and($statement['bindings'])->toContain($customer->id)
+            ->and($statement['bindings'])->toContain(OrderStatus::Cancelled->value);
 
         foreach (OrderStatus::cases() as $status) {
             expect($statement['sql'])->not->toContain("'{$status->value}'");

@@ -2,7 +2,7 @@
 
 // Story 0111 (T-6, T-17, T-22, T-23; FD-6, FD-9) -- the zero-filled chart series of GetCustomerReportSeries:
 // per-bucket sums by created_at for Day, Month and Year, partial buckets, parity with the summary and
-// with the dashboard's Real income. Phase 3 TDD red step: the actions do not exist yet.
+// with the dashboard's Real income.
 
 use App\Actions\Dashboard\GetSalesSeries;
 use App\Enums\OrderStatus;
@@ -152,3 +152,24 @@ it('returns an all-zero series for a customer with no orders, without an excepti
         ->and($series['points'])->not->toBeEmpty()
         ->and(array_unique(array_merge(...array_map(fn (array $point): array => [$point['spent'], $point['collected'], $point['debt']], $series['points']))))->toBe(['0.00']);
 })->with([SalesGranularity::Day, SalesGranularity::Month, SalesGranularity::Year]);
+
+// T-10
+it('returns only the contract keys and types, never a model', function () {
+    $customer = Customer::factory()->create();
+    Report::order($customer, '2026-05-10 10:00:00', '100.00');
+
+    $series = Report::series($customer, SalesGranularity::Day, '2026-05-01', '2026-05-31');
+
+    expect(array_keys($series))->toBe(['granularity', 'from', 'to', 'totalSpent', 'totalCollected', 'totalDebt', 'points'])
+        ->and($series['granularity'])->toBe(SalesGranularity::Day)
+        ->and($series['from'])->toBeInstanceOf(CarbonImmutable::class)
+        ->and($series['to'])->toBeInstanceOf(CarbonImmutable::class)
+        ->and([$series['totalSpent'], $series['totalCollected'], $series['totalDebt']])->each->toBeString()
+        ->and($series['points'])->toHaveCount(31);
+
+    foreach ($series['points'] as $point) {
+        expect(array_keys($point))->toBe(['bucket', 'label', 'spent', 'collected', 'debt'])
+            ->and($point['label'])->toBeInstanceOf(CarbonImmutable::class)
+            ->and([$point['bucket'], $point['spent'], $point['collected'], $point['debt']])->each->toBeString();
+    }
+});

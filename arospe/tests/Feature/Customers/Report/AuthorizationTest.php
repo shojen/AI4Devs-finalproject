@@ -2,7 +2,7 @@
 
 // Story 0111 (T-19, T-24, T-25, T-26, T-30; FD-3, FD-4) -- both report actions authorize `viewReport`
 // first (logged, target_type customer), then re-read the customer with the soft-delete-aware scope, then
-// validate the range, then query. Phase 3 TDD red step: the actions and the ability do not exist yet.
+// validate the range, then query.
 
 use App\Models\Customer;
 use Database\Seeders\RolePermissionSeeder;

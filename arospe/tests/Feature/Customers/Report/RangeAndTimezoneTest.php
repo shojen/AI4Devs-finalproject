@@ -3,7 +3,6 @@
 // Story 0111 (T-8, T-11, T-12, T-12b, T-27, T-29; FD-7, FD-11) -- the range of both report actions: the default
 // "last 30 days ending today", the half-open day rule in the Europe/Madrid app timezone, validation with the
 // dashboard's messages, the one-bound refusal, hostile arguments and the extremes of the calendar.
-// Phase 3 TDD red step: the actions do not exist yet.
 
 use App\Actions\Customers\GetCustomerReportSeries;
 use App\Actions\Customers\GetCustomerReportSummary;

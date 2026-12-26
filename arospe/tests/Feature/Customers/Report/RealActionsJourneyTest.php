@@ -3,7 +3,6 @@
 // Story 0111 (T-16; Risks: correctness depends on every writer of collected_amount) -- orders driven through the REAL
 // actions (create, issue, collect, refund, regenerate, cancel): after every step the report's "owed now" equals the sum of
 // the orders' own debts, and total spent equals the sum of their billable amounts.
-// Phase 3 TDD red step: the report actions do not exist yet.
 
 use App\Actions\Invoices\CollectInvoice;
 use App\Actions\Orders\CreateOrder;
@@ -38,12 +37,14 @@ function assertReportAgreesWithOrders(Customer $customer, string $step): void
 
     $debt = $orders->reduce(fn (string $carry, Order $order): string => bcadd($carry, $order->status === OrderStatus::Cancelled ? '0.00' : $order->debt(), 2), '0.00');
     $billable = $counted->reduce(fn (string $carry, Order $order): string => bcadd($carry, $order->billableAmount(), 2), '0.00');
+    $collected = $counted->reduce(fn (string $carry, Order $order): string => bcadd($carry, (string) $order->collected_amount, 2), '0.00');
 
     $summary = Report::summary($customer, '2026-06-01', '2026-06-30');
 
     expect($summary['owedNow'])->toBe($debt, "owedNow after {$step}")
         ->and($summary['debtInRange'])->toBe($debt, "debtInRange after {$step}")
         ->and($summary['totalSpent'])->toBe($billable, "totalSpent after {$step}")
+        ->and($summary['totalCollected'])->toBe($collected, "totalCollected after {$step}")
         ->and($summary['orderCount'])->toBe($counted->count(), "orderCount after {$step}");
 }
 
@@ -72,6 +73,10 @@ it('keeps owed now equal to the sum of order debts through create, issue, collec
     app(CollectInvoice::class)($first->fresh(), Collecting::method(), OrderPaymentType::Transfer);
     assertReportAgreesWithOrders($customer, 'collect');
 
+    $afterCollect = Report::summary($customer, '2026-06-01', '2026-06-30');
+    expect($afterCollect['totalCollected'])->toBe('600.00')
+        ->and(array_column($afterCollect['orders'], 'debt', 'id')[$order->id])->toBe('400.00');
+
     // refund: two units of the line
     Correcting::refund($order, 2);
     assertReportAgreesWithOrders($customer, 'refund');
@@ -88,5 +93,4 @@ it('keeps owed now equal to the sum of order debts through create, issue, collec
 
     Correcting::cancel($third);
     assertReportAgreesWithOrders($customer, 'cancel');
-
 });
