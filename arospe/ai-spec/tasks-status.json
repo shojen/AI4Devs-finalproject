@@ -1,39 +1,13 @@
 {
-  "generated_at": "2026-12-24T22:00:00Z",
+  "generated_at": "2026-12-26T02:30:00Z",
   "note": "Lightweight claim registry for two parallel Claude Code sessions working ai-spec/tasks/. Covers PENDING tasks only (done tasks are irrelevant to claiming and are never listed here). See ai-spec/tasks-map.md for the human-readable dependency diagram and analysis this file's depends_on/conflict_risk_with data is derived from, and ai-spec/tasks-coordination.md for the protocol that reads and writes this file. Keep both in sync: if tasks-map.md's dependency graph changes, this file's depends_on/status must be regenerated to match, and vice versa.",
   "tasks": [
-    {
-      "id": "0111",
-      "slug": "0111-customer-report-read-side-backend",
-      "title": "Customer report read side (backend)",
-      "depends_on": [],
-      "status": "claimed",
-      "claimed_by": "worktree-0111-customer-report-read-side-backend",
-      "claimed_at": "2026-12-25T09:00:00Z",
-      "touches": [
-        "app/Actions/Customers/GetCustomerReportSummary.php",
-        "app/Actions/Customers/GetCustomerReportSeries.php",
-        "app/Actions/Customers/CustomerReportQuery.php",
-        "app/Policies/CustomerPolicy.php",
-        "app/Actions/Dashboard/ResolveSalesBuckets.php",
-        "tests/Feature/Customers/Report/",
-        "tests/Feature/Policies/CustomerPolicyTest.php",
-        "tests/Feature/Dashboard/ResolveSalesBucketsTest.php",
-        "lang/en/customers.php",
-        "lang/es/customers.php"
-      ],
-      "conflict_risk_with": [
-        "0112"
-      ]
-    },
     {
       "id": "0112",
       "slug": "0112-customer-report-screen-ui",
       "title": "Customer report screen with chart (frontend)",
-      "depends_on": [
-        "0111"
-      ],
-      "status": "blocked",
+      "depends_on": [],
+      "status": "ready",
       "claimed_by": null,
       "claimed_at": null,
       "touches": [
@@ -60,9 +34,7 @@
         "tests/Feature/Customers/IndexRenderingTest.php",
         "tests/Feature/Customers/ShowRenderingTest.php"
       ],
-      "conflict_risk_with": [
-        "0111"
-      ]
+      "conflict_risk_with": []
     },
     {
       "id": "0113",

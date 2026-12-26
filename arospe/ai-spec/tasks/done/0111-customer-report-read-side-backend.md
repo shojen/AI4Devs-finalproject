@@ -1,8 +1,8 @@
 # [0111] Customer report read side (backend)
 
-> **Status: In progress (Phase 3 started 2026-12-26).** Epic 3 — Customers and orders (ad-hoc; requested
+> **Status: Done (2026-12-26).** Epic 3 — Customers and orders (ad-hoc; requested
 > by the owner on 2026-11-14, not yet in docs/PRD), delivered with Epic 6 — Invoicing. Blocked on
-> [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) (`orders.collected_amount`,
+> [0106](0106-invoice-collection-order-debt-partially-paid-backend.md) (`orders.collected_amount`,
 > debt semantics, `PartiallyPaid`). Dependent: [0112](../0112-customer-report-screen-ui.md) (the
 > screen, route, presets and chart).
 
@@ -120,7 +120,9 @@ Per **counted order** = an order of this customer, not `Cancelled`, created in t
   SalesGranularity, from: CarbonImmutable, to: CarbonImmutable, totalSpent: string,
   totalCollected: string, totalDebt: string, points: list<array{bucket: string, label:
   CarbonImmutable, spent: string, collected: string, debt: string}>}`.
-- `App\Actions\Customers\CustomerReportQuery` — `counted(string $customerId):
+- `App\Actions\Customers\CustomerReportQuery` — `resolveRange(?CarbonInterface $from, ?CarbonInterface
+  $to): array{0: CarbonInterface, 1: CarbonInterface}` (FD-7's default and one-bound rule, shared by
+  both actions); `counted(string $customerId):
   Illuminate\Database\Query\Builder`; `base(string $customerId, CarbonImmutable $start,
   CarbonImmutable $endExclusive): Illuminate\Database\Query\Builder`; constants `BILLABLE_SQL`,
   `DEBT_SQL`.
@@ -202,71 +204,71 @@ refunded 40; cancelled 500 with 50 collected; another customer's order; a soft-d
 order; an order outside the range.
 
 Happy path
-- [ ] T-1 ORDERS-MIX: only this customer's non-cancelled orders in the range counted; total spent
+- [x] T-1 ORDERS-MIX: only this customer's non-cancelled orders in the range counted; total spent
   = sum of billable.
-- [ ] T-2 Average rounding dataset ((100.00, 3) -> 33.33; (100.01, 2) -> 50.01; (0.02, 3) -> 0.01;
+- [x] T-2 Average rounding dataset ((100.00, 3) -> 33.33; (100.01, 2) -> 50.01; (0.02, 3) -> 0.01;
   (2.00, 3) -> 0.67; one order; 0.00 totals with count 2 -> 0.00); zero orders -> null, total
   0.00.
-- [ ] T-3 Owed now includes an unpaid order before the range; changing the range never changes it;
+- [x] T-3 Owed now includes an unpaid order before the range; changing the range never changes it;
   cancelled debt never counted.
-- [ ] T-4 Per-order debt dataset: partially paid 400.00; paid 0.00; legacy paid 0.00; legacy pending
+- [x] T-4 Per-order debt dataset: partially paid 400.00; paid 0.00; legacy paid 0.00; legacy pending
   = billable; partially refunded with 60 collected 0.00; over-collected -> 0.00.
-- [ ] T-5 List rows carry id, number, date, status, payment status, total, billable, debt; newest
+- [x] T-5 List rows carry id, number, date, status, payment status, total, billable, debt; newest
   first with a deterministic id tiebreak.
-- [ ] T-6 Series for Day, Month and Year: zero-filled, per-bucket sums by `created_at`, labels are
+- [x] T-6 Series for Day, Month and Year: zero-filled, per-bucket sums by `created_at`, labels are
   each bucket's first day; totals equal the summary's for the same range.
-- [ ] T-7 With every collected amount at or below billable: spent - debt = collected exactly; the
+- [x] T-7 With every collected amount at or below billable: spent - debt = collected exactly; the
   over-collected anomaly breaks it visibly (FD-6).
-- [ ] T-8 No range at 2026-11-15 12:00: 2026-10-17 .. 2026-11-15, Day, 30 buckets; at 23:30 UTC
+- [x] T-8 No range at 2026-11-15 12:00: 2026-10-17 .. 2026-11-15, Day, 30 buckets; at 23:30 UTC
   "today" is Madrid's day; with Month or Year granularity the same 30-day range.
-- [ ] T-9 200 counted orders: 200 rows, not truncated; 201: the 200 newest, truncated, count 201,
+- [x] T-9 200 counted orders: 200 rows, not truncated; 201: the 200 newest, truncated, count 201,
   totals over all 201.
-- [ ] T-10 Both permissions or Super Admin: allowed; results contain no model or relation, only
+- [x] T-10 Both permissions or Super Admin: allowed; results contain no model or relation, only
   the FD-5 types.
 
 Edge
-- [ ] T-11 Day edges in the app timezone (start included, previous second excluded, `to`
+- [x] T-11 Day edges in the app timezone (start included, previous second excluded, `to`
   inclusive of its day, next midnight excluded, both DST nights, a leap day): half-open rule.
-- [ ] T-12 Validation dataset (inverted, single day, years 999/9999 and 1000/9998, 366 vs 367 day
+- [x] T-12 Validation dataset (inverted, single day, years 999/9999 and 1000/9998, 366 vs 367 day
   buckets, 10-year Month range), run on both actions with the same granularity: errors from `dashboard.errors.*` before any query; exactly one
   bound -> range error on `range` with `customers.report.errors.range_both_bounds` (FD-7, FD-11).
-- [ ] T-12b Returned `from` / `to` are the start of the first day and of the last included day;
+- [x] T-12b Returned `from` / `to` are the start of the first day and of the last included day;
   `orderCount` exceeds the list length when truncated.
-- [ ] T-13 Exact sums: a 99999999.99 order with small ones, `0.10 + 0.20 = 0.30`, 10,000 orders of
+- [x] T-13 Exact sums: a 99999999.99 order with small ones, `0.10 + 0.20 = 0.30`, 10,000 orders of
   0.01 = 100.00.
-- [ ] T-14 Every non-cancelled status counted; the statuses passed are derived from
+- [x] T-14 Every non-cancelled status counted; the statuses passed are derived from
   `OrderStatus::cases()` minus `Cancelled`.
-- [ ] T-15 Auto-cancelled refunded order excluded; a non-cancelled refunded order contributes its
+- [x] T-15 Auto-cancelled refunded order excluded; a non-cancelled refunded order contributes its
   remainder with debt 0.00.
-- [ ] T-16 Orders driven through the real actions (create, issue, collect, refund, regenerate,
+- [x] T-16 Orders driven through the real actions (create, issue, collect, refund, regenerate,
   cancel): owed now equals the sum of order debts at each step.
-- [ ] T-17 Month/Year range starting mid-bucket: the partial buckets include only orders inside
+- [x] T-17 Month/Year range starting mid-bucket: the partial buckets include only orders inside
   the range.
-- [ ] T-18 Two customers with identical orders: each report counts only its own.
-- [ ] T-19 Soft-deleted customer: 404; restored: works; a stale loaded model deleted afterwards:
+- [x] T-18 Two customers with identical orders: each report counts only its own.
+- [x] T-19 Soft-deleted customer: 404; restored: works; a stale loaded model deleted afterwards:
   still 404.
-- [ ] T-20 Query budget with 50 and 500 orders: summary 3 domain queries, series 2, no relation
+- [x] T-20 Query budget with 50 and 500 orders: summary 3 domain queries, series 2, no relation
   tables in the log.
-- [ ] T-21 Generated SQL: no interpolated input, customer and statuses bound; sargable range on the
+- [x] T-21 Generated SQL: no interpolated input, customer and statuses bound; sargable range on the
   list and series queries (the summary aggregate must read every counted order for owed now).
-- [ ] T-22 Total collected equals the dashboard's total Real income for the same orders, range and
+- [x] T-22 Total collected equals the dashboard's total Real income for the same orders, range and
   statuses.
-- [ ] T-23 Customer with no orders: series all zero, totals 0.00, no exception.
+- [x] T-23 Customer with no orders: series all zero, totals 0.00, no exception.
 
 Negative
-- [ ] T-24 Permission dataset (customers only, orders only, neither, invoices view only): refused
+- [x] T-24 Permission dataset (customers only, orders only, neither, invoices view only): refused
   unless both; refused before any query and before range validation.
-- [ ] T-25 One `Log::warning('Privileged action refused')` with `ability = viewReport`,
+- [x] T-25 One `Log::warning('Privileged action refused')` with `ability = viewReport`,
   `target_type = customer`, the customer id, no figures; unauthenticated refused and logged; a
   permitted call logs nothing.
-- [ ] T-26 Unauthorized actor and a deleted customer: 403, not 404.
-- [ ] T-27 Hostile inputs (unknown granularity, malformed dates, wrong types): typed errors or
+- [x] T-26 Unauthorized actor and a deleted customer: 403, not 404.
+- [x] T-27 Hostile inputs (unknown granularity, malformed dates, wrong types): typed errors or
   validation errors, never a SQL error or an unbounded query.
-- [ ] T-28 Architecture: no writes, `CustomerReportQuery` used only by the two actions, the
+- [x] T-28 Architecture: no writes, `CustomerReportQuery` used only by the two actions, the
   customer bound by model, no route or controller referencing the actions in this story.
-- [ ] T-29 Requested ranges at years 1000 and 9998, and rows near the MySQL `TIMESTAMP` limits
+- [x] T-29 Requested ranges at years 1000 and 9998, and rows near the MySQL `TIMESTAMP` limits
   (`created_at` holds 1970..2038 only): no exception.
-- [ ] T-30 Hard-deleted or unknown customer: `ModelNotFoundException`, authorization still first.
+- [x] T-30 Hard-deleted or unknown customer: `ModelNotFoundException`, authorization still first.
 
 ### Existing tests to change (owner approval required in Phase 3)
 Project rule: no test is deleted or weakened without the owner's approval. None is deleted and no
@@ -287,27 +289,27 @@ figures — total spent, average, collected, debt in the period, debt owed now �
 and a zero-filled chart series, consistent with the dashboard's Real income.
 
 ## Acceptance criteria
-- [ ] Counted orders and every measure follow the definitions above.
-- [ ] Authorization, deleted-customer handling and refusal logging follow FD-3/FD-4.
-- [ ] Results follow FD-5 types and the class-contract shapes.
-- [ ] Range handling follows FD-7, including the default and the one-bound refusal.
-- [ ] The list is capped per FD-8; totals cover all counted orders.
-- [ ] Query budget per FD-9 holds with many orders.
+- [x] Counted orders and every measure follow the definitions above.
+- [x] Authorization, deleted-customer handling and refusal logging follow FD-3/FD-4.
+- [x] Results follow FD-5 types and the class-contract shapes.
+- [x] Range handling follows FD-7, including the default and the one-bound refusal.
+- [x] The list is capped per FD-8; totals cover all counted orders.
+- [x] Query budget per FD-9 holds with many orders.
 - [x] The existing-test changes are applied only with the owner's recorded approval.
 
 ## Definition of Done
-- [ ] Tests written and green
-- [ ] Code reviewed (code-reviewer)
-- [ ] No security findings (appsec-auditor)
-- [ ] Documentation updated (docs-keeper): customers API doc (the two actions and the measures),
+- [x] Tests written and green
+- [x] Code reviewed (code-reviewer)
+- [x] No security findings (appsec-auditor)
+- [x] Documentation updated (docs-keeper): customers API doc (the two actions and the measures),
   authorization (`viewReport`), dashboard doc cross-reference to the shared bucket collaborator
-- [ ] Acceptance criteria met
+- [x] Acceptance criteria met
 - [x] Owner approval for the existing-test changes recorded in this file
-- [ ] Pint unscoped, Larastan level 7, full suite green
+- [x] Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open technical questions
-- Upstream: [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md); its figures
-  agree with [0106a](../done/0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md)'s Real
+- Upstream: [0106](0106-invoice-collection-order-debt-partially-paid-backend.md); its figures
+  agree with [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md)'s Real
   income. Downstream: [0112](../0112-customer-report-screen-ui.md).
 - Correctness depends on every writer maintaining `collected_amount` (0106, 0106a, 0107, 0108);
   T-16 pins it through the real actions.
@@ -330,13 +332,13 @@ and a zero-filled chart series, consistent with the dashboard's Real income.
     (c) unbounded.
 
 ## Technical tasks
-- [ ] `CustomerPolicy::viewReport` with authorization and logging tests.
-- [ ] `CustomerReportQuery` (base query, SQL constants).
-- [ ] `GetCustomerReportSummary` (default range, validation, aggregate, list cap, rounding).
-- [ ] `GetCustomerReportSeries` (zero-filled buckets).
-- [ ] Measure, range, isolation, deleted-customer and query-count tests.
+- [x] `CustomerPolicy::viewReport` with authorization and logging tests.
+- [x] `CustomerReportQuery` (base query, SQL constants).
+- [x] `GetCustomerReportSummary` (default range, validation, aggregate, list cap, rounding).
+- [x] `GetCustomerReportSeries` (zero-filled buckets).
+- [x] Measure, range, isolation, deleted-customer and query-count tests.
 - [x] Obtain the owner's approval, then amend the listed existing tests.
-- [ ] Pint, Larastan, targeted then full suite; hand docs items to docs-keeper.
+- [x] Pint, Larastan, targeted then full suite; hand docs items to docs-keeper.
 
 ## Phase records
 - Phase 1 (Three Amigos) complete on 2026-11-15 — participants: product-owner (facilitator),
@@ -351,3 +353,22 @@ and a zero-filled chart series, consistent with the dashboard's Real income.
   `GetCustomerReportSeries` to the caller list pinned by `ResolveSalesBucketsTest.php`. No test or
   assertion is removed. `DashboardActionsAuthorizationTest` and `DashboardActionsQueryCountTest` do
   not mention the bucket collaborator and stay unchanged.
+- Phase 3 (TDD), 2026-12-26: backend-qa wrote T-1..T-30 (red: missing classes, ability and language
+  key); backend-expert implemented. Two test defects found in the green step and fixed, no assertion
+  weakened: the fixture helper gave the "neither permission" actor both defaults, and T-5 expected
+  `Pending` for an order created as `Delivered`. **Green.**
+- Phase 4 (security audit), 2026-12-26, appsec-auditor: **APPROVED**, no findings. Accepted notes: the
+  owed-now aggregate reads all of one customer's orders (FD-9), and the aggregate and the list are
+  separate reads. Its notes for 0112 are in the epic digest.
+- Phase 5 (final code review), 2026-12-26, code-reviewer: **APPROVED**, no blocking issue. Notes 1-6
+  applied (series contract types, collected totals through the real actions, the bound cancelled
+  status, SQL parentheses, `resolveRange()` in the contract, docblocks).
+- Full-suite evidence, 2026-12-26 (unscoped, directory blocks on five databases, then Browser alone):
+  Unit + Feature 9083 passed (7 skipped), Browser 374 passed (3 skipped), 0 failures. The Feature blocks
+  ran at `b3d69915`; the review notes changed only the report's SQL parentheses, a docblock and the
+  report tests, after which the report, policy and bucket tests (213) passed again and Browser ran at
+  `4fac3275`. Pint unscoped passed; Larastan level 7 0 errors.
+- Phase 6 (documentation), 2026-12-26, docs-keeper: customers and dashboard API docs, authorization,
+  overview, actions directory, raw-SQL page, index row and epic digest. **Done.**
+- Phase 7 (closure), 2026-12-26: moved to `done/`; link check in both directions; task map and claim
+  registry regenerated; PR against `main`.

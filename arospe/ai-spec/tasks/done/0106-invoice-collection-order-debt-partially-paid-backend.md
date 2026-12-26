@@ -8,7 +8,7 @@
 > Dependents: [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md),
 > [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md),
 > [0108](0108-regenerate-invoices-after-order-edit-backend.md),
-> [0110](0110-billing-section-ui.md), [0111](../in-progress/0111-customer-report-read-side-backend.md).
+> [0110](0110-billing-section-ui.md), [0111](0111-customer-report-read-side-backend.md).
 
 ## Description
 Mark an invoice as collected (or undo a mistaken collection), keep each order's collected amount
@@ -382,7 +382,7 @@ orders paid before invoicing keep a debt of 0.00 and get collected invoices.
   `ApplyInvoiceCollection` and `SyncOrderCollection`),
   [0107](0107-corrective-invoice-on-refund-and-cancellation-backend.md) (U-11 / U-12 predicates,
   refund correctives), [0108](0108-regenerate-invoices-after-order-edit-backend.md) (adds the mark
-  to `AfterOrderTotalsChanged`), [0111](../in-progress/0111-customer-report-read-side-backend.md) (sums
+  to `AfterOrderTotalsChanged`), [0111](0111-customer-report-read-side-backend.md) (sums
   `collected_amount`).
 - Risk: the backfill is a single `UPDATE` over paid-like orders; its lock time on a large table is
   unmeasured (acceptable at back-office scale).
