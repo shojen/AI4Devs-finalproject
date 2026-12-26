@@ -46,7 +46,7 @@ class GetCustomerReportSeries
         $rows = $this->reportQuery->base($customer->id, $resolved['start'], $resolved['endExclusive'])
             ->select([
                 DB::raw("DATE_FORMAT(created_at, '{$format}') AS bucket"),
-                DB::raw('SUM'.CustomerReportQuery::BILLABLE_SQL.' AS spent'),
+                DB::raw('SUM('.CustomerReportQuery::BILLABLE_SQL.') AS spent'),
                 DB::raw('SUM(collected_amount) AS collected'),
                 DB::raw('SUM('.CustomerReportQuery::DEBT_SQL.') AS debt'),
             ])

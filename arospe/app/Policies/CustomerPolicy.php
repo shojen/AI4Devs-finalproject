@@ -19,8 +19,9 @@ use App\Models\User;
  * Only the abilities something actually calls are defined: story 0041's own
  * two actions call `create`/`update`, and 0044's mount() is `viewAny`'s
  * first and only caller; story 0111's report actions call `viewReport`.
- * `delete()` (story 0042) is a fourth flat, tier-free ability -- any holder of `customers.delete` may delete any customer, since
- * a customer is a passive record with no privileges to escalate through
+ * `delete()` (story 0042) is a fourth flat, tier-free ability -- any holder
+ * of `customers.delete` may delete any customer, since a customer is a
+ * passive record with no privileges to escalate through
  * (0042, D-3). No Administrator-tier branch, no ownership check, no
  * self-target guard -- unlike UserPolicy::delete(), which needs all three
  * because a User row IS an actor.
