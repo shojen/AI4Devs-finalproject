@@ -106,4 +106,10 @@ return [
         'tax_id' => 'tax ID',
     ],
 
+    'report' => [
+        'errors' => [
+            'range_both_bounds' => 'Provide both the start and the end date, or neither.',
+        ],
+    ],
+
 ];

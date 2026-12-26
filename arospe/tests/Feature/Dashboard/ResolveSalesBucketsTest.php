@@ -231,7 +231,7 @@ test('ResolveSalesBuckets authorizes nothing: it takes no privileged-attempt log
         ->and($result['buckets'])->toHaveCount(1);
 });
 
-test('only the two series actions reference ResolveSalesBuckets anywhere in app/', function () {
+test('only the two dashboard series actions and the two customer report actions reference ResolveSalesBuckets anywhere in app/', function () {
     $referencing = [];
 
     $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path('app'), FilesystemIterator::SKIP_DOTS));
@@ -249,6 +249,8 @@ test('only the two series actions reference ResolveSalesBuckets anywhere in app/
     sort($referencing);
 
     expect($referencing)->toBe([
+        'Actions/Customers/GetCustomerReportSeries.php',
+        'Actions/Customers/GetCustomerReportSummary.php',
         'Actions/Dashboard/GetOrdersSeries.php',
         'Actions/Dashboard/GetSalesSeries.php',
         'Actions/Dashboard/ResolveSalesBuckets.php',
