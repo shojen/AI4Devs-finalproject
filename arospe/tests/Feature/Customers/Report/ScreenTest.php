@@ -212,6 +212,18 @@ it('restores a refused write to a URL property', function (string $property, str
     'garbage date' => ['from', 'yesterday'],
 ]);
 
+it('survives a hand-made request that writes both dates at once, and keeps the previous period', function (array $query, array $updates) {
+    $component = Ui::component(Ui::fixture()['customer'], $query);
+    $before = [$component->get('from'), $component->get('to')];
+
+    $component->update(updates: $updates)->assertOk()->assertHasErrors('range');
+
+    expect([$component->get('from'), $component->get('to')])->toBe($before);
+})->with([
+    'from the default' => [[], ['from' => '2026-10-01', 'to' => '2026-10-31']],
+    'clearing a period' => [['from' => '2026-10-01', 'to' => '2026-10-31'], ['from' => '', 'to' => '']],
+]);
+
 it('refuses an unknown grouping', function () {
     Ui::component(Ui::fixture()['customer'])->set('granularity', 'week')->assertHasErrors('granularity')->assertSet('granularity', 'day');
 });
