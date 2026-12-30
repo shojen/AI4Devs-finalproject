@@ -234,7 +234,7 @@ it('keeps the period when the grouping changes', function () {
         ->assertSet('from', '2026-09-01')
         ->assertSet('to', '2026-10-31');
 
-    expect($component->html())->toContain('wire:key="chart-month2026-09-012026-10-31"');
+    expect($component->html())->toContain('wire:key="chart-month2026-09-012026-10-31-');
 });
 
 // T-7

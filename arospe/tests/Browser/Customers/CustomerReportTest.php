@@ -253,3 +253,25 @@ test('hovering a day shows its three figures with two decimals', function () {
         $page->assertNoJavaScriptErrors();
     }, 250);
 });
+
+test('an order saved while the report is open appears on its own, without a reload', function () {
+    $page = visit(route('customers.report', $this->customer))->assertNoJavaScriptErrors();
+    reportWaitForChart($page);
+    $page->assertSeeIn('@report-kpi-spent', '390.50');
+    $page->script('() => { window.__notReloaded = true; return true; }');
+
+    Report::order($this->customer, Chart::today()->setTime(0, 1)->format('Y-m-d H:i:s'), '39.50');
+
+    // The page polls every 5 s; each in-page wait must stay under Playwright's own 5 s limit.
+    $appeared = false;
+    for ($attempt = 0; $attempt < 4 && ! $appeared; $attempt++) {
+        $appeared = $page->script("async () => { const end = Date.now() + 4000; while (Date.now() < end) { if (document.querySelector('[data-test=\"report-kpi-spent\"]').textContent.includes('430.00')) { return true; } await new Promise((r) => setTimeout(r, 50)); } return false; }");
+    }
+
+    expect($appeared)->toBeTrue();
+    Chart::waitUntil($page, Chart::chartJs(REPORT_CANVAS).'.data.datasets[0].data.at(-1) === 39.5');
+    $page->assertScript('window.__notReloaded', true)
+        ->assertScript(REPORT_CREATIONS_JS, 2)
+        ->assertScript(reportIsPaintedJs(), true)
+        ->assertNoJavaScriptErrors();
+});
