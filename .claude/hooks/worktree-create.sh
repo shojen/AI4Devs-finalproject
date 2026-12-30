@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # WorktreeCreate hook: replaces Claude Code's default `git worktree add`.
 #
-# The Laravel app lives in the arospe/ subfolder of the repository, so the session must start in
-# <worktree>/arospe (where .claude/, CLAUDE.md, docs/ and artisan are). This hook therefore:
+# The Laravel app is the repository root, so the session starts in the worktree root (where .claude/,
+# CLAUDE.md, docs/ and artisan are). This hook:
 #   1. creates the git worktree from the current HEAD,
 #   2. copies .env / .env.testing from the main checkout (DB_HOST=127.0.0.1, per-worktree test database),
 #   3. creates that database and installs dependencies / builds assets (best effort, warnings only),
-#   4. prints <worktree>/arospe as the ONLY line on stdout, which becomes the session working directory.
+#   4. prints the worktree path as the ONLY line on stdout, which becomes the session working directory.
 # Everything else goes to stderr. Contract: https://code.claude.com/docs/en/hooks#worktreecreate
 
 set -euo pipefail
@@ -20,8 +20,8 @@ if [[ -z "$payload_name" || -z "$payload_worktree_path" || -z "$payload_base_pat
     exit 1
 fi
 
-main_app_dir="$payload_base_path/arospe"
-app_dir="$payload_worktree_path/arospe"
+main_app_dir="$payload_base_path"
+app_dir="$payload_worktree_path"
 branch="worktree-$payload_name"
 database=$(testing_database_name "$payload_name")
 

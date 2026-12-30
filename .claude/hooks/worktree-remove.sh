@@ -15,7 +15,7 @@ if [[ -z "$payload_worktree_path" || -z "$payload_base_path" ]]; then
 fi
 
 database=$(testing_database_name "$(basename "$payload_worktree_path")")
-env_file="$payload_base_path/arospe/.env.testing"
+env_file="$payload_base_path/.env.testing"
 
 # Safety net: only ever drop a per-worktree database, never `arospe` or the shared `testing`.
 if [[ "$database" == testing_* && -f "$env_file" ]]; then

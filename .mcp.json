@@ -4,7 +4,7 @@
             "command": "wsl.exe",
             "args": [
                 "/home/shojen/.config/herd-lite/bin/php",
-                "/home/shojen/dev/ia4devs-curso/AI4Devs-finalproject/arospe/artisan",
+                "/home/shojen/dev/ia4devs-curso/AI4Devs-finalproject/artisan",
                 "boost:mcp"
             ]
         }
