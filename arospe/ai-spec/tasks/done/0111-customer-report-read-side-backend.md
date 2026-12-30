@@ -3,7 +3,7 @@
 > **Status: Done (2026-12-26).** Epic 3 — Customers and orders (ad-hoc; requested
 > by the owner on 2026-11-14, not yet in docs/PRD), delivered with Epic 6 — Invoicing. Blocked on
 > [0106](0106-invoice-collection-order-debt-partially-paid-backend.md) (`orders.collected_amount`,
-> debt semantics, `PartiallyPaid`). Dependent: [0112](../0112-customer-report-screen-ui.md) (the
+> debt semantics, `PartiallyPaid`). Dependent: [0112](0112-customer-report-screen-ui.md) (the
 > screen, route, presets and chart).
 
 ## Description
@@ -310,7 +310,7 @@ and a zero-filled chart series, consistent with the dashboard's Real income.
 ## Dependencies, risks, open technical questions
 - Upstream: [0106](0106-invoice-collection-order-debt-partially-paid-backend.md); its figures
   agree with [0106a](0106a-mark-as-paid-invoice-shortcut-and-real-income-backend.md)'s Real
-  income. Downstream: [0112](../0112-customer-report-screen-ui.md).
+  income. Downstream: [0112](0112-customer-report-screen-ui.md).
 - Correctness depends on every writer maintaining `collected_amount` (0106, 0106a, 0107, 0108);
   T-16 pins it through the real actions.
 - An out-of-date order's debt uses its edited totals until it is regenerated (accepted).

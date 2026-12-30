@@ -104,4 +104,6 @@ All three are bucketed by `orders.created_at`, so income is attributed to the or
 - **Accepted Low risk (0086 L-2):** one `/livewire/update` can carry up to 50 calls, so an `orders.view` actor can trigger up to about 100 order scans in one request; there is no rate limiter. Tracked with the unindexed `created_at` above (R-9).
 - **Badge `match` without default:** `<x-blog-status-badge>` has no `default` arm, so a new `BlogPostStatus` case would throw `UnhandledMatchError` and 500 the dashboard and the blog list until the map is updated (the order badge falls back to zinc).
 
-_Last updated: 2026-11-30 — Story 0106a: Real income is `SUM(collected_amount)` over non-cancelled orders (the old payment-status formula and its two limitations are gone). Earlier content current from stories 0076, 0082-0086._
+**Status colours.** The orders chart reads `--chart-status-*` from `resources/css/app.css`: the badge hues, with a shade per theme that keeps at least 3:1 contrast against the card. A theme switch or a change of statuses repaints the drawn bars (`chart.update()`, never `update('none')`).
+
+_Last updated: 2026-12-30 — Story 0112 follow-up: the status colours paragraph; the rest is current from story 0106a._

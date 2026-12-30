@@ -85,6 +85,16 @@ class Show extends Component
     }
 
     /**
+     * Whether to offer the customer report (story 0112). Hidden, not disabled, without the ability,
+     * so the report's existence is not disclosed; the report screen authorizes on its own.
+     */
+    #[Computed]
+    public function canViewReport(): bool
+    {
+        return Gate::allows('viewReport', $this->customer());
+    }
+
+    /**
      * The order-history rows, newest first (`created_at desc, id desc` -- 0045 D-6 applied to the
      * relation query, matching D-4's "no default ordering on the relation itself" decision). The
      * `id` tie-break is not decoration: UUID v7 is time-ordered, so two orders sharing a

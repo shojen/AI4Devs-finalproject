@@ -61,6 +61,15 @@ Three rules come with a `wire:ignore`d region like this one, and they generalise
 - **Plain-text twins outside the ignored region.** The figures are also printed as sr-only tables **outside** the `wire:ignore` wrappers so Livewire keeps them current (accessibility and the test surface). Put the `sr-only` class on a wrapper `div`: a `display:table` element ignores width/overflow and widens the page.
 - **No `{!! !!}`, no `x-html`:** the canvas draws labels and tooltips itself, payloads are scalars.
 
+### Variant: re-key the lazy chart child instead of updating it in place (story 0112)
+
+[`Customers\Report`](../../../app/Livewire/Customers/Report.php) keeps the `#[Url]` state in the **parent** and mounts [`Customers\ReportChart`](../../../app/Livewire/Customers/ReportChart.php), a `#[Lazy]` child, under a key made of the period and grouping. Each accepted change mounts a new child, so there is no event, every child property can be `#[Locked]`, and tiles and table render at once. The cost is a skeleton and a new chart per change; keep the 0086 in-place update when a chart must animate from one state to the next. Rules that came out of it:
+
+- **Check the ability in the child's `render()`**, not only in `mount()`: a replayed snapshot skips `mount()`.
+- **Colour a Chart.js config before `new Chart()`, and recolour with `chart.update()`, never `chart.update('none')`.** That mode does not refresh the options the bars of a dataset share, so they keep their old colour while `data.datasets[i].backgroundColor` already shows the new one. Assert `getDatasetMeta(i).data[j].options.backgroundColor` (what is drawn), not the dataset. Set `hoverBackgroundColor` too: Chart.js cannot derive it from an `oklch()` token.
+- **In a browser test, `Tab` away from a tooltip button only once its tooltip is open.** Flux registers the tooltip's focus handling in a `setTimeout`; a scripted `Tab` a few milliseconds after the focus gets the focus handed back. At human speed it works.
+- **In a feature test**, `Livewire::withoutLazyLoading()` covers only the first render: a child re-keyed by a later `call()` is a placeholder again. Assert the new key, or mount the component with that state.
+
 ## Flux Free's `ui-dropdown` requires a real `<button>` trigger descendant — confirmed twice, not a one-off
 
 `flux:dropdown` (`ui-dropdown`) is this codebase's default open/close mechanism for a popover — it is what `resources/views/components/desktop-user-menu.blade.php` and `resources/views/layouts/app/sidebar.blade.php` already use, and both stories that needed a *new* popover assumed it would work the same way there. Neither could use it.

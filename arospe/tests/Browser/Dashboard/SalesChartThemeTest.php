@@ -61,6 +61,66 @@ test('toggling dark mode recolours the charts without creating a new instance', 
     }, 250);
 });
 
+/**
+ * JS expression: every bar of the orders chart is DRAWN (not only configured) in its status token, hover included.
+ */
+function ordersChartIsPaintedJs(): string
+{
+    $chart = Chart::chartJs(Chart::ORDERS);
+
+    return "{$chart}.data.datasets.length > 0 && {$chart}.data.datasets.every((dataset, index) => { const colour = getComputedStyle(document.documentElement).getPropertyValue('--chart-status-' + dataset.status).trim(); const meta = {$chart}.getDatasetMeta(index); return colour !== '' && meta.data.length > 0 && meta.data.every((bar) => bar.options.backgroundColor === colour) && meta.controller.getStyle(0, true).backgroundColor === colour; })";
+}
+
+test('the drawn status bars follow the theme both ways, and the selected statuses', function () {
+    $page = visit('/dashboard')->assertNoJavaScriptErrors();
+    Chart::waitForCharts($page);
+
+    foreach (['remove', 'add', 'remove'] as $change) {
+        $page->script("document.documentElement.classList.{$change}('dark')");
+        Chart::waitUntil($page, ordersChartIsPaintedJs());
+    }
+
+    // Without the first status every bar series moves one place: each must take its own colour along.
+    $page->script(Chart::clickChipJs('pending'));
+    Chart::waitUntil($page, Chart::chartJs(Chart::ORDERS).".data.datasets[0].status !== 'pending'");
+    Chart::waitUntil($page, ordersChartIsPaintedJs());
+
+    $page->assertScript('window.__salesChartCreations', 2)->assertNoJavaScriptErrors();
+});
+
+test('every status colour stands out from the card, at 3:1 or more, in both themes', function () {
+    $page = visit('/dashboard')->assertNoJavaScriptErrors();
+    Chart::waitForCharts($page);
+
+    foreach (['remove', 'add'] as $change) {
+        $page->script("document.documentElement.classList.{$change}('dark')");
+
+        /** @var string $json */
+        $json = $page->script(<<<'JS'
+            () => {
+                const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+                const luminance = (colour) => {
+                    context.fillStyle = colour;
+                    context.fillRect(0, 0, 1, 1);
+                    const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+                    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                };
+                const card = luminance(getComputedStyle(document.querySelector('[data-test="sales-overview"]')).backgroundColor);
+                const ratios = {};
+                for (const status of ['pending', 'processing', 'shipped', 'delivered', 'cancelled']) {
+                    const bar = luminance(getComputedStyle(document.documentElement).getPropertyValue('--chart-status-' + status).trim());
+                    ratios[status] = (Math.max(bar, card) + 0.05) / (Math.min(bar, card) + 0.05);
+                }
+                return JSON.stringify(ratios);
+            }
+            JS);
+
+        foreach (json_decode($json, true, 512, JSON_THROW_ON_ERROR) as $status => $ratio) {
+            expect($ratio)->toBeGreaterThanOrEqual(3.0, "{$status} after {$change} dark");
+        }
+    }
+});
+
 test('the sales overview has no horizontal scroll on a 375 px phone viewport', function () {
     $page = visit('/dashboard')->resize(375, 812)->assertNoJavaScriptErrors();
     Chart::waitForCharts($page);

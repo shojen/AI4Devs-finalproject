@@ -145,7 +145,7 @@ test('the order history is read only: no edit/delete/cancel control and no wire:
         ->not->toContain('wire:click');
 });
 
-test('the Show component exposes no public method beyond mount, customer, orders, canViewOrderHistory and render', function () {
+test('the Show component exposes no public method beyond mount, customer, orders, canViewOrderHistory, canViewReport and render', function () {
     $reflection = new ReflectionClass(Show::class);
 
     $publicMethods = collect($reflection->getMethods(ReflectionMethod::IS_PUBLIC))
@@ -154,7 +154,7 @@ test('the Show component exposes no public method beyond mount, customer, orders
         ->values()
         ->all();
 
-    expect($publicMethods)->toEqualCanonicalizing(['mount', 'customer', 'canViewOrderHistory', 'orders']);
+    expect($publicMethods)->toEqualCanonicalizing(['mount', 'customer', 'canViewOrderHistory', 'canViewReport', 'orders']);
 });
 
 test('an actor holding customers.view but not orders.view sees the header but no order history section, and no order data leaks', function () {

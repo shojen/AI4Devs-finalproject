@@ -315,7 +315,7 @@ class Index extends Component
      * A `#[Computed]` property is memoised per request (D-5) — every mutating method above
      * `unset($this->customers)` after its write so a re-read in the same round trip is not stale.
      *
-     * @return array<int, array{id: string, name: string, email: string, phone: string|null, shippingCity: string|null, shippingCountry: string|null, canEdit: bool, canDelete: bool}>
+     * @return array<int, array{id: string, name: string, email: string, phone: string|null, shippingCity: string|null, shippingCountry: string|null, canViewReport: bool, canEdit: bool, canDelete: bool}>
      */
     #[Computed]
     public function customers(): array
@@ -330,6 +330,7 @@ class Index extends Component
                 'phone' => $customer->phone,
                 'shippingCity' => $customer->shipping_city,
                 'shippingCountry' => $customer->shipping_country,
+                'canViewReport' => Gate::allows('viewReport', $customer),
                 'canEdit' => Gate::allows('update', $customer),
                 'canDelete' => Gate::allows('delete', $customer),
             ])

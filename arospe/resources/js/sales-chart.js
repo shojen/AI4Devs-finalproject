@@ -110,7 +110,7 @@ const chartComponent = (kind) => {
 
                 if (chart !== null) {
                     kind.apply(chart, current, readTheme());
-                    chart.update(isAnimationDisabled() ? 'none' : undefined);
+                    chart.update();
                     this.$nextTick(() => chart?.resize());
                 }
             });
@@ -140,9 +140,11 @@ const chartComponent = (kind) => {
                 canvas.dataset.chartReady = 'true';
 
                 // `@fluxAppearance` toggles the `dark` class on <html>; the tokens flip with it.
+                // Never update('none'), here or above: that mode skips the options the bars share, so
+                // they would keep the colours of the previous theme or status.
                 observer = new MutationObserver(() => {
                     kind.theme(chart, readTheme());
-                    chart.update('none');
+                    chart.update();
                 });
                 observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
             });
@@ -269,6 +271,8 @@ const statusDatasets = (payload, theme) => payload.orders.datasets.map((dataset)
     label: dataset.label,
     data: dataset.data,
     backgroundColor: theme.status[dataset.status],
+    // Set because Chart.js cannot derive a hover colour from the tokens' oklch() values.
+    hoverBackgroundColor: theme.status[dataset.status],
     borderColor: theme.status[dataset.status],
     borderWidth: 1,
 }));
@@ -336,7 +340,7 @@ const ordersKind = {
 
     theme: (chart, theme) => {
         chart.data.datasets.forEach((dataset) => {
-            dataset.backgroundColor = dataset.borderColor = theme.status[dataset.status];
+            dataset.backgroundColor = dataset.hoverBackgroundColor = dataset.borderColor = theme.status[dataset.status];
         });
         applyAxisTheme(chart, theme);
     },

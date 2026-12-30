@@ -3,8 +3,10 @@
 use App\Enums\UserStatus;
 use App\Events\Blog\ScheduledBlogPostPublished;
 use App\Events\OrderFullyRefunded;
+use App\Events\OrderSaved;
 use App\Listeners\ActivateVerifiedUser;
 use App\Listeners\CancelFullyRefundedOrder;
+use App\Listeners\MarkCustomerReportChanged;
 use App\Listeners\RejectNonActiveUserLogin;
 use App\Listeners\SendBlogPostPublishedNotification;
 use App\Models\BlogPost;
@@ -67,6 +69,7 @@ test('each known App listener binding exists exactly once', function (string $ev
     'Authenticated' => [Authenticated::class, RejectNonActiveUserLogin::class.'@handleAuthenticated'],
     'Verified' => [Verified::class, ActivateVerifiedUser::class.'@handle'],
     'OrderFullyRefunded' => [OrderFullyRefunded::class, CancelFullyRefundedOrder::class.'@handle'],
+    'OrderSaved' => [OrderSaved::class, MarkCustomerReportChanged::class.'@handle'],
     'ScheduledBlogPostPublished' => [ScheduledBlogPostPublished::class, SendBlogPostPublishedNotification::class.'@handle'],
 ]);
 

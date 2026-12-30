@@ -45,11 +45,14 @@
     --chart-grid: var(--color-zinc-200);
     --chart-sales: var(--color-zinc-500);
     --chart-income: var(--color-indigo-600);
-    --chart-status-pending: var(--color-zinc-400);
-    --chart-status-processing: var(--color-blue-500);
-    --chart-status-shipped: var(--color-amber-500);
-    --chart-status-delivered: var(--color-lime-500);
-    --chart-status-cancelled: var(--color-red-500);
+    --chart-spent: var(--color-indigo-600);
+    --chart-collected: var(--color-teal-600);
+    --chart-debt: var(--color-amber-600);
+    --chart-status-pending: var(--color-zinc-500);
+    --chart-status-processing: var(--color-blue-600);
+    --chart-status-shipped: var(--color-amber-600);
+    --chart-status-delivered: var(--color-lime-600);
+    --chart-status-cancelled: var(--color-red-600);
 }
 
 .dark {
@@ -57,6 +60,9 @@
     --chart-grid: var(--color-zinc-700);
     --chart-sales: var(--color-zinc-400);
     --chart-income: var(--color-indigo-400);
+    --chart-spent: var(--color-indigo-400);
+    --chart-collected: var(--color-teal-400);
+    --chart-debt: var(--color-amber-400);
     --chart-status-pending: var(--color-zinc-400);
     --chart-status-processing: var(--color-blue-400);
     --chart-status-shipped: var(--color-amber-400);

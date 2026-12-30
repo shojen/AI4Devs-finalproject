@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Customers\Index as CustomersIndex;
+use App\Livewire\Customers\Report as CustomersReport;
 use App\Livewire\Customers\Show as CustomersShow;
 use Illuminate\Support\Facades\Route;
 
@@ -29,4 +30,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('customers/{customer}', CustomersShow::class)
         ->middleware(['can:customers.view'])
         ->name('customers.show');
+
+    // The report also needs `orders.view`, checked in the component so the refusal is logged.
+    // withTrashed(): the component must authorize before it answers 404 for a deleted customer.
+    Route::livewire('customers/{customer}/report', CustomersReport::class)
+        ->middleware(['can:customers.view'])
+        ->withTrashed()
+        ->name('customers.report');
 });

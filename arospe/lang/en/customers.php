@@ -106,7 +106,85 @@ return [
         'tax_id' => 'tax ID',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Customer Report
+    |--------------------------------------------------------------------------
+    |
+    | Copy for the customer report screen (App\Livewire\Customers\Report,
+    | story 0112). Range errors otherwise reuse `dashboard.errors.*`.
+    |
+    */
+
     'report' => [
+        'heading' => 'Report: :name',
+        'back' => 'Back to the customer',
+        'button' => 'Customer report',
+        'button_for' => 'Report for :name',
+        'subtitle' => 'From :from to :to',
+        'filters_label' => 'Report filters',
+        'updating' => 'Updating…',
+        'granularity' => [
+            'label' => 'Group by',
+            'day' => 'Day',
+            'month' => 'Month',
+            'year' => 'Year',
+        ],
+        'presets' => [
+            'label' => 'Quick ranges',
+            'last_7_days' => 'Last 7 days',
+            'last_30_days' => 'Last 30 days',
+            'this_month' => 'This month',
+            'this_year' => 'This year',
+        ],
+        'range' => [
+            'from' => 'From',
+            'to' => 'To',
+            'apply' => 'Apply',
+        ],
+        'kpi' => [
+            'orders' => 'Orders',
+            'spent' => 'Total spent',
+            'collected' => 'Collected: :amount',
+            'average' => 'Average spend',
+            'average_none' => 'No orders to average',
+            'owes_now' => 'Owes now',
+            'owed' => 'owed',
+            'debt_in_range' => 'Debt in this period: :amount',
+            'definitions' => [
+                'orders' => 'Orders placed in the period, without cancelled ones.',
+                'spent' => 'Total of those orders, net of refunds, paid or not.',
+                'average' => 'Total spent divided by the number of orders.',
+                'owes_now' => 'What the customer still has to pay on every order, whatever the selected period.',
+            ],
+        ],
+        'chart' => [
+            'title' => 'Spent, collected and debt',
+            'loading' => 'Loading chart',
+            'empty' => 'No orders in this period',
+            'data_toggle' => 'Show chart data',
+            'table_caption' => 'Spent, collected and debt per period',
+            'period' => 'Period',
+            'series' => [
+                'spent' => 'Spent',
+                'collected' => 'Collected',
+                'debt' => 'Debt',
+            ],
+        ],
+        'table' => [
+            'title' => 'Orders in this period',
+            'order' => 'Order',
+            'date' => 'Date',
+            'status' => 'Status',
+            'payment' => 'Payment',
+            'total' => 'Total',
+            'billable' => 'Net of refunds',
+            'debt' => 'Debt',
+            'empty' => 'There are no orders in this period.',
+            'truncated' => 'Showing the :shown newest of :total orders. The figures above count them all.',
+        ],
+        'no_orders' => 'This customer has no orders yet.',
+        'summary_sentence' => 'From :from to :to: :orders orders, :spent spent, :average on average. The customer owes :owed now.',
         'errors' => [
             'range_both_bounds' => 'Provide both the start and the end date, or neither.',
         ],

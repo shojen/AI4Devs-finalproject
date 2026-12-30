@@ -7,6 +7,7 @@ use App\Enums\InvoiceType;
 use App\Enums\OrderPaymentType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Events\OrderSaved;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -112,6 +113,9 @@ class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
     use HasFactory, HasUuids;
+
+    /** @var array<string, class-string> */
+    protected $dispatchesEvents = ['saved' => OrderSaved::class];
 
     /**
      * @return array<string, string>

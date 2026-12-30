@@ -18,6 +18,8 @@ app/
                        and soft delete; its deleteCustomer() authorization guard lives in this
                        component rather than in a dedicated DeleteCustomer action, since none
                        exists — the same placement Users\Index::deleteUser() already establishes),
+                       Report.php and ReportChart.php (story 0112, the routed customer report and its
+                       routeless lazy chart child),
                        Show.php (story 0047, a second class in the SAME Customers/ folder as
                        Index.php but one level deeper in its view — the ordinary mirror rule, since
                        the class is not named Index, the naming.md "second real instance" of the

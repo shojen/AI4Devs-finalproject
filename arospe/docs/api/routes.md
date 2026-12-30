@@ -45,6 +45,7 @@ Declared in [`routes/web.php`](../../routes/web.php) and the per-area files it r
 | GET | `/payment-methods` | `payment-methods.index` | `auth`, `verified`, `can:payment-methods.view` | `App\Livewire\PaymentMethods\Index` |
 | GET | `/customers` | `customers.index` | `auth`, `verified`, `can:customers.view` | `App\Livewire\Customers\Index` |
 | GET | `/customers/{customer}` | `customers.show` | `auth`, `verified`, `can:customers.view` | `App\Livewire\Customers\Show` |
+| GET | `/customers/{customer}/report` | `customers.report` | `auth`, `verified`, `can:customers.view` (binds soft-deleted rows; the component checks `viewReport` first) | `App\Livewire\Customers\Report` |
 | GET | `/orders` | `orders.index` | `auth`, `verified`, `can:orders.view` | `App\Livewire\Orders\Index` |
 | GET | `/orders/{order}` | `orders.show` | `auth`, `verified`, `can:orders.view` | `App\Livewire\Orders\Show` |
 | GET | `/invoices` | `invoices.index` | `auth`, `verified`, `can:invoices.view` (**not** under `throttle:invoice-downloads`) | `App\Livewire\Invoices\Index` (story 0110; own `auth` + `verified` group in [`routes/invoices.php`](../../routes/invoices.php), so opening and filtering the list never consumes the download throttle) |
@@ -84,7 +85,7 @@ Each permission-gated route family has its own file, split out of what used to b
 - **[Products & Media routes](products.md)** — `product-categories.index` (the fourth), the `products.index`/`.create`/`.edit` family (the fifth), `product-attribute-types.index` (also the fifth, a separate route), and the two routeless, gated Products/Media shared components (`App\Livewire\Media\Gallery`, `App\Livewire\Components\WysiwygEditor`).
 - **[Shipping routes](shipping.md)** — `shipping.zones.index` (the sixth) and `shipping.index` (the seventh).
 - **[Payment Methods routes](payment-methods.md)** — `payment-methods.index` (the eighth).
-- **[Customers routes](customers.md)** — `customers.index` (the ninth) and `customers.show` (the tenth).
+- **[Customers routes](customers.md)** — `customers.index` (the ninth), `customers.show` (the tenth) and `customers.report` (story 0112).
 - **[Orders routes](orders.md)** — `orders.index` (the eleventh) and `orders.show` (the twelfth). For `orders.show` the middleware column above understates by two abilities: `orders.edit` (line items, status), `orders.edit` + `orders.refund` (cancel) and `orders.refund` (refund) are all enforced in-method, so none appears in this table.
 - **[Invoices](invoices.md)** — `invoices.download` (story 0102), the first route that carries `auth` + `verified` + a throttle but **no `can:`**: the `view` ability is authorized inside `DownloadInvoice` through the refusal-logging helper, so a refusal is logged (a `can:` refusal would not be). The throttle `invoice-downloads` is 30 per minute per user, declared in `AppServiceProvider::boot()`. Story 0110 adds the Billing list `invoices.index` (gated by `can:invoices.view`, outside the throttle; see the [Billing section](invoices.md#the-billing-list-story-0110)). Story 0103 adds the invoice settings screen (`invoice-settings.index`, gated by `can:invoice-settings.view`) and `invoice-settings.preview`, which shares that throttle bucket and also has no `can:`; see the [screen section](invoices.md#invoice-settings-screen-story-0103).
 - **[Blog routes](blog.md)** — `blog-tags.index` (the thirteenth), `blog-categories.index` (the fourteenth) and `blog-posts.index` / `.create` / `.edit` (the fifteenth to seventeenth). Tag delete is unconditional; category delete is hard-blocked with a count while any post uses it. For the three post routes the middleware column understates by one ability: `create` / `update` (editor) and `delete` / `restore` (list) are enforced in the components, so `blog.view` alone reaches the list but gets a 403 on create and edit.
@@ -167,4 +168,4 @@ Story 0057 first mounted the bell twice (desktop sidebar + mobile header) becaus
 
 When `routes/api.php` and API resource controllers appear, replace this file's structure with one `api/<resource>.md` per resource, each documenting real request/response JSON pulled from the controller/resource classes — do not add one preemptively.
 
-_Last updated: 2026-12-23 — Story 0110: added `invoices.index` (Billing list, `can:invoices.view`, outside the download throttle); earlier rows unchanged._
+_Last updated: 2026-12-30 — Story 0112: added `customers.report`; earlier rows unchanged._

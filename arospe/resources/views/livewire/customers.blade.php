@@ -103,6 +103,19 @@
                                         class="cursor-pointer!"
                                     />
 
+                                    @if ($customer['canViewReport'])
+                                        <flux:button
+                                            variant="ghost"
+                                            size="sm"
+                                            icon="chart-bar"
+                                            aria-label="{{ __('customers.report.button_for', ['name' => $customer['name']]) }}"
+                                            data-test="report-customer-{{ $customer['id'] }}"
+                                            :href="route('customers.report', $customer['id'])"
+                                            wire:navigate
+                                            class="cursor-pointer!"
+                                        />
+                                    @endif
+
                                     @if ($customer['canEdit'])
                                         <flux:button
                                             variant="ghost"

@@ -29,4 +29,4 @@ This document is split into parts. Each block below gives the **binding core** o
 - Scaffold with `php artisan make:*` and `--no-interaction`.
 - Gates: `php artisan test --compact --filter=<Name>`, `vendor/bin/pint --dirty --format agent`, Larastan level 7. Those are the **iteration** forms — before declaring work done run Pint **unscoped** (`vendor/bin/pint --format agent`) and the **full** test suite unscoped (`php artisan test`, or `--parallel`).
 
-_Last updated: 2026-10-03 — Story 0086: [Livewire, wire:ignore and Flux conventions](base-standards/livewire-and-flux-conventions.md) gained the second `wire:ignore` region (Chart.js canvas) and the lazy + `#[Url]` pattern; [stack versions](base-standards/stack-and-model-conventions.md) lists Chart.js._
+_Last updated: 2026-12-30 — Story 0112: [Livewire, wire:ignore and Flux conventions](base-standards/livewire-and-flux-conventions.md) gained the re-keyed lazy chart child and the Chart.js recolouring rule._

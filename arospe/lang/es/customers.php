@@ -105,7 +105,85 @@ return [
         'tax_id' => 'NIF/CIF',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Customer Report
+    |--------------------------------------------------------------------------
+    |
+    | Copy for the customer report screen (App\Livewire\Customers\Report,
+    | story 0112). Range errors otherwise reuse `dashboard.errors.*`.
+    |
+    */
+
     'report' => [
+        'heading' => 'Informe: :name',
+        'back' => 'Volver al cliente',
+        'button' => 'Informe del cliente',
+        'button_for' => 'Informe de :name',
+        'subtitle' => 'Del :from al :to',
+        'filters_label' => 'Filtros del informe',
+        'updating' => 'Actualizando…',
+        'granularity' => [
+            'label' => 'Agrupar por',
+            'day' => 'Día',
+            'month' => 'Mes',
+            'year' => 'Año',
+        ],
+        'presets' => [
+            'label' => 'Rangos rápidos',
+            'last_7_days' => 'Últimos 7 días',
+            'last_30_days' => 'Últimos 30 días',
+            'this_month' => 'Este mes',
+            'this_year' => 'Este año',
+        ],
+        'range' => [
+            'from' => 'Desde',
+            'to' => 'Hasta',
+            'apply' => 'Aplicar',
+        ],
+        'kpi' => [
+            'orders' => 'Pedidos',
+            'spent' => 'Gasto total',
+            'collected' => 'Cobrado: :amount',
+            'average' => 'Gasto medio',
+            'average_none' => 'No hay pedidos con los que calcular la media',
+            'owes_now' => 'Debe ahora',
+            'owed' => 'pendiente',
+            'debt_in_range' => 'Deuda de este periodo: :amount',
+            'definitions' => [
+                'orders' => 'Pedidos realizados en el periodo, sin contar los cancelados.',
+                'spent' => 'Total de esos pedidos, descontando reembolsos, estén pagados o no.',
+                'average' => 'Gasto total dividido entre el número de pedidos.',
+                'owes_now' => 'Lo que el cliente tiene pendiente de pagar en todos sus pedidos, sea cual sea el periodo elegido.',
+            ],
+        ],
+        'chart' => [
+            'title' => 'Gasto, cobros y deuda',
+            'loading' => 'Cargando el gráfico',
+            'empty' => 'No hay pedidos en este periodo',
+            'data_toggle' => 'Mostrar los datos del gráfico',
+            'table_caption' => 'Gasto, cobros y deuda por periodo',
+            'period' => 'Periodo',
+            'series' => [
+                'spent' => 'Gastado',
+                'collected' => 'Cobrado',
+                'debt' => 'Deuda',
+            ],
+        ],
+        'table' => [
+            'title' => 'Pedidos de este periodo',
+            'order' => 'Pedido',
+            'date' => 'Fecha',
+            'status' => 'Estado',
+            'payment' => 'Pago',
+            'total' => 'Total',
+            'billable' => 'Neto de reembolsos',
+            'debt' => 'Deuda',
+            'empty' => 'No hay pedidos en este periodo.',
+            'truncated' => 'Se muestran los :shown pedidos más recientes de :total. Las cifras de arriba los cuentan todos.',
+        ],
+        'no_orders' => 'Este cliente todavía no tiene pedidos.',
+        'summary_sentence' => 'Del :from al :to: :orders pedidos, :spent gastados, :average de media. El cliente debe :owed ahora.',
         'errors' => [
             'range_both_bounds' => 'Indica la fecha de inicio y la de fin, o ninguna.',
         ],
