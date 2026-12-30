@@ -3,7 +3,9 @@
 namespace App\Livewire\Customers;
 
 use App\Actions\Auth\LogRefusedPrivilegedAttempt;
+use App\Actions\Customers\CustomerReportRevision;
 use App\Actions\Customers\GetCustomerReportSummary;
+use App\Concerns\ChecksAbilitiesSafely;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\SalesGranularity;
@@ -29,17 +31,26 @@ use Livewire\Component;
  * The period lives in the URL. Both dates are set or neither is: the two date inputs are drafts that
  * applyRange() applies together (FD-3). A refused change keeps the previous period and figures.
  *
+ * An open report follows the database: the view polls refreshIfChanged(), which redraws when a saved
+ * order (App\Events\OrderSaved) has changed the customer's CustomerReportRevision.
+ *
  * @phpstan-type ReportSummary array{from: CarbonImmutable, to: CarbonImmutable, orderCount: int, totalSpent: string, averageSpend: ?string, totalCollected: string, debtInRange: string, owedNow: string, orders: list<array{id: string, orderNumber: string, createdAt: CarbonImmutable, status: OrderStatus, paymentStatus: PaymentStatus, total: string, billable: string, debt: string}>, ordersTruncated: bool}
  */
 #[Title('Customer report')]
 class Report extends Component
 {
+    use ChecksAbilitiesSafely;
+
     private const array URL_PROPERTIES = ['from', 'to', 'granularity'];
 
     private const array DRAFT_PROPERTIES = ['draftFrom', 'draftTo'];
 
     #[Locked]
     public string $customerId;
+
+    /** The CustomerReportRevision the figures on the page belong to. */
+    #[Locked]
+    public string $revision = '';
 
     /** First day of a chosen period (Y-m-d); '' (with an empty `$to`) means the last 30 days. */
     #[Url(as: 'from', except: '')]
@@ -160,6 +171,18 @@ class Report extends Component
         $this->applyState($this->draftFrom, $this->draftTo, $this->granularity);
     }
 
+    /**
+     * The poll. It reads one cache entry and renders nothing unless an order of the customer was saved.
+     * No refusal is logged here: the page asks on its own every few seconds, the actor did nothing.
+     */
+    public function refreshIfChanged(): void
+    {
+        if (! $this->allowsSafely('viewReport', new Customer)
+            || app(CustomerReportRevision::class)->current($this->customerId) === $this->revision) {
+            $this->skipRender();
+        }
+    }
+
     public function render(): View
     {
         $customer = $this->storedCustomer();
@@ -245,6 +268,9 @@ class Report extends Component
         if (($from === '') !== ($to === '')) {
             throw ValidationException::withMessages(['range' => __('customers.report.errors.range_both_bounds')]);
         }
+
+        // Read BEFORE the figures: an order saved in between is then picked up by the next poll.
+        $this->revision = app(CustomerReportRevision::class)->current($this->customerId);
 
         $value = app(GetCustomerReportSummary::class)(
             $this->storedCustomer(),

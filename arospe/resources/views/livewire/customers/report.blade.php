@@ -9,7 +9,7 @@ $tileDefinitions = ['orders' => 'orders', 'spent' => 'spent', 'average' => 'aver
 $loadingTargets = 'applyPreset,applyRange,granularity';
 $owesMoney = bccomp($summary['owedNow'], '0', 2) > 0;
 ?>
-<div class="flex w-full min-w-0 flex-col gap-6">
+<div class="flex w-full min-w-0 flex-col gap-6" wire:poll.5s="refreshIfChanged">
     <x-slot:heading>{{ __('customers.report.heading', ['name' => $customer->name]) }}</x-slot:heading>
 
     <div>
@@ -116,7 +116,7 @@ $owesMoney = bccomp($summary['owedNow'], '0', 2) > 0;
             :to="$to"
             :granularity="$granularity"
             :has-orders="$summary['orderCount'] > 0"
-            :key="'chart-'.$granularity.$from.$to"
+            :key="'chart-'.$granularity.$from.$to.'-'.$revision"
             lazy
         />
 
