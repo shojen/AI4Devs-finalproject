@@ -18,7 +18,7 @@ remain the source of truth for any individual story's dependencies; this file on
 and cross-references what those files already state — if the two ever disagree, the individual
 task file is correct and this one needs a refresh.
 
-**Update (2026-12-30, new task): `0115-payment-status-badge-component-ui.md` added to `ai-spec/tasks/`** (drafted from the owner's answer (b) to Q-0112-3; its Phase 1 debate is pending). Its only dependency, `0112`, is in `done/`, so it is a new `ready` node with no edge, in a new `Epic 3 — Orders (follow-up)` subgraph. No other pending task touches its files, so `conflict_risk_with` is empty. Link check: its own links to `done/0112` resolve, and `done/0112` links back to it.
+**Update (2026-12-30, closure): `0115-payment-status-badge-component-ui.md` was added, implemented and closed the same day** (drafted from the owner's answer (b) to Q-0112-3; claimed by `worktree-0115-payment-status-badge-component-ui`; Phase 2 rejected once and corrected, Phases 3-6 approved, full suite green). It had no edge and no dependent, so its node, inventory row and `tasks-status.json` entry are dropped. It joins the flat `done/` inventory under Epic 3 (`done/` holds 146 files). No node is `claimed`; `ai-spec/tasks/in-progress/` is removed (empty). Link check, both directions: its links to `done/0112` and the link back from it are bare.
 
 **Update (2026-12-30, closure): `0112-customer-report-screen-ui.md` completed Phase 7 and moved from `ai-spec/tasks/in-progress/` to `ai-spec/tasks/done/`** (claimed by `worktree-0112-customer-report-screen-ui`; Phase 2 rejected once and corrected, Phases 3-6 approved, full suite green). Its node, its `Epic 3 — Customers (report)` subgraph, inventory row and `tasks-status.json` entry are dropped; nothing depended on it. It joins the flat `done/` inventory under Epic 3 (`done/` holds 145 files). No node is `claimed`; `ai-spec/tasks/in-progress/` is removed (empty). Link check, both directions: the file's own links to `done/` siblings are bare again, and the two inbound links in `done/0111` now read `0112-…`.
 
@@ -584,7 +584,7 @@ appears as a node in the dependency graph below:
 - **Epic 2 — Products, Taxes, Media, Shipping (35):** 0016, 0017, 0018, 0019, 0019a, 0019b,
   0019c, 0019d, 0020, 0021, 0022, 0023, 0024, 0024a, 0024b, 0025, 0026, 0027, 0028, 0029, 0029a,
   0029b, 0030, 0030a, 0031, 0031a, 0032, 0033, 0034, 0035, 0036, 0037, 0038, 0039, 0080.
-- **Epic 3 — Customers, Orders & Notifications (31: 0041-0057 plus 0088, 0088a, 0090, 0091, 0092a, 0092b, 0094, 0094a, 0095, 0096, 0111 and 0112):** 0112 — Customer report screen with chart (frontend), closed 2026-12-30: adds the `customers.report` route, `Customers\Report` and its lazy child `Customers\ReportChart`; it had no dependents. 0111 — Customer report read side (backend), closed 2026-12-26: adds `GetCustomerReportSummary`, `GetCustomerReportSeries` and `CustomerPolicy::viewReport`; its one dependent, `0112`, drops it and moves to `ready`. 0091 — `CancelOrder` returns stock only on request (`adjustStock`), first transaction in that action, stock locked before the lines (backend; closed 2026-11-13); its dependent `0095` became `ready` when `0094` closed. 0092b — `RecordRefund` can return refunded units to stock on request (`$stockReturns`), `orders` lock first (backend; closed 2026-11-14); its dependent `0096` turned `ready`. 0090 — `UpdateOrderItemQuantity` and `RemoveOrderItem` adjust stock only on request (`adjustStock`), stock locked before the line (backend; closed 2026-11-13); 0092a — `RecordRefund` locks the order before its lines (backend; closed 2026-11-12): closes the story 0055 lock-order gap; its dependent `0092b` moved `blocked` -> `ready`. 0088 — Order stock adjustment foundation (backend; closed 2026-11-10): order-line stock counters; its dependent `0088a` moved `blocked` -> `ready`. 0041 — the epic's foundation story (the first to close in
+- **Epic 3 — Customers, Orders & Notifications (32: 0041-0057 plus 0088, 0088a, 0090, 0091, 0092a, 0092b, 0094, 0094a, 0095, 0096, 0111, 0112 and 0115):** 0115 — Shared payment-status badge component (frontend), closed 2026-12-30: adds `<x-payment-status-badge>` and uses it in the four screens; it had no dependents. 0112 — Customer report screen with chart (frontend), closed 2026-12-30: adds the `customers.report` route, `Customers\Report` and its lazy child `Customers\ReportChart`; it had no dependents. 0111 — Customer report read side (backend), closed 2026-12-26: adds `GetCustomerReportSummary`, `GetCustomerReportSeries` and `CustomerPolicy::viewReport`; its one dependent, `0112`, drops it and moves to `ready`. 0091 — `CancelOrder` returns stock only on request (`adjustStock`), first transaction in that action, stock locked before the lines (backend; closed 2026-11-13); its dependent `0095` became `ready` when `0094` closed. 0092b — `RecordRefund` can return refunded units to stock on request (`$stockReturns`), `orders` lock first (backend; closed 2026-11-14); its dependent `0096` turned `ready`. 0090 — `UpdateOrderItemQuantity` and `RemoveOrderItem` adjust stock only on request (`adjustStock`), stock locked before the line (backend; closed 2026-11-13); 0092a — `RecordRefund` locks the order before its lines (backend; closed 2026-11-12): closes the story 0055 lock-order gap; its dependent `0092b` moved `blocked` -> `ready`. 0088 — Order stock adjustment foundation (backend; closed 2026-11-10): order-line stock counters; its dependent `0088a` moved `blocked` -> `ready`. 0041 — the epic's foundation story (the first to close in
   this epic); its own three former dependents (0042, 0043, 0045) are re-derived against `done/`
   rather than against this pending list from here on. 0042 — Customers soft delete (backend), the
   second story to close in this epic; its own two former dependents (0044, 0047) are re-derived
@@ -681,9 +681,9 @@ appears as a node in the dependency graph below:
   dependent, 0085, drops it and moves to `ready`.
   0093 — Confirmation dialog optional second choice (frontend), closed 2026-11-10: `<x-confirm-dialog>` gains `secondary-action` / `secondary-label`; its dependents 0094, 0094a and 0095 drop it from `depends_on` and stay `blocked` on their other pending dependencies.
 
-### Pending — not started (3 numbered + 1 infra doc)
+### Pending — not started (2 numbered + 1 infra doc)
 
-Recounted 2026-12-30, later (`0115` added): `ai-spec/tasks/` holds `0113`–`0115` (3 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` does not exist (empty).
+Recounted 2026-12-30, later (`0115` added and closed): `ai-spec/tasks/` holds `0113` and `0114` (2 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` is removed (empty).
 
 Recounted 2026-12-30, closure (`0112` closed): `ai-spec/tasks/` holds `0113` and `0114` (2 numbered files) plus `ci-database-connection-gap.md`; `ai-spec/tasks/in-progress/` is removed (empty).
 
@@ -747,7 +747,6 @@ Re-derived 2026-11-08 from the files actually present in `ai-spec/tasks/` (`0078
 | --- | --- | --- |
 | 0113 | Order detail: no 500 on out-of-range typed quantities (backend) | Epic 6 — Invoicing (follow-up) |
 | 0114 | Billing: "Create invoice" dialog for an order (frontend) | Epic 6 — Invoicing |
-| 0115 | Shared payment-status badge component (frontend) | Epic 3 — Orders (follow-up) |
 | _(no number)_ | Infrastructure fix: no test suite can open a database connection (local fresh setup or CI) — **status: already fixed and documented**, kept out of the numbering and out of the dependency graph below | Infrastructure |
 
 ## Dependency graph (pending tasks only)
@@ -863,10 +862,6 @@ flowchart LR
         P0113["0113 Order detail quantity cast guard BE"]
         P0114["0114 Billing create-invoice dialog UI"]
     end
-    subgraph PEND_ORDERS["Epic 3 — Orders (follow-up)"]
-        direction TB
-        P0115["0115 Payment-status badge component UI"]
-    end
     %% (P0109c dropped: 0109c closed to done/ 2026-12-18; it had no edge left, no node is `claimed`.)
     %% (P0109b --> P0109c/P0110/P0110a dropped: 0109b closed to done/ 2026-12-17; 0109c and 0110 are now ready, no node is `claimed`.)
     %% (P0109a --> P0109b/P0109c/P0110 dropped: 0109a closed to done/ 2026-12-17; 0109b is now ready, no node is `claimed`.)
@@ -884,7 +879,7 @@ flowchart LR
     %% (P0104 --> P0105/P0109a/P0109b/P0110 dropped: 0104 closed to done/ 2026-11-19; 0105 is now ready, no node is `claimed`.)
     %% (P0102 --> P0103/P0104/P0109b/P0110 dropped: 0102 closed to done/ 2026-11-19; 0103 and 0104 are now ready.)
     %% (P0103 closed to done/ 2026-11-21, P0104 to done/ 2026-11-19 and P0105 to done/ 2026-11-21; no edges touch any of them now; P0106 closed to done/ 2026-11-21 and its eight outgoing edges are dropped.)
-    class P0113,P0114,P0115 ready;
+    class P0113,P0114 ready;
 ```
 
 Legend: green (`ready`) = unblocked and unclaimed, safe to hand to a new session today; blue
@@ -906,7 +901,7 @@ more: each closed to `done/` in this or a prior regeneration pass, so per this f
 tasks are omitted from the graph" rule none has a node at all any more. See the note at the top of
 this file.)
 
-- **0113, 0114 and 0115 — as of 2026-12-30, after `0115` was added (all three independent of each other).** Previously **0113 and 0114 — earlier that day, after `0112` closed (independent of each other).** Previously **0112, 0113 and 0114 — as of 2026-12-26, after `0111` closed (all three independent of each other).** Previously **0113 and 0114 — earlier that day (`0111` was claimed).** Previously **0111, 0113 and 0114 — as of 2026-12-24, after `0110a` closed (all three independent of each other).** Previously **0110a, 0111, 0113 and 0114 — as of 2026-12-23, after `0110` closed (`0110a` and `0114` both edit `Invoices\Index`, its view and `lang/*/invoices.php`, so they run one after the other or with a shared-file plan, see `conflict_risk_with`; `0111` and `0113` are independent of them and of each other).** Previously **0111 and 0113 — earlier on 2026-12-23 (`0110` was claimed).** Previously **0110, 0111 and 0113 — as of 2026-12-18 (`0113` added the same day; its only dependency, `0109c`, is in `done/`).** Previously **0110 and 0111 — as of 2026-12-18 (`0109c` closed to `done/` the same day, with no dependent).** Previously **0109c, 0110 and 0111 — as of 2026-12-17 (`0109b` closed to `done/` the same day).** `0109b` was the only pending dependency of `0109c` and `0110`, so both are `ready` (`0110a` still waits on `0110`). Previously **0109b and 0111 — as of 2026-12-17 (`0109a` closed to `done/` the same day).** `0109a` was `0109b`'s only pending dependency, so `0109b` is `ready`; `0109c` and `0110` now wait only on `0109b`. Previously **0109a and 0111 — as of 2026-12-14 (`0108` closed to `done/` the same day).** Previously **0108 and 0111 — as of 2026-12-01 (`0107` closed to `done/` the same day).** Previously **0107 and 0111 — as of 2026-11-30.** `0107` closed, and it was `0108`'s only pending dependency, so `0108` is `ready` (alongside `0111`, which has no pending dependency). `0109a` waits on `0108`; the other UI tasks wait on their backend counterparts.
+- **0113 and 0114 — as of 2026-12-30, after `0112` and `0115` closed (independent of each other).** Previously **0112, 0113 and 0114 — as of 2026-12-26, after `0111` closed (all three independent of each other).** Previously **0113 and 0114 — earlier that day (`0111` was claimed).** Previously **0111, 0113 and 0114 — as of 2026-12-24, after `0110a` closed (all three independent of each other).** Previously **0110a, 0111, 0113 and 0114 — as of 2026-12-23, after `0110` closed (`0110a` and `0114` both edit `Invoices\Index`, its view and `lang/*/invoices.php`, so they run one after the other or with a shared-file plan, see `conflict_risk_with`; `0111` and `0113` are independent of them and of each other).** Previously **0111 and 0113 — earlier on 2026-12-23 (`0110` was claimed).** Previously **0110, 0111 and 0113 — as of 2026-12-18 (`0113` added the same day; its only dependency, `0109c`, is in `done/`).** Previously **0110 and 0111 — as of 2026-12-18 (`0109c` closed to `done/` the same day, with no dependent).** Previously **0109c, 0110 and 0111 — as of 2026-12-17 (`0109b` closed to `done/` the same day).** `0109b` was the only pending dependency of `0109c` and `0110`, so both are `ready` (`0110a` still waits on `0110`). Previously **0109b and 0111 — as of 2026-12-17 (`0109a` closed to `done/` the same day).** `0109a` was `0109b`'s only pending dependency, so `0109b` is `ready`; `0109c` and `0110` now wait only on `0109b`. Previously **0109a and 0111 — as of 2026-12-14 (`0108` closed to `done/` the same day).** Previously **0108 and 0111 — as of 2026-12-01 (`0107` closed to `done/` the same day).** Previously **0107 and 0111 — as of 2026-11-30.** `0107` closed, and it was `0108`'s only pending dependency, so `0108` is `ready` (alongside `0111`, which has no pending dependency). `0109a` waits on `0108`; the other UI tasks wait on their backend counterparts.
 - **0063 — Blog posts list + editor (UI) and 0064 — Scheduled post auto-publish (backend).** Each had `0061`
   as its only pending dependency, and `0061` is `done/` now, so both are `ready`.
 - **0066 — Admin UI locale preference & resolution (backend) and 0070 — Translatable content

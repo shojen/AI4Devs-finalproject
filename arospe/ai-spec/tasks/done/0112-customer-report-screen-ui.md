@@ -474,4 +474,4 @@ can share or reload the address with the same period; others never see the butto
     9182 passed, 7 skipped; Browser 389 tests, 386 passed, 3 skipped. Pint, Larastan and the build pass.
 - Owner answers to the open questions, 2026-12-30: Q-0112-1 (a), Q-0112-2 (a), Q-0111-3 (a), all as
   built; Q-0112-3 (b), one shared badge component, as the separate task
-  [0115](../0115-payment-status-badge-component-ui.md). No change to this story's code.
+  [0115](0115-payment-status-badge-component-ui.md). No change to this story's code.
