@@ -85,19 +85,7 @@
                 {{ $order->status->label() }}
             </flux:badge>
 
-            <flux:badge
-                :color="match ($order->payment_status->value) {
-                    'pending_payment' => 'amber',
-                    'partially_paid' => 'orange',
-                    'paid' => 'lime',
-                    'partially_refunded' => 'blue',
-                    'refunded' => 'zinc',
-                    default => 'zinc',
-                }"
-                data-test="order-payment-badge"
-            >
-                {{ __('orders.payment_statuses.'.$order->payment_status->value) }}
-            </flux:badge>
+            <x-payment-status-badge :status="$order->payment_status->value" data-test="order-payment-badge" />
 
             @if ($orderDebt !== '0.00')
                 <flux:text class="text-amber-700! dark:text-amber-400!" data-test="order-debt">{{ __('orders.debt') }}: <x-money :amount="$orderDebt" /></flux:text>

@@ -147,16 +147,7 @@ $owesMoney = bccomp($summary['owedNow'], '0', 2) > 0;
                                     <flux:table.cell>{{ $order['createdAt']->format('d/m/Y H:i') }}</flux:table.cell>
                                     <flux:table.cell><x-order-status-badge :status="$order['status']->value" /></flux:table.cell>
                                     <flux:table.cell>
-                                        <flux:badge
-                                            :color="match ($order['paymentStatus']->value) {
-                                                'pending_payment' => 'amber',
-                                                'partially_paid' => 'orange',
-                                                'paid' => 'lime',
-                                                'partially_refunded' => 'blue',
-                                                'refunded' => 'zinc',
-                                                default => 'zinc',
-                                            }"
-                                        >{{ __('orders.payment_statuses.'.$order['paymentStatus']->value) }}</flux:badge>
+                                        <x-payment-status-badge :status="$order['paymentStatus']->value" />
                                     </flux:table.cell>
                                     <flux:table.cell><x-money :amount="$order['total']" /></flux:table.cell>
                                     <flux:table.cell><x-money :amount="$order['billable']" /></flux:table.cell>

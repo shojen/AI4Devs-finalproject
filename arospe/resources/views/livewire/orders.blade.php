@@ -81,18 +81,7 @@
                             </flux:table.cell>
 
                             <flux:table.cell>
-                                <flux:badge
-                                    :color="match ($order['paymentStatus']) {
-                                        'pending_payment' => 'amber',
-                                        'partially_paid' => 'orange',
-                                        'paid' => 'lime',
-                                        'partially_refunded' => 'blue',
-                                        'refunded' => 'zinc',
-                                        default => 'zinc',
-                                    }"
-                                >
-                                    {{ $order['paymentStatusLabel'] }}
-                                </flux:badge>
+                                <x-payment-status-badge :status="$order['paymentStatus']" />
                             </flux:table.cell>
 
                             <flux:table.cell><x-money :amount="$order['total']" /></flux:table.cell>

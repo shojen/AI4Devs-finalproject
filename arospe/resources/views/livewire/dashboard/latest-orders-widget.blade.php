@@ -22,16 +22,7 @@
                 <div class="flex shrink-0 flex-col items-end gap-1">
                     <x-order-status-badge :status="$row['status']->value" data-test="dashboard-order-status-{{ $row['id'] }}" />
 
-                    <flux:badge
-                        data-test="dashboard-order-payment-{{ $row['id'] }}"
-                        :color="match ($row['paymentStatus']->value) {
-                            'pending_payment' => 'amber',
-                            'partially_paid' => 'orange',
-                            'paid' => 'lime',
-                            'partially_refunded' => 'blue',
-                            default => 'zinc',
-                        }"
-                    >{{ __('orders.payment_statuses.'.$row['paymentStatus']->value) }}</flux:badge>
+                    <x-payment-status-badge :status="$row['paymentStatus']->value" data-test="dashboard-order-payment-{{ $row['id'] }}" />
                 </div>
             </li>
         @endforeach
