@@ -377,12 +377,15 @@ it('remounts the chart for a new period or grouping, and not for a refused one',
 
 // T-19
 it('reads the orders table a fixed number of times, however many orders there are', function () {
-    $count = function (int $orders): int {
+    $count = function (int $orders): array {
         $customer = Customer::factory()->create();
         Report::insertOrders($customer, $orders, '1.00', '2026-11-14 12:00:00', 60);
         $statements = 0;
+        $total = 0;
         $recording = true;
-        DB::listen(function (QueryExecuted $query) use (&$statements, &$recording): void {
+        DB::listen(function (QueryExecuted $query) use (&$statements, &$total, &$recording): void {
+            $total += $recording ? 1 : 0;
+
             if ($recording && preg_match('/from `(orders|customers)`/', $query->sql) === 1) {
                 $statements++;
             }
@@ -390,11 +393,15 @@ it('reads the orders table a fixed number of times, however many orders there ar
         Ui::component($customer);
         $recording = false;
 
-        return $statements;
+        return [$statements, $total];
     };
 
     // Screen: the customer, then the summary's three. Chart: the customer, then the series' two.
-    expect($count(1))->toBe(7)->and($count(200))->toBe(7);
+    // The first call only warms the permission cache.
+    $count(1);
+    $one = $count(1);
+
+    expect($one[0])->toBe(7)->and($count(200))->toBe($one);
 });
 
 it('loads the chart lazily: the page carries its placeholder and no chart data', function () {

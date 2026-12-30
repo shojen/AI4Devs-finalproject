@@ -119,6 +119,10 @@ test('a preset redraws the chart, and the address keeps the period and grouping 
         reportExpectSeries($page, $this->customer, SalesGranularity::Day, $today->subDays(6), $today);
         $page->assertScript(REPORT_CREATIONS_JS, 2)->assertSeeIn('@report-kpi-spent', '360.50');
 
+        // Day is the default grouping, so the address leaves it out.
+        Chart::waitUntil($page, "new URLSearchParams(location.search).has('from')");
+        $page->assertScript("new URLSearchParams(location.search).has('g')", false);
+
         $page->script("document.querySelector('[data-test=\"report-granularity\"] [value=\"year\"]').click()");
         Chart::waitUntil($page, Chart::chartJs(REPORT_CANVAS).'.data.labels[0].length === 4');
         Chart::waitUntil($page, "new URLSearchParams(location.search).get('g') === 'year'");
@@ -207,6 +211,11 @@ test('the chart data opens with the keyboard and the tile definitions take focus
         ->keys('[data-test="report-chart-data"] > summary', 'Enter')
         ->assertScript("document.querySelector('[data-test=\"report-chart-data\"]').open", true)
         ->assertScript("document.querySelectorAll('[data-test^=\"report-chart-row-\"]').length", 30);
+
+    // Tab only once the focused button's tooltip is open and its next task has run. Flux registers the tooltip's
+    // focus handling in a setTimeout; a Tab inside that gap, which only a script can hit, gets the focus handed back.
+    $page->script("() => { document.querySelector('[data-test=\"report-definition-orders\"]').focus(); return true; }");
+    Chart::waitUntil($page, "document.querySelector('[data-test=\"report-definition-orders\"]').parentElement.querySelector('[popover]').matches(':popover-open') && await new Promise((resolve) => setTimeout(() => resolve(true), 50))");
 
     $page->keys('@report-definition-orders', 'Tab')
         ->assertScript("document.activeElement.dataset.test === 'report-definition-spent'", true)
