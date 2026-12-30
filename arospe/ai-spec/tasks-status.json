@@ -7,9 +7,9 @@
       "slug": "0112-customer-report-screen-ui",
       "title": "Customer report screen with chart (frontend)",
       "depends_on": [],
-      "status": "ready",
-      "claimed_by": null,
-      "claimed_at": null,
+      "status": "claimed",
+      "claimed_by": "worktree-0112-customer-report-screen-ui",
+      "claimed_at": "2026-12-30T00:00:00Z",
       "touches": [
         "app/Livewire/Customers/Report.php",
         "resources/views/livewire/customers/report.blade.php",
