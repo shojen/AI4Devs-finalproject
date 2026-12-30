@@ -60,12 +60,15 @@ class Report extends Component
     protected ?array $memo = null;
 
     /**
-     * Values Livewire assigned although `updating()` refused them, with the value to put back: Livewire
-     * swallows a ValidationException thrown from that hook and still assigns the property.
+     * The state before this request's writes, and whether one was refused. Livewire swallows a
+     * ValidationException thrown from `updating()` and still assigns the property, so `updated()` puts
+     * the WHOLE state back: restoring only the refused property could leave a single date behind.
      *
-     * @var array<string, string>
+     * @var array{from: string, to: string, granularity: string}|null
      */
-    protected array $refusedUpdates = [];
+    protected ?array $stateBeforeUpdates = null;
+
+    protected bool $hasRefusedUpdate = false;
 
     public function mount(Customer $customer): void
     {
@@ -96,25 +99,29 @@ class Report extends Component
             return;
         }
 
-        $this->resetErrorBag();
+        if (! $this->hasRefusedUpdate) {
+            $this->resetErrorBag();
+        }
 
+        $this->stateBeforeUpdates ??= $this->currentState();
         $state = [...$this->currentState(), $property => $value];
 
         try {
             $this->summaryFor($state['from'], $state['to'], $state['granularity']);
         } catch (ValidationException $exception) {
-            $this->refusedUpdates[$property] ??= $this->currentState()[$property];
+            $this->hasRefusedUpdate = true;
 
             throw $exception;
         }
     }
 
-    public function updated(string $name): void
+    /**
+     * Livewire runs this after every write of the request has been assigned.
+     */
+    public function updated(): void
     {
-        if (array_key_exists($name, $this->refusedUpdates)) {
-            $this->{$name} = $this->refusedUpdates[$name];
-
-            unset($this->refusedUpdates[$name]);
+        if ($this->hasRefusedUpdate && $this->stateBeforeUpdates !== null) {
+            $this->fill($this->stateBeforeUpdates);
         }
     }
 
