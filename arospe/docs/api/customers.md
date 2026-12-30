@@ -139,6 +139,16 @@ Story 0112. `GET /customers/{customer}/report`, `can:customers.view`, declared `
 
 **Figures.** Printed as the summary returns them, with no arithmetic in the component or the view: `<x-money>` in tiles and tables, the same strings prefixed with `€` inside a translated sentence. `report-no-orders` replaces the report only when the customer has no order at all, cancelled ones included (`orders()->exists()`, asked only when `orderCount` is 0). An empty period shows zeros, a dash for the average and what is still owed.
 
-**Chart.** [`Customers\ReportChart`](../../app/Livewire/Customers/ReportChart.php) is a `#[Lazy]`, routeless child whose key contains the grouping and both dates: an accepted change mounts a new one, a refused change does not. Known limit: applying the same period again after a new order refreshes the tiles and the table, not the chart, until the page is reloaded. All its properties are `#[Locked]`. Its `render()` checks `viewReport` without logging and renders an empty card, with no query, when it fails. The script is [`customer-report-chart.js`](../../resources/js/customer-report-chart.js); its test contract is `data-chart-ready`, `canvas.chartInstance` and `window.__customerReportChartCreations`. The same figures are a table under "Show chart data". Bucket labels come from [`FormatsSalesBucketLabels`](../../app/Concerns/FormatsSalesBucketLabels.php), shared with the dashboard.
+**Chart.** [`Customers\ReportChart`](../../app/Livewire/Customers/ReportChart.php) is a `#[Lazy]`, routeless child whose key contains the grouping, both dates and the report revision (below): an accepted change or a changed order mounts a new one, a refused change does not. The data table stays open across a redraw. All its properties are `#[Locked]`. Its `render()` checks `viewReport` without logging and renders an empty card, with no query, when it fails. The script is [`customer-report-chart.js`](../../resources/js/customer-report-chart.js); its test contract is `data-chart-ready`, `canvas.chartInstance` and `window.__customerReportChartCreations`. The same figures are a table under "Show chart data". Bucket labels come from [`FormatsSalesBucketLabels`](../../app/Concerns/FormatsSalesBucketLabels.php), shared with the dashboard.
 
-_Last updated: 2026-12-30 — Story 0112: the `customers.report` screen, its period state and its chart child._
+**Live refresh.** An open report follows the database without a reload:
+
+1. The `Order` model raises [`OrderSaved`](../../app/Events/OrderSaved.php) on every `save()`, after the outermost transaction commits; a rollback raises nothing. New orders, payments, refunds and cancellations all save the order.
+2. [`MarkCustomerReportChanged`](../../app/Listeners/MarkCustomerReportChanged.php) gives that customer a new [`CustomerReportRevision`](../../app/Actions/Customers/CustomerReportRevision.php), one entry in the default cache store. A failing cache is reported and never breaks the order.
+3. The page polls `refreshIfChanged()` every 5 seconds. It reads that entry and renders only when it differs from the revision its figures belong to. It logs no refusal, because the actor did nothing.
+
+- A query-builder write (`Order::query()->update()`) raises no event: write orders through the model.
+- The web, queue and scheduler processes must share the cache store, as `database` (the default) and `redis` do.
+- It is a poll, not a push: the project has no websocket server.
+
+_Last updated: 2026-12-30 — Story 0112: the `customers.report` screen, its period state, its chart child and its live refresh._

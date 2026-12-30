@@ -76,7 +76,8 @@ app/
                        auto-discovered (EnsureSitePasswordIsProvided, prepended to the web group; and,
                        since story 0066, SetUiLocale, appended — see architecture/overview.md's Request
                        lifecycle section and architecture/authentication.md for what it resolves)
-  Events/              Domain events dispatched by actions (OrderFullyRefunded — story 0052, the
+  Events/              Domain events (OrderSaved — story 0112, raised by the Order model itself after
+                       commit), most dispatched by actions (OrderFullyRefunded — story 0052, the
                        app's first: carries only `string $orderId`, never a hydrated Order, not
                        queued, dispatched by RecordRefund AFTER its transaction commits; and, in a `Blog/`
                        sub-namespace, App\Events\Blog\ScheduledBlogPostPublished — story 0064, dispatched
@@ -84,7 +85,7 @@ app/
                        carries the BlogPost model, not queued; story 0065 adds its listener,
                        SendBlogPostPublishedNotification). A stock Laravel location (`make:event`), no
                        approval needed
-  Listeners/           Event listeners (ActivateVerifiedUser; RejectNonActiveUserLogin — see
+  Listeners/           Event listeners (MarkCustomerReportChanged — story 0112; ActivateVerifiedUser; RejectNonActiveUserLogin — see
                        architecture/authentication/sign-in-block-and-email-change.md, no constructor;
                        CancelFullyRefundedOrder — story 0052, a thin synchronous adapter to
                        Actions/Orders/AutoCancelFullyRefundedOrder; SendBlogPostPublishedNotification —
