@@ -1,9 +1,9 @@
 # [0112] Customer report screen with chart (frontend)
 
-> **Status: New (Phase 1 complete 2026-11-15).** Epic 3 — Customers and orders (ad-hoc; requested
-> by the owner on 2026-11-14, not yet in docs/PRD), delivered with Epic 6 — Invoicing. Blocked on
-> [0111](done/0111-customer-report-read-side-backend.md) (both read actions, `viewReport`), and through
-> it on [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md) (collected amount,
+> **Status: In progress (Phase 3, 2026-12-30).** Epic 3 — Customers and orders (ad-hoc; requested
+> by the owner on 2026-11-14, not yet in docs/PRD), delivered with Epic 6 — Invoicing. Built on
+> [0111](../done/0111-customer-report-read-side-backend.md) (both read actions, `viewReport`), and through
+> it on [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) (collected amount,
 > debt, the "Partially paid" status). No dependents.
 
 ## Description
@@ -90,8 +90,9 @@ frontend | includes database-expert: no
   :to="$to" :granularity="$granularity" lazy :key="'chart-'.$granularity.$from.$to" />`; a change of
   range or granularity re-keys (remounts) it, so its props are `#[Locked]` and never
   client-writable.
-- `mount()` stores props and, if `Gate::allows('viewReport', ...)` fails (forged snapshot), renders
-  an empty card with no query and no refusal log; `render()` calls the series action and builds a
+- `mount()` stores props; `render()` asks `Gate::allows('viewReport', ...)` first (a replayed
+  snapshot skips `mount()`) and, if it fails, renders an empty card with no query and no refusal
+  log; otherwise it calls the series action and builds a
   flat payload (`locale`, `granularity`, `labels[]` pre-formatted per locale, `spent[]`,
   `collected[]`, `debt[]` as floats for plotting only) into the hidden config element (escaped JSON).
 - `placeholder()`: markup only (skeleton, `role="status"`, sr text "Loading chart").
@@ -144,7 +145,7 @@ xl:grid-cols-4`, chart full width `relative h-72`, the orders table scrolls insi
 `kpi.debt_in_range` (`:amount`), `kpi.definitions.*` (one per tile; owes-now says it ignores the
 period), `chart.title`, `chart.loading`, `chart.empty`, `chart.data_toggle`, `chart.table_caption`,
 `chart.series.spent|collected|debt`, `table.order|date|status|payment|total|billable|debt`,
-`table.empty`, `table.truncated` (`:count`), `no_orders`, `summary_sentence` (aria-live text), and
+`table.empty`, `table.truncated` (`:shown`, `:total`), `no_orders`, `summary_sentence` (aria-live text), and
 `errors.range_both_bounds` (added by 0111, reused here). Range errors otherwise reuse
 `dashboard.errors.*`. Existing groups gain nothing else.
 
@@ -188,6 +189,16 @@ period), `chart.title`, `chart.loading`, `chart.empty`, `chart.data_toggle`, `ch
   200. Not paginated.
 - **FD-11 Loading.** Chart skeleton on (re)mount; `wire:loading` text, `opacity-60` and `aria-busy`
   on the tile grid and table while `applyPreset`, `applyRange` or `granularity` run.
+- **FD-13 Phase 2 clarifications (2026-12-30).** A granularity change keeps an active range; a
+  combination over the bucket cap is refused and the previous state stays. "No orders yet" is
+  decided by `$customer->orders()->exists()` (cancelled orders count), asked only when `orderCount`
+  is 0, outside T-19's action budget. The empty chart box follows `orderCount === 0`, passed to the
+  child as a locked prop, never all-zero values (a fully refunded order is still an order). The
+  active preset compares the resolved range and granularity, first match in the dashboard's order.
+  A single bound in the URL resets both on mount; a single-bound property write is refused before
+  any action call. Malformed values reuse `dashboard.sales.date_invalid` / `granularity_invalid`.
+  Drafts follow `from` / `to` on mount and after a preset. An unknown customer id is 404 for
+  everyone (binding runs before `mount()`); 403 before 404 applies to deleted customers.
 - **FD-12 Partial buckets accepted (QA G-3).** Month or Year granularity on the default 30-day range
   shows partial buckets; the subtitle states the dates and the Month/Year presets send explicit
   ranges.
@@ -291,6 +302,9 @@ Feature: Customer report
   `resources/js/app.js`; `resources/css/app.css` tokens.
 - `app/Concerns/FormatsSalesBucketLabels.php`; `app/Livewire/Dashboard/SalesOverview.php` uses it.
 - `lang/{en,es}/customers.php` — `report` group.
+- Existing pins that must follow: `tests/Feature/Customers/Report/QueryBudgetAndArchitectureTest.php`
+  (only the two new components may use the report actions), `tests/Feature/Customers/ShowRenderingTest.php`
+  (`canViewReport`), `tests/Feature/Layout/TopbarTest.php` (covered route list).
 - Tests below; `tests/Support/Customers/CustomerReportUi.php` (hook map).
 
 ## Tests to perform
@@ -305,7 +319,7 @@ Component level (`tests/Feature/Customers/Report/`)
   against hand-computed literals.
 - [ ] T-2 No float in markup (no `\d+\.\d{3,}` or exponent in tiles and table); three orders of
   33.33 show `99.99`.
-- [ ] T-3 No range: subtitle is today - 29 .. today; day-30 and day-31 orders included/excluded;
+- [ ] T-3 No range: subtitle is today - 29 .. today; an order on today - 29 included and one on today - 30 excluded;
   the midnight Madrid-vs-UTC boundary.
 - [ ] T-4 Presets dataset: `from`/`to`/`g` set as defined, `aria-pressed` on the active one,
   unknown preset ignored, last 30 days clears both bounds.
@@ -325,7 +339,7 @@ Component level (`tests/Feature/Customers/Report/`)
 - [ ] T-12 Empty period: tiles 0 / 0.00, average dash with hint, table empty, chart empty box, owes
   now shown with its explanation.
 - [ ] T-13 Customer with no orders: "no orders yet" with a link back, no error.
-- [ ] T-14 205 orders: 200 rows, truncation note with 205, tiles over all 205.
+- [ ] T-14 205 orders: 200 rows, truncation note with 200 and 205, tiles over all 205.
 - [ ] T-15 Chart payload: one label per zero-filled bucket; arrays equal the series action; sums
   equal the summary's totals; a `<script>` customer name never appears unescaped in the config.
 - [ ] T-16 Canvas `aria-hidden`; `<details>` table with caption, `scope` headers, one row per
@@ -349,7 +363,7 @@ Browser level (`tests/Browser/Customers/CustomerReportTest.php`)
 - [ ] B-2 Chart ready: `data-chart-ready` true, `chartInstance` labels equal the expected buckets,
   three datasets with the seeded values (compared as floats of the same decimals), creations = 1.
 - [ ] B-3 A preset: after a polled wait the chart data equals the new range, creations +1; the URL
-  carries `from`, `to`, `g`; reload restores tiles and chart.
+  carries `from`, `to` and `g` (`g` is absent for Day); reload restores tiles and chart.
 - [ ] B-4 Only a start date and Apply: the error visible, chart and tiles unchanged, creations
   unchanged; both dates: the chart updates.
 - [ ] B-5 Empty period: canvas wrapper hidden, empty box visible, owes-now tile visible.
@@ -386,8 +400,8 @@ can share or reload the address with the same period; others never see the butto
 - [ ] `npm run build` passes; Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream: [0111](done/0111-customer-report-read-side-backend.md);
-  [0106](done/0106-invoice-collection-order-debt-partially-paid-backend.md) for the `partially_paid`
+- Upstream: [0111](../done/0111-customer-report-read-side-backend.md);
+  [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) for the `partially_paid`
   case. No new dependency (Chart.js installed).
 - Tampering: `customerId` and the child props are locked; the three URL properties are validated
   through the actions on every update; spend and debt appear only after both permissions.
@@ -419,4 +433,8 @@ can share or reload the address with the same period; others never see the butto
 
 ## Phase records
 - Phase 1 (Three Amigos) complete on 2026-11-15 — participants: product-owner (facilitator),
-  frontend-expert, frontend-qa. Phase 2 (INVEST) pending.
+  frontend-expert, frontend-qa.
+- Phase 2 (INVEST), 2026-12-30, code-reviewer: **rejected** once, text fixes only (B1 existing test
+  pins, B2 source of "no orders yet", B3 truncation counts, B4 granularity with an active range, B5
+  child gate in `render()`; notes N1-N12). All applied in this file (FD-13, the pins, the lang key,
+  T-3, T-14, B-3) exactly as the reviewer recommended; nothing else prevented Phase 3.
