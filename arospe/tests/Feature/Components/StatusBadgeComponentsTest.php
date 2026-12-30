@@ -1,8 +1,7 @@
 <?php
 
-// Story 0083, D-5 -- the two shared status-badge components extracted from the inline `match` blocks of
-// orders.blade.php and blog-posts.blade.php. RED until resources/views/components/order-status-badge.blade.php
-// and blog-status-badge.blade.php exist. Colours and labels are compared against what the lists render today
+// Story 0083, D-5 -- the shared order and blog status badges, extracted from the inline `match` blocks of
+// orders.blade.php and blog-posts.blade.php; story 0115 adds the payment-status badge. Colours and labels are compared against what the lists render today
 // (tests/Feature/Orders/OrdersListStatusBadgeTest.php, tests/Feature/Blog/BlogPostsIndexRenderingTest.php),
 // so the extraction cannot drift from them.
 //
@@ -13,6 +12,7 @@
 
 use App\Enums\BlogPostStatus;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Blade;
 
@@ -107,6 +107,55 @@ test('an unknown order status string does not throw and renders a zinc badge sho
         ->and($badge['label'])->toContain('on_hold')
         ->and($html)->not->toContain('<script>alert(1)</script>')
         ->and($badge['open'])->toContain('data-test="unknown-status"');
+});
+
+// =====================================================================
+// <x-payment-status-badge> (story 0115) -- takes the payment status STRING value
+// =====================================================================
+
+// T-4
+test('the payment status badge renders its colour and label for each status value, in both languages', function (PaymentStatus $status, string $colour, string $en, string $es) {
+    $render = fn (string $locale): ?array => statusBadgeComponentsBadge(statusBadgeComponentsRender(
+        '<x-payment-status-badge :status="$status" />',
+        ['status' => $status->value],
+        $locale,
+    ));
+
+    expect($render('en'))->toMatchArray(['colour' => $colour, 'label' => $en])
+        ->and($render('es'))->toMatchArray(['colour' => $colour, 'label' => $es]);
+})->with([
+    'pending payment is amber' => [PaymentStatus::PendingPayment, 'amber', 'Pending payment', 'Pendiente de pago'],
+    'partially paid is orange' => [PaymentStatus::PartiallyPaid, 'orange', 'Partially paid', 'Parcialmente pagado'],
+    'paid is lime' => [PaymentStatus::Paid, 'lime', 'Paid', 'Pagado'],
+    'partially refunded is blue' => [PaymentStatus::PartiallyRefunded, 'blue', 'Partially refunded', 'Parcialmente reembolsado'],
+    'refunded is zinc' => [PaymentStatus::Refunded, 'zinc', 'Refunded', 'Reembolsado'],
+]);
+
+// T-5
+test('the payment status badge forwards its attributes onto the badge element', function () {
+    $badge = statusBadgeComponentsBadge(statusBadgeComponentsRender(
+        '<x-payment-status-badge :status="$status" data-test="order-payment-badge" class="ms-2" />',
+        ['status' => 'partially_paid'],
+    ));
+
+    expect($badge['open'])->toContain('data-test="order-payment-badge"')
+        ->and($badge['open'])->toContain('ms-2')
+        ->and($badge['colour'])->toBe('orange');
+});
+
+// T-6 -- the label EQUALS the raw value: a contains-check would accept a printed lang key.
+test('an unknown payment status does not throw and renders a zinc badge showing the escaped raw value', function () {
+    $raw = 'on_hold<script>alert(1)</script>';
+    $html = statusBadgeComponentsRender(
+        '<x-payment-status-badge :status="$status" data-test="unknown-payment" />',
+        ['status' => $raw],
+    );
+
+    expect($html)->toContain(e($raw))
+        ->not->toContain('<script>')
+        ->not->toContain('payment_statuses')
+        ->and(statusBadgeComponentsBadge($html))->toMatchArray(['colour' => 'zinc', 'label' => $raw])
+        ->and(statusBadgeComponentsBadge($html)['open'])->toContain('data-test="unknown-payment"');
 });
 
 // =====================================================================
