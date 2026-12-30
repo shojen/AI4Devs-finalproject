@@ -174,7 +174,7 @@ test('every authenticated app screen is covered by the dataset or an explicit ex
     // Story 0103 -- invoice-settings.preview streams a PDF file, like invoices.download.
     $covered = array_merge(
         collect(topbarScreens())->pluck(0)->all(),
-        ['customers.show', 'orders.show', 'products.edit', 'blog-posts.edit', 'invoices.download', 'invoice-settings.preview'],
+        ['customers.show', 'customers.report', 'orders.show', 'products.edit', 'blog-posts.edit', 'invoices.download', 'invoice-settings.preview'],
     );
 
     $uncovered = collect(Route::getRoutes()->getRoutes())

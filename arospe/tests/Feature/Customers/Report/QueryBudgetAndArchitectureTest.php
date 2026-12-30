@@ -164,7 +164,7 @@ it('binds the customer by model, as the first parameter of each action', functio
         ->and((string) $parameter->getType())->toBe(Customer::class);
 })->with([GetCustomerReportSummary::class, GetCustomerReportSeries::class]);
 
-it('is referenced by no route, controller, Livewire component or view in this story', function () {
+it('is used, outside the actions, only by the two components of the report screen (story 0112)', function () {
     $needles = ['GetCustomerReportSummary', 'GetCustomerReportSeries', 'CustomerReportQuery'];
     $hits = [];
 
@@ -186,5 +186,10 @@ it('is referenced by no route, controller, Livewire component or view in this st
         }
     }
 
-    expect($hits)->toBe([]);
+    sort($hits);
+
+    expect($hits)->toBe([
+        'app/Livewire/Customers/Report.php -> GetCustomerReportSummary',
+        'app/Livewire/Customers/ReportChart.php -> GetCustomerReportSeries',
+    ]);
 });
