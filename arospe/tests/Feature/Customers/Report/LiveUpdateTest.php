@@ -7,11 +7,13 @@ use App\Actions\Customers\CustomerReportRevision;
 use App\Enums\OrderStatus;
 use App\Events\OrderSaved;
 use App\Models\Customer;
+use App\Models\Order;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\Support\Customers\CustomerReport as Report;
 use Tests\Support\Customers\CustomerReportUi as Ui;
@@ -144,7 +146,55 @@ it('shows and logs nothing new once the permission is taken away', function () {
     $this->actingAs($this->actor->fresh());
     Report::order($this->customer, '2026-11-14 12:00:00');
 
+    Log::spy();
+
     $component->call('refreshIfChanged')->assertOk();
 
     expect($component->effects)->not->toHaveKey('html');
+    Log::shouldNotHaveReceived('warning');
+});
+
+it('sends half-typed dates along with a poll without refusing or logging, once the permission is gone', function () {
+    Report::order($this->customer, '2026-11-14 12:00:00');
+    $component = Ui::component($this->customer);
+    $this->actor->revokePermissionTo('orders.view');
+    $this->actingAs($this->actor->fresh());
+    Log::spy();
+
+    $component->update(calls: [['method' => 'refreshIfChanged', 'params' => [], 'path' => '']], updates: ['draftFrom' => '2026-11-01'])->assertOk();
+
+    Log::shouldNotHaveReceived('warning');
+});
+
+it('still draws a change of grouping that travels with a poll', function () {
+    Report::order($this->customer, '2026-11-14 12:00:00');
+    $component = Ui::component($this->customer);
+
+    $component->update(calls: [['method' => 'refreshIfChanged', 'params' => [], 'path' => '']], updates: ['granularity' => 'month']);
+
+    expect($component->effects)->toHaveKey('html')
+        ->and(reportChartKey($component->html()))->toStartWith('chart-month');
+});
+
+it('draws a preset that shares its request with a poll, in either order', function (array $methods) {
+    Report::order($this->customer, '2026-11-14 12:00:00');
+    $component = Ui::component($this->customer);
+
+    $component->update(calls: array_map(fn (string $method): array => ['method' => $method, 'params' => $method === 'applyPreset' ? ['this_year'] : [], 'path' => ''], $methods));
+
+    expect($component->effects)->toHaveKey('html')
+        ->and(reportChartKey($component->html()))->toStartWith('chart-month2026-01-01');
+})->with([
+    'poll first' => [['refreshIfChanged', 'applyPreset']],
+    'poll last' => [['applyPreset', 'refreshIfChanged']],
+]);
+
+it('finds the customer of an order loaded without that column', function () {
+    $order = Report::order($this->customer, '2026-11-14 12:00:00');
+    $before = $this->revision->current($this->customer->id);
+
+    Order::query()->select(['id', 'status'])->findOrFail($order->id)->forceFill(['status' => OrderStatus::Processing])->save();
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Processing)
+        ->and($this->revision->current($this->customer->id))->not->toBe($before);
 });

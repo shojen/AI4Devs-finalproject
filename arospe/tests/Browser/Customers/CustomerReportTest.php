@@ -258,7 +258,7 @@ test('an order saved while the report is open appears on its own, without a relo
     $page = visit(route('customers.report', $this->customer))->assertNoJavaScriptErrors();
     reportWaitForChart($page);
     $page->assertSeeIn('@report-kpi-spent', '390.50');
-    $page->script('() => { window.__notReloaded = true; return true; }');
+    $page->script('() => { window.__notReloaded = true; document.querySelector("[data-test=report-chart-data]").open = true; return true; }');
 
     Report::order($this->customer, Chart::today()->setTime(0, 1)->format('Y-m-d H:i:s'), '39.50');
 
@@ -271,6 +271,8 @@ test('an order saved while the report is open appears on its own, without a relo
     expect($appeared)->toBeTrue();
     Chart::waitUntil($page, Chart::chartJs(REPORT_CANVAS).'.data.datasets[0].data.at(-1) === 39.5');
     $page->assertScript('window.__notReloaded', true)
+        // The data table the user had open is still open, with the new figures.
+        ->assertScript('document.querySelector("[data-test=report-chart-data]").open', true)
         ->assertScript(REPORT_CREATIONS_JS, 2)
         ->assertScript(reportIsPaintedJs(), true)
         ->assertNoJavaScriptErrors();
