@@ -43,9 +43,9 @@
       "slug": "0115-payment-status-badge-component-ui",
       "title": "Shared payment-status badge component (frontend)",
       "depends_on": [],
-      "status": "ready",
-      "claimed_by": null,
-      "claimed_at": null,
+      "status": "claimed",
+      "claimed_by": "worktree-0115-payment-status-badge-component-ui",
+      "claimed_at": "2026-12-30T19:10:00Z",
       "touches": [
         "resources/views/components/payment-status-badge.blade.php",
         "resources/views/livewire/orders.blade.php",
