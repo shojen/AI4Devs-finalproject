@@ -16,10 +16,16 @@
 ?>
 <div class="w-full">
     <x-slot:heading>{{ $this->customer->name }}</x-slot:heading>
-    <div>
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <flux:button variant="ghost" size="sm" icon="arrow-left" :href="route('customers.index')" wire:navigate>
             {{ __('customers.detail.back_to_list') }}
         </flux:button>
+
+        @if ($this->canViewReport)
+            <flux:button size="sm" icon="chart-bar" :href="route('customers.report', $this->customer)" wire:navigate data-test="customer-report-link">
+                {{ __('customers.report.button') }}
+            </flux:button>
+        @endif
     </div>
 
     <div class="mt-4" data-test="customer-detail-header">

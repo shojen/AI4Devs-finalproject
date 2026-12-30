@@ -7,6 +7,7 @@ use App\Actions\Dashboard\GetOrdersSeries;
 use App\Actions\Dashboard\GetSalesSeries;
 use App\Actions\Orders\ToNumericString;
 use App\Concerns\ChecksAbilitiesSafely;
+use App\Concerns\FormatsSalesBucketLabels;
 use App\Enums\OrderStatus;
 use App\Enums\SalesGranularity;
 use App\Models\Order;
@@ -41,6 +42,7 @@ use Livewire\Component;
 class SalesOverview extends Component
 {
     use ChecksAbilitiesSafely;
+    use FormatsSalesBucketLabels;
 
     private const int MAX_STATUSES = 5;
 
@@ -266,7 +268,7 @@ class SalesOverview extends Component
         $orderRows = [];
 
         foreach ($money['points'] as $index => $point) {
-            $label = $this->label($point['label'], $granularity);
+            $label = $this->bucketLabel($point['label'], $granularity);
 
             $moneyRows[] = ['bucket' => $point['bucket'], 'label' => $label, 'sales' => $point['sales'], 'income' => $point['income']];
             $orderRows[] = ['bucket' => $point['bucket'], 'label' => $label, 'total' => $orders['points'][$index]['total'], 'byStatus' => $orders['points'][$index]['byStatus']];
@@ -632,22 +634,6 @@ class SalesOverview extends Component
     }
 
     /**
-     * The x label of a bucket, formatted for the active locale (Day `D MMM`, Month `MMM YYYY`,
-     * Year `YYYY`), so the charts and the tables show the same plain text.
-     */
-    protected function label(CarbonImmutable $bucketStart, SalesGranularity $granularity): string
-    {
-        $label = $bucketStart->settings(['locale' => app()->getLocale()])->isoFormat(match ($granularity) {
-            SalesGranularity::Day => 'D MMM',
-            SalesGranularity::Month => 'MMM YYYY',
-            SalesGranularity::Year => 'YYYY',
-        });
-
-        // CLDR abbreviates Spanish months with a full stop ("may.", "jul."); the labels read "1 may".
-        return str_replace('.', '', $label);
-    }
-
-    /**
      * Income / sales x 100, rounded half up to at most two decimals with trailing zeros trimmed, from
      * decimal strings (no float), with the active locale's decimal separator.
      *
@@ -684,7 +670,7 @@ class SalesOverview extends Component
         $income = [];
 
         foreach ($money['points'] as $point) {
-            $labels[] = $this->label($point['label'], $granularity);
+            $labels[] = $this->bucketLabel($point['label'], $granularity);
             $sales[] = (float) $point['sales'];
             $income[] = (float) $point['income'];
         }
