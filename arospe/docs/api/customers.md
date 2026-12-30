@@ -1,6 +1,6 @@
 # Customers Routes
 
-Part of [Routes](routes.md) — see [routes.md](routes.md#why-this-file-exists) for the full app-owned route table and the shared module-gate pattern. This file covers the Customers area's two permission-gated routes.
+Part of [Routes](routes.md) — see [routes.md](routes.md#why-this-file-exists) for the full app-owned route table and the shared module-gate pattern. This file covers the Customers area's three permission-gated routes.
 
 ## Table of Contents
 
@@ -9,6 +9,7 @@ Part of [Routes](routes.md) — see [routes.md](routes.md#why-this-file-exists) 
 - [`customers.show` — the tenth permission-gated route, and the first with a second, section-level ability](#customersshow--the-tenth-permission-gated-route-and-the-first-with-a-second-section-level-ability)
 - [`Customers\Index` / `Customers\Show` — the tax ID field, the detail line and the error re-key](#customersindex--customersshow--the-tax-id-field-the-detail-line-and-the-error-re-key)
 - [Customer report read actions](#customer-report-read-actions)
+- [`customers.report` — the customer report screen](#customersreport--the-customer-report-screen)
 
 ### `customers.index` — the ninth permission-gated route
 
@@ -104,7 +105,7 @@ try {
 
 ### Customer report read actions
 
-Story 0111, read side only: there is no screen and no route yet (story 0112 adds them). Both actions live in `app/Actions/Customers/` and return plain data (money as two-decimal strings, counts as integers, `CarbonImmutable` dates, backed enums), never models.
+Story 0111, read side; the only callers are the two components of the [report screen](#customersreport--the-customer-report-screen) (story 0112, pinned by a test). Both actions live in `app/Actions/Customers/` and return plain data (money as two-decimal strings, counts as integers, `CarbonImmutable` dates, backed enums), never models.
 
 | Action | Signature | Returns |
 | --- | --- | --- |
@@ -119,4 +120,25 @@ Story 0111, read side only: there is no screen and no route yet (story 0112 adds
 
 **Limits and budget.** The list holds the 200 newest counted orders (`created_at desc, id desc`) with `ordersTruncated`; `orderCount` and the totals always cover every counted order. Summary = customer re-read + one conditional aggregate + one list query; series = customer re-read + one `GROUP BY`; no new index.
 
-_Last updated: 2026-12-26 — Story 0111: customer report read actions (summary and series)._
+### `customers.report` — the customer report screen
+
+Story 0112. `GET /customers/{customer}/report`, `can:customers.view`, declared `->withTrashed()` after `customers.show`. Opened from the list row (`report-customer-{id}`) and the detail header (`customer-report-link`); both are absent, not disabled, without `viewReport`.
+
+**Authorization before existence.** [`Customers\Report`](../../app/Livewire/Customers/Report.php) authorizes `viewReport` (logged) in `mount()`, `updating()`, `applyPreset()`, `applyRange()` and `render()`, and only then answers 404 for a soft-deleted customer. Without `withTrashed()` the route binding would answer 404 first and tell a `customers.view`-only user that the customer was deleted. An id that never existed is 404 for everyone.
+
+**Period state.** URL keys `from`, `to` and `g` (`day` is omitted). Both dates or neither; neither means the last 30 days.
+
+| Entry | Behaviour |
+| --- | --- |
+| `applyPreset()` | `last_7_days`, `last_30_days` (clears both dates), `this_month`: Day; `this_year`: Month. Unknown: ignored |
+| `applyRange()` | applies the drafts `draftFrom` / `draftTo` together; one date alone is refused with `customers.report.errors.range_both_bounds`; none is the default |
+| `granularity` | keeps the period; a period over the new bucket cap is refused |
+| broken link | an unknown `g` becomes `day`; a refused, malformed or single-date period becomes the default, without an error |
+| refused change | translated error on `range` (or `granularity`), previous period, figures and chart kept |
+| nested path or non-text value | 422 |
+
+**Figures.** Printed as the summary returns them, with no arithmetic in the component or the view: `<x-money>` in tiles and tables, the same strings prefixed with `€` inside a translated sentence. `report-no-orders` replaces the report only when the customer has no order at all, cancelled ones included (`orders()->exists()`, asked only when `orderCount` is 0). An empty period shows zeros, a dash for the average and what is still owed.
+
+**Chart.** [`Customers\ReportChart`](../../app/Livewire/Customers/ReportChart.php) is a `#[Lazy]`, routeless child whose key contains the grouping and both dates: an accepted change mounts a new one, a refused change does not. Known limit: applying the same period again after a new order refreshes the tiles and the table, not the chart, until the page is reloaded. All its properties are `#[Locked]`. Its `render()` checks `viewReport` without logging and renders an empty card, with no query, when it fails. The script is [`customer-report-chart.js`](../../resources/js/customer-report-chart.js); its test contract is `data-chart-ready`, `canvas.chartInstance` and `window.__customerReportChartCreations`. The same figures are a table under "Show chart data". Bucket labels come from [`FormatsSalesBucketLabels`](../../app/Concerns/FormatsSalesBucketLabels.php), shared with the dashboard.
+
+_Last updated: 2026-12-30 — Story 0112: the `customers.report` screen, its period state and its chart child._
