@@ -10,12 +10,13 @@ use Carbon\CarbonPeriod;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Story 0082 (D-6) -- the collaborator shared by GetSalesSeries and GetOrdersSeries: range
- * normalization, cap validation, status-set resolution and the zero-filled bucket list, so both
- * charts always show identical buckets.
+ * Story 0082 (D-6) -- the collaborator shared by GetSalesSeries, GetOrdersSeries and (story 0111)
+ * GetCustomerReportSummary and GetCustomerReportSeries: range normalization, cap validation,
+ * status-set resolution and the zero-filled bucket list, so charts that share a range always show
+ * identical buckets.
  *
- * Authorizes nothing, deliberately: it is not an action. Only the two series actions call it, and
- * both authorize (`orders.view`) before they do, so it is container-resolved and constructor-injected
+ * Authorizes nothing, deliberately: it is not an action. Only those four actions call it, and
+ * each authorizes before it does, so it is container-resolved and constructor-injected
  * into them like App\Actions\Orders\CalculateTaxAmount (docs/conventions/code-style.md). A test pins
  * that no other class references it.
  *

@@ -8,6 +8,7 @@ Part of [Routes](routes.md) — see [routes.md](routes.md#why-this-file-exists) 
 - [`CreateCustomer` / `UpdateCustomer` — the `tax_id` input](#createcustomer--updatecustomer--the-tax_id-input)
 - [`customers.show` — the tenth permission-gated route, and the first with a second, section-level ability](#customersshow--the-tenth-permission-gated-route-and-the-first-with-a-second-section-level-ability)
 - [`Customers\Index` / `Customers\Show` — the tax ID field, the detail line and the error re-key](#customersindex--customersshow--the-tax-id-field-the-detail-line-and-the-error-re-key)
+- [Customer report read actions](#customer-report-read-actions)
 
 ### `customers.index` — the ninth permission-gated route
 
@@ -101,4 +102,21 @@ try {
 }
 ```
 
-_Last updated: 2026-11-18 — Story 0100b: tax ID modal field, detail line and the snake_case-to-camelCase error re-key in `Customers\Index`._
+### Customer report read actions
+
+Story 0111, read side only: there is no screen and no route yet (story 0112 adds them). Both actions live in `app/Actions/Customers/` and return plain data (money as two-decimal strings, counts as integers, `CarbonImmutable` dates, backed enums), never models.
+
+| Action | Signature | Returns |
+| --- | --- | --- |
+| [`GetCustomerReportSummary`](../../app/Actions/Customers/GetCustomerReportSummary.php) | `(Customer, ?from, ?to, SalesGranularity = Day)` | `from`, `to`, `orderCount`, `totalSpent`, `averageSpend` (`null` with no orders), `totalCollected`, `debtInRange`, `owedNow`, `orders`, `ordersTruncated` |
+| [`GetCustomerReportSeries`](../../app/Actions/Customers/GetCustomerReportSeries.php) | `(Customer, SalesGranularity, ?from, ?to)` | `granularity`, `from`, `to`, `totalSpent`, `totalCollected`, `totalDebt`, zero-filled `points[]` (`bucket`, `label`, `spent`, `collected`, `debt`) |
+
+**Measures.** A counted order is one of the customer's orders that is not `Cancelled`. Billable = `total - refunded_amount`; total spent = sum of billable; collected = sum of `collected_amount` (not clamped); order debt = `max(0, billable - collected)`. Average spend is half-up to two decimals. `owedNow` ignores the range; every other figure covers the range. The bucket sums equal the summary totals for the same range. The SQL fragments are constants in [`CustomerReportQuery`](../../app/Actions/Customers/CustomerReportQuery.php), the one definition both actions share (it authorizes nothing and takes no interpolated input).
+
+**Order of operations.** Authorize `CustomerPolicy::viewReport` (`customers.view` and `orders.view`; refusals logged with `target_type = customer`), then re-read the customer (missing or soft-deleted: `ModelNotFoundException`, so an unauthorized actor gets 403 even for a deleted customer), then resolve the range, then query.
+
+**Range.** Both bounds or none. None means the last 30 days ending today in the app timezone (`CustomerReportQuery::resolveRange()`). One bound raises a `ValidationException` keyed `range` with `customers.report.errors.range_both_bounds`; inverted, out-of-years and over-cap ranges reuse `ResolveSalesBuckets` (`dashboard.errors.range_invalid` / `range_too_long`), with `$granularity` only choosing the bucket cap. `from` is the first day's start and `to` the last included day's start.
+
+**Limits and budget.** The list holds the 200 newest counted orders (`created_at desc, id desc`) with `ordersTruncated`; `orderCount` and the totals always cover every counted order. Summary = customer re-read + one conditional aggregate + one list query; series = customer re-read + one `GROUP BY`; no new index.
+
+_Last updated: 2026-12-26 — Story 0111: customer report read actions (summary and series)._

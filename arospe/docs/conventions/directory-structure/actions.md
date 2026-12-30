@@ -30,7 +30,7 @@ app/
                        Read-only, return scalars (never models); each widget is gated by its own
                        action while the dashboard route stays ungated (contract table in
                        docs/api/dashboard.md). ResolveSalesBuckets is a NON-ACTION collaborator:
-                       it authorizes nothing and only the two series actions may call it (pinned
+                       it authorizes nothing and only four actions may call it, the two series actions and the two customer-report actions of story 0111 (pinned
                        by a test), the same "collaborator of an already-authorized action" shape
                        as CalculateTaxAmount
   Actions/Fortify/    Fortify contract implementations (CreatesNewUsers, ResetsUserPasswords)

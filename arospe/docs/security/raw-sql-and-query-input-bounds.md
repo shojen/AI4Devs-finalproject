@@ -37,7 +37,7 @@ Type-filter, de-duplicate keeping the first, re-index; the result is bounded by 
 
 ## Date ranges are bounded to MySQL DATETIME years
 
-A range whose end passes year 9999 makes `endExclusive` an invalid `DATETIME` and the query fail; an absurd span also builds a huge `CarbonPeriod`. `ResolveSalesBuckets` refuses (`range_invalid`) any range whose first or last day is outside years 1000..9998, and checks the per-granularity bucket cap on the bucket **count** in PHP, before any query.
+A range whose end passes year 9999 makes `endExclusive` an invalid `DATETIME` and the query fail; an absurd span also builds a huge `CarbonPeriod`. `ResolveSalesBuckets` (shared by the two dashboard series and the two customer-report actions) refuses (`range_invalid`) any range whose first or last day is outside years 1000..9998, and checks the per-granularity bucket cap on the bucket **count** in PHP, before any query.
 
 ## Per-module counters never throw
 

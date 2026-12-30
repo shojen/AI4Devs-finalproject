@@ -105,4 +105,10 @@ return [
         'tax_id' => 'NIF/CIF',
     ],
 
+    'report' => [
+        'errors' => [
+            'range_both_bounds' => 'Indica la fecha de inicio y la de fin, o ninguna.',
+        ],
+    ],
+
 ];

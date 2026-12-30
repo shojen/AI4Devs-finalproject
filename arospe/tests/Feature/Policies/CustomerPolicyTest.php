@@ -173,3 +173,40 @@ test('a Super Admin actor passes every CustomerPolicy ability while holding zero
         ->and(Gate::forUser($superAdmin)->allows('update', $target))->toBeTrue()
         ->and(Gate::forUser($superAdmin)->allows('delete', $target))->toBeTrue();
 });
+
+// =====================================================================
+// viewReport (story 0111, FD-4) -- the per-customer report needs BOTH customers.view and orders.view;
+// no permission of its own.
+// =====================================================================
+
+test('viewReport is allowed only for an actor holding both customers.view and orders.view', function (array $permissions, bool $expected) {
+    $actor = User::factory()->create();
+    $actor->givePermissionTo($permissions);
+    $target = Customer::factory()->create();
+
+    expect(Gate::forUser($actor)->allows('viewReport', $target))->toBe($expected);
+})->with([
+    'both permissions' => [['customers.view', 'orders.view'], true],
+    'customers.view only' => [['customers.view'], false],
+    'orders.view only' => [['orders.view'], false],
+    'invoices.view and customers.view' => [['invoices.view', 'customers.view'], false],
+    'every other customers and orders ability' => [['customers.create', 'customers.edit', 'customers.delete', 'orders.create', 'orders.edit', 'orders.refund'], false],
+    'no permission at all' => [[], false],
+]);
+
+test('viewReport passes for a Super Admin holding zero permission rows and denies a guest', function () {
+    $superAdmin = User::factory()->create();
+    $superAdmin->assignRole('Super Admin');
+    $target = Customer::factory()->create();
+
+    expect(Gate::forUser($superAdmin)->allows('viewReport', $target))->toBeTrue()
+        ->and(Gate::forUser(null)->allows('viewReport', $target))->toBeFalse();
+});
+
+test('authorize throws AuthorizationException when viewReport is denied', function () {
+    $actor = User::factory()->create();
+    $actor->givePermissionTo('customers.view');
+
+    expect(fn () => Gate::forUser($actor)->authorize('viewReport', Customer::factory()->create()))
+        ->toThrow(AuthorizationException::class);
+});
