@@ -141,7 +141,7 @@ backfilled here (read its `done/` file or `docs/database/schema-other/invoice-se
 - Callout `invoice-out-of-date-callout` is visible to every orders viewer; the button needs `invoices.view`, plus `invoices.create` and (when money is carried over) `invoices.collect` — story 0109c, FD-1/FD-2.
 - Refund/cancel stay visible and disabled with the reason; precedence is not-allowed first, then `invoicing.refund.reasonKey` / `invoicing.cancel.blockedReasonKey`; `openRefundModal()` also returns when `refund.stateAllowed` is false — story 0109c, FD-4/FD-8.
 - Refund limit: `refundCap` = `Order::maxRefundableAmount()`, `selectedRefundTotal` is a server-side bcmath sum behind `wire:model.live.debounce.300ms`, `refundExceedsCap` disables `refund-confirm` (a hint; `RecordRefund` enforces and its message lands in the modal's `refund` error) — story 0109c, FD-5..FD-7.
-- `Show::refundQuantity(mixed): int` bounds a typed quantity before casting (PHP 8.5 `(int)` throws on out-of-range input); the `newQuantity`, `editingQuantities` and `refundStockQuantities` casts are still unbounded, a candidate follow-up — story 0109c, F-1 (errors log).
+- `Show::refundQuantity(mixed): int` bounds a typed quantity before casting (PHP 8.5 `(int)` throws on out-of-range input); the other three typed quantities were bounded by story 0113 — story 0109c, F-1 (errors log).
 - Browser tests: hover the `ui-tooltip:has([data-test=...])` wrapper of a disabled control; assert amounts of 1000 or more in the `FormatInvoiceMoney` grouped form — story 0109c (errors log).
 
 ## Story 0110
@@ -175,3 +175,9 @@ backfilled here (read its `done/` file or `docs/database/schema-other/invoice-se
 - `Customers\ReportChart` is a lazy child re-keyed per period, all props locked, ability checked in `render()`; `FormatsSalesBucketLabels` is shared with the dashboard — story 0112, FD-5.
 - Owner follow-up, same PR: an open report refreshes when an order is saved (`OrderSaved` → `CustomerReportRevision` → a 5 s poll; no websocket server), and the dashboard's status bars follow the theme with 3:1 contrast — story 0112.
 - Owner answers, 2026-12-30: bars plus debt line, no CSV export and "one month" = last 30 days are confirmed; the shared payment-status badge becomes task 0115 — story 0112.
+
+## Story 0113 — Order detail typed quantities (backend)
+
+- `App\Concerns\ConvertsTypedIntegers::clientInteger()` keeps the plain `(int)` result for ordinary values and saturates from `1e9` up; it lives outside `Orders\Show` because `ShowRenderingTest` forbids a float cast there — story 0113, FD-1.
+- A line change above `MAX_ITEM_QUANTITY` skips the stock dialog and shows the action's `max` error; zero and negatives still open it — story 0113, FD-3.
+- A huge typed stock return is clamped to the refunded units; `refundQuantity()` is unchanged — story 0113, FD-4.
