@@ -174,3 +174,4 @@ backfilled here (read its `done/` file or `docs/database/schema-other/invoice-se
 - State in the URL (`from`, `to`, `g`), both dates or neither, drafts applied together; a refused change keeps everything — story 0112, FD-2/FD-3/FD-13.
 - `Customers\ReportChart` is a lazy child re-keyed per period, all props locked, ability checked in `render()`; `FormatsSalesBucketLabels` is shared with the dashboard — story 0112, FD-5.
 - Owner follow-up, same PR: an open report refreshes when an order is saved (`OrderSaved` → `CustomerReportRevision` → a 5 s poll; no websocket server), and the dashboard's status bars follow the theme with 3:1 contrast — story 0112.
+- Owner answers, 2026-12-30: bars plus debt line, no CSV export and "one month" = last 30 days are confirmed; the shared payment-status badge becomes task 0115 — story 0112.
