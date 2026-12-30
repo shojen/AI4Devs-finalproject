@@ -127,4 +127,20 @@ final class CustomerReportUi
             DashboardUi::hooksStartingWith($html, 'report-orders-row-'),
         );
     }
+
+    /**
+     * The badges of one order row, in cell order (order status, then payment status).
+     *
+     * @return list<array{colour: ?string, label: string}>
+     */
+    public static function rowBadges(string $html, Order $order): array
+    {
+        $row = strstr((string) strstr($html, 'data-test="report-orders-row-'.$order->id.'"'), '</tr>', true);
+        preg_match_all('/<div([^>]*\bdata-flux-badge\b[^>]*)>(.*?)<\/div>/is', (string) $row, $badges, PREG_SET_ORDER);
+
+        return array_map(fn (array $badge): array => [
+            'colour' => preg_match('/(?<![\w:-])text-([a-z]+)-\d{3}/', $badge[1], $colour) === 1 ? $colour[1] : null,
+            'label' => trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($badge[2]), ENT_QUOTES))),
+        ], $badges);
+    }
 }

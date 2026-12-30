@@ -117,6 +117,24 @@ it('lists the orders newest first, linked, with their status, payment and debt',
         ->and($html)->toContain(route('orders.show', $orders['partial']));
 });
 
+// Story 0115 (T-3) -- characterization of the payment cell before and after its move into <x-payment-status-badge>.
+it('keeps the colour and label of the payment cell in both languages', function (PaymentStatus $status, string $colour, string $en, string $es) {
+    $customer = Customer::factory()->create();
+    $order = Report::order($customer, '2026-11-10 10:00:00', '100.00', OrderStatus::Shipped, $status);
+    $badges = fn (): array => Ui::rowBadges(Ui::component($customer)->html(), $order);
+
+    expect($badges())->toBe([['colour' => 'amber', 'label' => 'Shipped'], ['colour' => $colour, 'label' => $en]]);
+
+    app()->setLocale('es');
+    expect($badges())->toBe([['colour' => 'amber', 'label' => 'Enviado'], ['colour' => $colour, 'label' => $es]]);
+})->with([
+    'pending payment is amber' => [PaymentStatus::PendingPayment, 'amber', 'Pending payment', 'Pendiente de pago'],
+    'partially paid is orange' => [PaymentStatus::PartiallyPaid, 'orange', 'Partially paid', 'Parcialmente pagado'],
+    'paid is lime' => [PaymentStatus::Paid, 'lime', 'Paid', 'Pagado'],
+    'partially refunded is blue' => [PaymentStatus::PartiallyRefunded, 'blue', 'Partially refunded', 'Parcialmente reembolsado'],
+    'refunded is zinc' => [PaymentStatus::Refunded, 'zinc', 'Refunded', 'Reembolsado'],
+]);
+
 it('gives the series the same range and grouping as the screen', function () {
     ['customer' => $customer] = Ui::fixture();
     $series = Report::series($customer, SalesGranularity::Month, '2026-09-01', '2026-11-15');

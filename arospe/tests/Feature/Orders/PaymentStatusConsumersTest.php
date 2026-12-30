@@ -107,3 +107,51 @@ test('a pending-payment badge keeps its amber colour next to the new orange one 
 
     expect(paymentBadgeColour($html, "dashboard-order-payment-{$order->id}"))->toBe('amber');
 });
+
+// Story 0115 (T-1, T-2) -- characterization of the badge before and after its move into
+// <x-payment-status-badge>. Colour and label are read from the badge element itself.
+
+/**
+ * @return array{colour: ?string, label: string}|null
+ */
+function paymentBadgeByHook(string $html, string $hook): ?array
+{
+    if (preg_match('/<div[^>]*data-test="'.preg_quote($hook, '/').'"[^>]*>(.*?)<\/div>/is', $html, $badge) !== 1) {
+        return null;
+    }
+
+    return [
+        'colour' => paymentBadgeColour($html, $hook),
+        'label' => trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($badge[1]), ENT_QUOTES))),
+    ];
+}
+
+dataset('payment badges', [
+    'pending payment is amber' => [PaymentStatus::PendingPayment, 'amber', 'Pending payment', 'Pendiente de pago'],
+    'partially paid is orange' => [PaymentStatus::PartiallyPaid, 'orange', 'Partially paid', 'Parcialmente pagado'],
+    'paid is lime' => [PaymentStatus::Paid, 'lime', 'Paid', 'Pagado'],
+    'partially refunded is blue' => [PaymentStatus::PartiallyRefunded, 'blue', 'Partially refunded', 'Parcialmente reembolsado'],
+    'refunded is zinc' => [PaymentStatus::Refunded, 'zinc', 'Refunded', 'Reembolsado'],
+]);
+
+test('the order detail payment badge keeps its colour and label in both languages', function (PaymentStatus $status, string $colour, string $en, string $es) {
+    $order = Order::factory()->withItems()->create(['payment_status' => $status]);
+    $this->actingAs(paymentConsumerActor());
+    $badge = fn (): ?array => paymentBadgeByHook(Livewire::test(Show::class, ['order' => $order])->html(), 'order-payment-badge');
+
+    expect($badge())->toBe(['colour' => $colour, 'label' => $en]);
+
+    app()->setLocale('es');
+    expect($badge())->toBe(['colour' => $colour, 'label' => $es]);
+})->with('payment badges');
+
+test('the dashboard payment badge keeps its colour and label in both languages', function (PaymentStatus $status, string $colour, string $en, string $es) {
+    $order = Order::factory()->create(['payment_status' => $status]);
+    $this->actingAs(paymentConsumerActor());
+    $badge = fn (): ?array => paymentBadgeByHook(Livewire::test(Overview::class)->html(), "dashboard-order-payment-{$order->id}");
+
+    expect($badge())->toBe(['colour' => $colour, 'label' => $en]);
+
+    app()->setLocale('es');
+    expect($badge())->toBe(['colour' => $colour, 'label' => $es]);
+})->with('payment badges');

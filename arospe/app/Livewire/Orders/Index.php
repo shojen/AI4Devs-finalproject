@@ -50,8 +50,8 @@ use Livewire\Component;
  * @property-read bool $canViewCustomers
  * @property-read bool $canSendInvoices
  * @property-read bool $canCreateInvoices
- * @property-read array<int, array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, paymentStatusLabel: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, debt: string, needsInvoice: bool, canMarkPaid: bool, invoiceSend: array{mode: string, reasonKey: ?string}}> $orders
- * @property-read array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, paymentStatusLabel: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, debt: string, needsInvoice: bool, canMarkPaid: bool, invoiceSend: array{mode: string, reasonKey: ?string}}|null $confirmingPaidRow
+ * @property-read array<int, array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, debt: string, needsInvoice: bool, canMarkPaid: bool, invoiceSend: array{mode: string, reasonKey: ?string}}> $orders
+ * @property-read array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, debt: string, needsInvoice: bool, canMarkPaid: bool, invoiceSend: array{mode: string, reasonKey: ?string}}|null $confirmingPaidRow
  */
 #[Title('Orders')]
 class Index extends Component
@@ -119,10 +119,9 @@ class Index extends Component
      * The order rows, newest first.
      *
      * `total` stays the raw `decimal:2` STRING the model casts it to -- no float cast anywhere on
-     * this path (D-7). `paymentStatusLabel` is resolved from the lang file directly because
-     * `PaymentStatus` carries no `label()` and `app/Enums/**` is out of this story's scope.
+     * this path (D-7).
      *
-     * @return array<int, array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, paymentStatusLabel: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, debt: string, needsInvoice: bool, canMarkPaid: bool, invoiceSend: array{mode: string, reasonKey: ?string}}>
+     * @return array<int, array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, debt: string, needsInvoice: bool, canMarkPaid: bool, invoiceSend: array{mode: string, reasonKey: ?string}}>
      */
     #[Computed]
     public function orders(): array
@@ -151,7 +150,6 @@ class Index extends Component
                     'status' => $order->status->value,
                     'statusLabel' => $order->status->label(),
                     'paymentStatus' => $order->payment_status->value,
-                    'paymentStatusLabel' => __('orders.payment_statuses.'.$order->payment_status->value),
                     'total' => $order->total,
                     'createdAt' => $order->created_at?->format('d/m/Y H:i') ?? '',
                     'isFlagged' => $order->flagged_for_review,
@@ -185,7 +183,7 @@ class Index extends Component
      * The row the open dialog refers to: the server-built row whose id is `confirmingPaidOrderId`
      * AND which may be marked as paid. Null for no id, an unknown id or an ineligible row.
      *
-     * @return array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, paymentStatusLabel: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, debt: string, needsInvoice: bool, canMarkPaid: bool, invoiceSend: array{mode: string, reasonKey: ?string}}|null
+     * @return array{id: string, orderNumber: string, customerId: string, customerName: string, customerLinkable: bool, status: string, statusLabel: string, paymentStatus: string, total: string, createdAt: string, isFlagged: bool, flagReasonLabel: string|null, debt: string, needsInvoice: bool, canMarkPaid: bool, invoiceSend: array{mode: string, reasonKey: ?string}}|null
      */
     #[Computed]
     public function confirmingPaidRow(): ?array

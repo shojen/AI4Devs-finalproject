@@ -3,7 +3,7 @@
 // Story 0083, D-5 -- CHARACTERIZATION test of the orders list's status badge. Written BEFORE the
 // extraction into <x-order-status-badge> and it must stay green after it: today's orders tests assert
 // label text only, so nothing else protects the badge's colour. It also pins the payment-badge cell,
-// which stays INLINE (the extraction must not touch it).
+// which story 0115 moved into <x-payment-status-badge> with these assertions unchanged.
 //
 // The badge is probed inside its own row (data-test="order-row-{id}"): the first flux badge of the row
 // is the status cell, the second the payment cell. A colour is read as the family of the badge's

@@ -32,7 +32,7 @@ Part of [Routes](routes.md) — see [routes.md](routes.md#app-owned-routes) for 
 - **Three layers per widget** ([pattern](../architecture/authorization/policies-variants-and-routeless.md#an-ungated-page-with-per-module-widgets--three-layers)): `Overview` mounts a widget only when `allowsSafely('viewAny', …)` holds; each widget re-checks the same ability inside its `#[Computed]` method (a replayed snapshot cannot render data the actor lost); the action authorizes again. Widgets are read-only: no public property, no mutating method, and `LatestOrdersWidget` carries no "mark as paid" action. No `wire:poll` or other hooks are needed.
 - **Editor links are cosmetic.** `BlogWidget` and `LowStockWidget` link a row to its editor only when `Gate::allows('update', new BlogPost|new Product)` (evaluated once per widget); otherwise the title is plain text. This stands for every row only while those policies ignore the target — see [UI hints](../architecture/authorization/grant-meta-rules-and-ui-hints.md#a-ui-only-gate-for-a-whole-widget--valid-only-while-the-policy-ignores-the-target). Order rows link to the detail (`orders.view` only).
 - **Missing permission rows deny.** The page and `GetDashboardCounters` use [`App\Concerns\ChecksAbilitiesSafely`](../../app/Concerns/ChecksAbilitiesSafely.php), so a permission row absent from the database means "not permitted" rather than a 500 ([rule](../architecture/authorization/policies-variants-and-routeless.md#checksabilitiessafely--a-missing-permission-row-means-deny)).
-- **Shell and badges:** the card shell is `<x-dashboard.widget>`; statuses render through `<x-order-status-badge>` and `<x-blog-status-badge>`, shared with the orders and blog lists. Copy lives in the `hero`, `counters`, `blog`, `stock`, `orders`, `untitled`, `deleted_customer` and `no_widgets` groups of `lang/{en,es}/dashboard.php`.
+- **Shell and badges:** the card shell is `<x-dashboard.widget>`; statuses render through `<x-order-status-badge>`, `<x-payment-status-badge>` and `<x-blog-status-badge>`, shared with the orders and blog screens. Copy lives in the `hero`, `counters`, `blog`, `stock`, `orders`, `untitled`, `deleted_customer` and `no_widgets` groups of `lang/{en,es}/dashboard.php`.
 
 ## The SalesOverview card (story 0086)
 
@@ -106,4 +106,4 @@ All three are bucketed by `orders.created_at`, so income is attributed to the or
 
 **Status colours.** The orders chart reads `--chart-status-*` from `resources/css/app.css`: the badge hues, with a shade per theme that keeps at least 3:1 contrast against the card. A theme switch or a change of statuses repaints the drawn bars (`chart.update()`, never `update('none')`).
 
-_Last updated: 2026-12-30 — Story 0112 follow-up: the status colours paragraph; the rest is current from story 0106a._
+_Last updated: 2026-12-30 — Story 0115: the payment badge is a shared component; the rest is current from the story 0112 follow-up._
