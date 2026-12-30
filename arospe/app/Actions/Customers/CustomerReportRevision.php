@@ -10,7 +10,8 @@ use Illuminate\Support\Str;
  * "did anything change?" without reading the orders.
  *
  * A customer with no mark (none saved yet, or a cleared cache) has the empty revision; losing a mark
- * costs one extra redraw, never a stale report.
+ * costs one extra redraw. If writing a mark fails, an open report catches up on the next saved order or
+ * the next change of period.
  */
 class CustomerReportRevision
 {

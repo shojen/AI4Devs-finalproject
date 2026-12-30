@@ -28,7 +28,7 @@
                 <p class="flex h-72 items-center justify-center rounded-xl border border-dashed border-neutral-300 px-4 text-center text-sm text-neutral-500 dark:border-neutral-600 dark:text-neutral-400" data-test="report-chart-empty">{{ __('customers.report.chart.empty') }}</p>
             @endif
 
-            <details class="text-sm" data-test="report-chart-data">
+            <details class="text-sm" x-ref="data" x-on:toggle="rememberData()" data-test="report-chart-data">
                 <summary class="w-fit cursor-pointer font-medium">{{ __('customers.report.chart.data_toggle') }}</summary>
 
                 <div class="mt-3 max-h-96 overflow-auto">

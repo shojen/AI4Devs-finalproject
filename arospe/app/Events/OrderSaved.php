@@ -18,6 +18,8 @@ class OrderSaved implements ShouldDispatchAfterCommit
 
     public function __construct(Order $order)
     {
-        $this->customerId = $order->customer_id;
+        // Read apart when the order was loaded without the column: this runs inside save(), so it must not fail.
+        $this->customerId = $order->getAttributes()['customer_id']
+            ?? (string) Order::query()->whereKey($order->getKey())->value('customer_id');
     }
 }

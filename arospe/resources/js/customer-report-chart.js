@@ -75,6 +75,10 @@ const makeConfig = ({ payload, strings }) => {
     };
 };
 
+// The address of the report whose data table is open: a redraw mounts a new chart, and the table the user
+// is reading must not close with the old one.
+let openDataPath = null;
+
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('customerReportChart', () => {
         let chart = null;
@@ -88,6 +92,7 @@ document.addEventListener('alpine:init', () => {
                 const config = JSON.parse(this.$refs.config.dataset.config);
 
                 this.isEmpty = config.isEmpty;
+                this.$refs.data.open = openDataPath === window.location.pathname;
 
                 loadChartJs().then((Chart) => {
                     // destroy() may have run while the chunk was loading.
@@ -115,6 +120,10 @@ document.addEventListener('alpine:init', () => {
                     });
                     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
                 });
+            },
+
+            rememberData() {
+                openDataPath = this.$refs.data.open ? window.location.pathname : null;
             },
 
             destroy() {

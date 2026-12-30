@@ -19,6 +19,8 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
+use function Livewire\store;
+
 /**
  * One customer's order report (story 0112): tiles, a chart (the lazy child ReportChart) and the
  * period's orders, over the last 30 days or a chosen period.
@@ -102,13 +104,14 @@ class Report extends Component
             return;
         }
 
-        $this->authorizeReport($this->storedCustomer());
-
         abort_unless($name === $property && is_string($value), 422);
 
+        // Inert until applyRange() authorizes and applies it; it also travels with every poll.
         if (in_array($property, self::DRAFT_PROPERTIES, true)) {
             return;
         }
+
+        $this->authorizeReport($this->storedCustomer());
 
         if (! $this->hasRefusedUpdate) {
             $this->resetErrorBag();
@@ -174,9 +177,15 @@ class Report extends Component
     /**
      * The poll. It reads one cache entry and renders nothing unless an order of the customer was saved.
      * No refusal is logged here: the page asks on its own every few seconds, the actor did nothing.
+     * A change of the period or grouping can share the poll's request, before or after it, and must
+     * still be drawn: a write before it is checked here, applyState() forces the render after it.
      */
     public function refreshIfChanged(): void
     {
+        if ($this->stateBeforeUpdates !== null || $this->memo !== null) {
+            return;
+        }
+
         if (! $this->allowsSafely('viewReport', new Customer)
             || app(CustomerReportRevision::class)->current($this->customerId) === $this->revision) {
             $this->skipRender();
@@ -233,6 +242,9 @@ class Report extends Component
      */
     protected function applyState(string $from, string $to, string $granularity): void
     {
+        // Undoes a poll that already skipped the render in this request, and keeps a later one from skipping.
+        store($this)->set('skipRender', false);
+        $this->forceRender();
         $this->resetErrorBag();
         $this->summaryFor($from, $to, $granularity);
 
