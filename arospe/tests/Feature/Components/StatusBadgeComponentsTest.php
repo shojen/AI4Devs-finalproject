@@ -1,7 +1,8 @@
 <?php
 
 // Story 0083, D-5 -- the shared order and blog status badges, extracted from the inline `match` blocks of
-// orders.blade.php and blog-posts.blade.php; story 0115 adds the payment-status badge. Colours and labels are compared against what the lists render today
+// orders.blade.php and blog-posts.blade.php; story 0115 adds the payment-status badge. Colours and
+// labels are compared against what the lists render today
 // (tests/Feature/Orders/OrdersListStatusBadgeTest.php, tests/Feature/Blog/BlogPostsIndexRenderingTest.php),
 // so the extraction cannot drift from them.
 //
