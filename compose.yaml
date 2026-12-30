@@ -1,3 +1,4 @@
+name: arospe
 services:
     laravel.test:
         build:
