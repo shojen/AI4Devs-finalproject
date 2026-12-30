@@ -94,7 +94,7 @@ When a story fixes a query budget ("one aggregate query however many rows"), mea
 
 ## Characterizing a behaviour before extracting it
 
-Before moving markup into a shared component (story 0083 extracted `<x-order-status-badge>`), pin the **current** behaviour with a test that is green before the move and must stay green after it. Asserting label text is not enough when the thing being moved is a colour: [`OrdersListStatusBadgeTest`](../../../tests/Feature/Orders/OrdersListStatusBadgeTest.php) drives the real orders list (`Livewire::test(Orders\Index::class)`), reads each status badge's colour from its rendered `text-{colour}-{shade}` class inside the row's own `data-test` hook, and also pins the cell that deliberately stays inline (the payment badge). Commit that test first, then refactor.
+Before moving markup into a shared component (story 0083 extracted `<x-order-status-badge>`), pin the **current** behaviour with a test that is green before the move and must stay green after it. Asserting label text is not enough when the thing being moved is a colour: [`OrdersListStatusBadgeTest`](../../../tests/Feature/Orders/OrdersListStatusBadgeTest.php) drives the real orders list (`Livewire::test(Orders\Index::class)`), reads each status badge's colour from its rendered `text-{colour}-{shade}` class inside the row's own `data-test` hook, and pins the payment badge next to it. Commit that test first, then refactor. Story 0115 pinned `<x-payment-status-badge>` the same way on every screen that shows it; where a cell has no hook, the test slices its row and reads the badges in order ([`CustomerReportUi::rowBadges()`](../../../tests/Support/Customers/CustomerReportUi.php)), which also pins their position.
 
 ## Asserting a `Route::livewire` route
 
@@ -109,4 +109,4 @@ expect($route->getAction('livewire_component'))->toBe(Overview::class);
 
 `RolePermissionSeeder` provisions one extra active Super Admin account when `SUPER_ADMIN_EMAIL` is configured, so a users counter test that expects an exact number breaks depending on the environment. Take a baseline after seeding and add to it, as [`OverviewRenderingTest`](../../../tests/Feature/Dashboard/OverviewRenderingTest.php) does.
 
-_Last updated: 2026-12-17 — Story 0109a: `DomainQueryLog` takes an optional table scope (`INVOICING_TABLES`); the rest is current from story 0083 and the 2026-11-11 overtesting cleanup._
+_Last updated: 2026-12-30 — Story 0115: the characterization section covers the payment badge; the rest is current from story 0109a._

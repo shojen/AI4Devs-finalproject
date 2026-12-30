@@ -191,7 +191,7 @@ Story 0083 changed `GetLatestBlogPosts::describe()` so a block-level tag (`p`, `
 
 ## A badge component forwards `$attributes`, so callers pass only static or UUID-derived hooks
 
-[`<x-order-status-badge>`](../../resources/views/components/order-status-badge.blade.php) and [`<x-blog-status-badge>`](../../resources/views/components/blog-status-badge.blade.php) spread `{{ $attributes }}` onto the badge, which is how a caller adds its `data-test` hook. `{{ $attributes }}` escapes attribute values, so a forwarded value is not an injection by itself; the risk is a caller passing something attacker-controlled or an unvalidated `class`/`wire:` expression. Today every caller passes a static string or a hook built from a UUID row id (`dashboard-blog-status-{{ $row['id'] }}`). The order badge renders an unknown status string escaped (`{{ $case?->label() ?? $status }}`) with a zinc fallback.
+[`<x-order-status-badge>`](../../resources/views/components/order-status-badge.blade.php), [`<x-payment-status-badge>`](../../resources/views/components/payment-status-badge.blade.php) and [`<x-blog-status-badge>`](../../resources/views/components/blog-status-badge.blade.php) spread `{{ $attributes }}` onto the badge, which is how a caller adds its `data-test` hook. `{{ $attributes }}` escapes attribute values, so a forwarded value is not an injection by itself; the risk is a caller passing something attacker-controlled or an unvalidated `class`/`wire:` expression. Today every caller passes a static string or a hook built from a UUID row id (`dashboard-blog-status-{{ $row['id'] }}`). The order badge renders an unknown status string escaped (`{{ $case?->label() ?? $status }}`) with a zinc fallback, and the payment badge does the same instead of printing a lang key.
 
 ## Chart payloads and sr-only tables are plain text (story 0086)
 
@@ -228,6 +228,6 @@ Recorded so a future audit does not re-litigate them:
   Alpine auto-invokes the returned function. This is the same pattern already in
   `resources/views/livewire/settings/security.blade.php`; it is not a silently-dead handler.
 
-_Last updated: 2026-12-17 — Story 0109a: added the `Js::from()` form of the `@js()` rule for Flux components that Flux does not pre-compile (dynamic `:icon`)._
+_Last updated: 2026-12-30 — Story 0115: the badge section covers `<x-payment-status-badge>`; the rest is current from story 0109a._
 
 _Earlier revision notes: [security--blade-livewire-output-encoding.md](../history/security--blade-livewire-output-encoding.md)._

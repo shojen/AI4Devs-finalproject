@@ -161,3 +161,6 @@ and are not backfilled here — see their own task files in `ai-spec/tasks/done/
 - Because the refund quantities stay deferred, the per-line stock inputs are always rendered for stock-target lines (`lineItems[].hasStockTarget`) and toggled client-side with `x-show="$wire.refundStockReturn === 'partial'"`; Livewire tests assert DOM presence, the browser test asserts visibility.
 - `ModelNotFoundException|LogicException` from `RecordRefund` render `orders.refunds.changed_meanwhile`; the UI does not pre-clamp to `returnableStockUnits()`, the backend refusal is shown — story 0096. After a restock, `refundedUnitsOutOfStock()` is 0 but `stock_refunded_not_out_quantity` equals the refunded units (K counts units back in inventory).
 
+## Story 0115 — Shared payment-status badge (frontend)
+
+- An order's payment status is always drawn with `<x-payment-status-badge :status="<string>">`; never copy its colour map. `Orders\Index` rows no longer carry `paymentStatusLabel`. The inline **order** status maps in the order and customer details were left alone — story 0115.

@@ -43,7 +43,9 @@ resources/
                         Story 0083 added dashboard/widget.blade.php (`<x-dashboard.widget>`, the card shell
                         of the three dashboard widgets) and the two extracted status badges
                         order-status-badge.blade.php and blog-status-badge.blade.php (shared by the
-                        list screens and the dashboard; both forward `$attributes`)
+                        list screens and the dashboard; both forward `$attributes`). Story 0115 added
+                        payment-status-badge.blade.php on the same contract (orders list, order detail,
+                        dashboard and customer report)
     layouts/            Auth/app layout shells
     livewire/           Views for Livewire components AND plain auth Blade views (see naming.md).
                         products/variant-builder.blade.php (story 0031) is the ordinary mirror-rule
