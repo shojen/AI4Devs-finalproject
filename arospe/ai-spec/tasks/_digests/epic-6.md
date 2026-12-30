@@ -173,4 +173,4 @@ backfilled here (read its `done/` file or `docs/database/schema-other/invoice-se
 - Route `customers.report` (`can:customers.view`, `withTrashed()`); `Customers\Report` authorizes `viewReport` before the 404 of a deleted customer; buttons in the list and the detail are absent without it — story 0112, FD-1/FD-4.
 - State in the URL (`from`, `to`, `g`), both dates or neither, drafts applied together; a refused change keeps everything — story 0112, FD-2/FD-3/FD-13.
 - `Customers\ReportChart` is a lazy child re-keyed per period, all props locked, ability checked in `render()`; `FormatsSalesBucketLabels` is shared with the dashboard — story 0112, FD-5.
-- Known defect left out of scope: the dashboard's orders chart keeps its old bar colours after a theme switch, because `sales-chart.js` recolours with `update('none')` — story 0112.
+- Owner follow-up, same PR: an open report refreshes when an order is saved (`OrderSaved` → `CustomerReportRevision` → a 5 s poll; no websocket server), and the dashboard's status bars follow the theme with 3:1 contrast — story 0112.

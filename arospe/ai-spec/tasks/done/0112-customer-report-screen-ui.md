@@ -458,7 +458,17 @@ can share or reload the address with the same period; others never see the butto
   level 7 0 errors; `npm run build` passes.
 - Phase 6 (documentation), 2026-12-30: customers, routes, authorization, Livewire conventions and
   directory docs, index row and epic digest. **Done.**
-- Follow-up for the owner, out of scope here: the dashboard's orders chart keeps its old bar colours
-  after a theme switch, for the same `update('none')` reason (`sales-chart.js`).
 - Phase 7 (closure), 2026-12-30: moved to `done/`; link check in both directions; task map and claim
   registry regenerated; PR against `main`.
+- Owner follow-up, 2026-12-30, same PR. The owner asked for two changes:
+  - An open report must refresh when an order is saved, with no reload. The `Order` model raises
+    `OrderSaved` after commit, the listener changes the customer's `CustomerReportRevision`, and the page
+    polls it every 5 s. This replaces the limit of FD-5: the chart key now carries the revision.
+    A push over websockets would need Reverb and a new dependency, so it was not added.
+  - The dashboard's "Orders by status" bars must follow the theme and be easy to see. `sales-chart.js`,
+    left alone by the original scope, no longer uses `update('none')`, and the light status colours
+    reach 3:1 against the card.
+  - Security audit **APPROVED** (three low notes) and code review **APPROVED** (five notes): all applied,
+    each behaviour with a test that failed first.
+  - Full suite, unscoped, on the final code: Unit + Feature 9189 tests,
+    9182 passed, 7 skipped; Browser 389 tests, 386 passed, 3 skipped. Pint, Larastan and the build pass.
