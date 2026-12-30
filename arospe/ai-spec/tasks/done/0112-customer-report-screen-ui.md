@@ -1,9 +1,9 @@
 # [0112] Customer report screen with chart (frontend)
 
-> **Status: In progress (Phase 3, 2026-12-30).** Epic 3 — Customers and orders (ad-hoc; requested
+> **Status: Done (2026-12-30).** Epic 3 — Customers and orders (ad-hoc; requested
 > by the owner on 2026-11-14, not yet in docs/PRD), delivered with Epic 6 — Invoicing. Built on
-> [0111](../done/0111-customer-report-read-side-backend.md) (both read actions, `viewReport`), and through
-> it on [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) (collected amount,
+> [0111](0111-customer-report-read-side-backend.md) (both read actions, `viewReport`), and through
+> it on [0106](0106-invoice-collection-order-debt-partially-paid-backend.md) (collected amount,
 > debt, the "Partially paid" status). No dependents.
 
 ## Description
@@ -138,7 +138,7 @@ xl:grid-cols-4`, chart full width `relative h-72`, the orders table scrolls insi
 "Report: {customer name}" with a back link to `customers.show`.
 
 ## Lang keys (`lang/en/customers.php` and `lang/es/customers.php`, group `report`, key for key)
-`title`, `heading` (`:name`), `back`, `button` ("Customer report"), `subtitle` (`:from`, `:to`),
+`heading` (`:name`), `back`, `button` ("Customer report"), `subtitle` (`:from`, `:to`),
 `granularity.day|month|year`, `presets.last_7_days|last_30_days|this_month|this_year`,
 `range.from`, `range.to`, `range.apply`, `kpi.orders`, `kpi.spent`, `kpi.collected` (`:amount`),
 `kpi.average`, `kpi.average_none`, `kpi.owes_now`, `kpi.owed` (word shown with a non-zero debt),
@@ -313,66 +313,66 @@ Time frozen at 2026-11-15 in the app timezone (Europe/Madrid). Browser assertion
 sleeps); chart flows wrapped in the dashboard's `retry(3, ..., 250)` pattern.
 
 Component level (`tests/Feature/Customers/Report/`)
-- [ ] T-1 Tiles show exactly the strings of `GetCustomerReportSummary` (orders, spent, collected,
+- [x] T-1 Tiles show exactly the strings of `GetCustomerReportSummary` (orders, spent, collected,
   average, owes now, debt in range) for a fixture with paid, pending and partially paid orders and
   one unpaid order outside the period (so owes now differs from debt in range); one fixed case
   against hand-computed literals.
-- [ ] T-2 No float in markup (no `\d+\.\d{3,}` or exponent in tiles and table); three orders of
+- [x] T-2 No float in markup (no `\d+\.\d{3,}` or exponent in tiles and table); three orders of
   33.33 show `99.99`.
-- [ ] T-3 No range: subtitle is today - 29 .. today; an order on today - 29 included and one on today - 30 excluded;
+- [x] T-3 No range: subtitle is today - 29 .. today; an order on today - 29 included and one on today - 30 excluded;
   the midnight Madrid-vs-UTC boundary.
-- [ ] T-4 Presets dataset: `from`/`to`/`g` set as defined, `aria-pressed` on the active one,
+- [x] T-4 Presets dataset: `from`/`to`/`g` set as defined, `aria-pressed` on the active one,
   unknown preset ignored, last 30 days clears both bounds.
-- [ ] T-5 Both drafts applied: URL properties set, figures change; one draft: error on `range` with
+- [x] T-5 Both drafts applied: URL properties set, figures change; one draft: error on `range` with
   `customers.report.errors.range_both_bounds`, `from`/`to` and the summary unchanged.
-- [ ] T-6 Inverted range, over the bucket cap, year out of window (by Apply or URL write):
+- [x] T-6 Inverted range, over the bucket cap, year out of window (by Apply or URL write):
   translated error, previous data kept, chart child not re-keyed.
-- [ ] T-7 `withQueryParams` bad values (`from=garbage`, only `from`, `g=week`, `to=2026-02-31`):
+- [x] T-7 `withQueryParams` bad values (`from=garbage`, only `from`, `g=week`, `to=2026-02-31`):
   reset to defaults, no exception; a valid pair applied.
-- [ ] T-8 Spy on the actions: never called with a single bound from any UI or URL path.
-- [ ] T-9 Button in the list row and the detail header present (with `href` to `customers.report`)
+- [x] T-8 Spy on the actions: never called with a single bound from any UI or URL path.
+- [x] T-9 Button in the list row and the detail header present (with `href` to `customers.report`)
   for both permissions and Super Admin; absent for `customers.view` only.
-- [ ] T-10 `customers.view` only: GET and mount refused 403, one refusal warning, no figure in the
+- [x] T-10 `customers.view` only: GET and mount refused 403, one refusal warning, no figure in the
   response.
-- [ ] T-11 Deleted or unknown customer: 404 for an authorized user; 403 (not 404) for a
+- [x] T-11 Deleted or unknown customer: 404 for an authorized user; 403 (not 404) for a
   `customers.view`-only user (FD-1); deleted mid-session then a preset: 404.
-- [ ] T-12 Empty period: tiles 0 / 0.00, average dash with hint, table empty, chart empty box, owes
+- [x] T-12 Empty period: tiles 0 / 0.00, average dash with hint, table empty, chart empty box, owes
   now shown with its explanation.
-- [ ] T-13 Customer with no orders: "no orders yet" with a link back, no error.
-- [ ] T-14 205 orders: 200 rows, truncation note with 200 and 205, tiles over all 205.
-- [ ] T-15 Chart payload: one label per zero-filled bucket; arrays equal the series action; sums
+- [x] T-13 Customer with no orders: "no orders yet" with a link back, no error.
+- [x] T-14 205 orders: 200 rows, truncation note with 200 and 205, tiles over all 205.
+- [x] T-15 Chart payload: one label per zero-filled bucket; arrays equal the series action; sums
   equal the summary's totals; a `<script>` customer name never appears unescaped in the config.
-- [ ] T-16 Canvas `aria-hidden`; `<details>` table with caption, `scope` headers, one row per
+- [x] T-16 Canvas `aria-hidden`; `<details>` table with caption, `scope` headers, one row per
   bucket through `<x-money>`; the aria-live sentence present.
-- [ ] T-17 Changing preset or granularity changes the child key; parent and child agree for the
+- [x] T-17 Changing preset or granularity changes the child key; parent and child agree for the
   same range.
-- [ ] T-18 Writes to `customerId`, array writes to `from`, client writes to child props: locked or
+- [x] T-18 Writes to `customerId`, array writes to `from`, client writes to child props: locked or
   422; a forged child snapshot by a `customers.view`-only actor renders an empty card, no query, no
   refusal log.
-- [ ] T-19 Query budget with 200 rows: summary 3 domain queries, series 2, no per-row query.
-- [ ] T-20 en/es parity of the `report` group; range errors use the dashboard keys and the
+- [x] T-19 Query budget with 200 rows: summary 3 domain queries, series 2, no per-row query.
+- [x] T-20 en/es parity of the `report` group; range errors use the dashboard keys and the
   one-bound key.
-- [ ] T-21 Order rows link to `orders.show`; the `partially_paid` badge arm renders; per-row debt
+- [x] T-21 Order rows link to `orders.show`; the `partially_paid` badge arm renders; per-row debt
   matches the order.
-- [ ] T-22 `SalesOverview` labels unchanged after extracting `FormatsSalesBucketLabels` (its
+- [x] T-22 `SalesOverview` labels unchanged after extracting `FormatsSalesBucketLabels` (its
   existing tests pass untouched).
 
 Browser level (`tests/Browser/Customers/CustomerReportTest.php`)
-- [ ] B-1 From the list button and from the detail link (`wire:navigate`): the report loads with no
+- [x] B-1 From the list button and from the detail link (`wire:navigate`): the report loads with no
   JavaScript error; navigate away and back: one chart creation per visit.
-- [ ] B-2 Chart ready: `data-chart-ready` true, `chartInstance` labels equal the expected buckets,
+- [x] B-2 Chart ready: `data-chart-ready` true, `chartInstance` labels equal the expected buckets,
   three datasets with the seeded values (compared as floats of the same decimals), creations = 1.
-- [ ] B-3 A preset: after a polled wait the chart data equals the new range, creations +1; the URL
+- [x] B-3 A preset: after a polled wait the chart data equals the new range, creations +1; the URL
   carries `from`, `to` and `g` (`g` is absent for Day); reload restores tiles and chart.
-- [ ] B-4 Only a start date and Apply: the error visible, chart and tiles unchanged, creations
+- [x] B-4 Only a start date and Apply: the error visible, chart and tiles unchanged, creations
   unchanged; both dates: the chart updates.
-- [ ] B-5 Empty period: canvas wrapper hidden, empty box visible, owes-now tile visible.
-- [ ] B-6 Theme toggle: dataset colours switch to the dark tokens without a new chart instance;
+- [x] B-5 Empty period: canvas wrapper hidden, empty box visible, owes-now tile visible.
+- [x] B-6 Theme toggle: dataset colours switch to the dark tokens without a new chart instance;
   back to light restores them.
-- [ ] B-7 Keyboard: Enter opens "Show chart data"; tile definition buttons reachable by Tab.
-- [ ] B-8 Phone viewport: tiles one column, chart full width, table scrolls inside its wrapper, no
+- [x] B-7 Keyboard: Enter opens "Show chart data"; tile definition buttons reachable by Tab.
+- [x] B-8 Phone viewport: tiles one column, chart full width, table scrolls inside its wrapper, no
   horizontal page scroll.
-- [ ] B-9 Tooltip hover shows the three values with two decimals (isolated test).
+- [x] B-9 Tooltip hover shows the three values with two decimals (isolated test).
 
 ## Expected outcome
 A manager allowed to see customers and orders opens any active customer's report from the list or
@@ -380,28 +380,28 @@ the detail, sees exact figures and a readable chart for the last 30 days or any 
 can share or reload the address with the same period; others never see the button nor the data.
 
 ## Acceptance criteria
-- [ ] The button appears in both places only with both permissions (FD-4).
-- [ ] Authorization precedes existence (FD-1); refusals logged.
-- [ ] Default period, presets, custom range with Apply, URL persistence and refusals keeping the
+- [x] The button appears in both places only with both permissions (FD-4).
+- [x] Authorization precedes existence (FD-1); refusals logged.
+- [x] Default period, presets, custom range with Apply, URL persistence and refusals keeping the
   previous data work as specified (FD-2, FD-3).
-- [ ] Tiles, chart, data table and orders table show the backend's figures exactly, money through
+- [x] Tiles, chart, data table and orders table show the backend's figures exactly, money through
   `<x-money>` (FD-6..FD-10).
-- [ ] Empty states and loading follow FD-9 and FD-11.
-- [ ] The listed hooks and testability contracts exist.
-- [ ] en/es lang parity.
+- [x] Empty states and loading follow FD-9 and FD-11.
+- [x] The listed hooks and testability contracts exist.
+- [x] en/es lang parity.
 
 ## Definition of Done
-- [ ] Tests written and green (component and browser)
-- [ ] Code reviewed (code-reviewer)
-- [ ] No security findings (appsec-auditor)
-- [ ] Documentation updated (docs-keeper): `docs/api/routes.md` (`customers.report`), the customers
+- [x] Tests written and green (component and browser)
+- [x] Code reviewed (code-reviewer)
+- [x] No security findings (appsec-auditor)
+- [x] Documentation updated (docs-keeper): `docs/api/routes.md` (`customers.report`), the customers
   API doc (the report screen), the 0086 convention doc (second lazy chart, shared bucket labels)
-- [ ] Acceptance criteria met
-- [ ] `npm run build` passes; Pint unscoped, Larastan level 7, full suite green
+- [x] Acceptance criteria met
+- [x] `npm run build` passes; Pint unscoped, Larastan level 7, full suite green
 
 ## Dependencies, risks, open questions
-- Upstream: [0111](../done/0111-customer-report-read-side-backend.md);
-  [0106](../done/0106-invoice-collection-order-debt-partially-paid-backend.md) for the `partially_paid`
+- Upstream: [0111](0111-customer-report-read-side-backend.md);
+  [0106](0106-invoice-collection-order-debt-partially-paid-backend.md) for the `partially_paid`
   case. No new dependency (Chart.js installed).
 - Tampering: `customerId` and the child props are locked; the three URL properties are validated
   through the actions on every update; spend and debt appear only after both permissions.
@@ -422,14 +422,14 @@ can share or reload the address with the same period; others never see the butto
     (c) same day last month to today.
 
 ## Technical tasks
-- [ ] Spike: `withTrashed()` on the Livewire route; lazy child lifecycle after `wire:navigate`.
-- [ ] Route, `Report` component (mount gate, URL state, presets, drafts, refusals), view and hooks.
-- [ ] `ReportChart` child, payload, placeholder, `<details>` table; JS component and support file;
+- [x] Spike: `withTrashed()` on the Livewire route; lazy child lifecycle after `wire:navigate`.
+- [x] Route, `Report` component (mount gate, URL state, presets, drafts, refusals), view and hooks.
+- [x] `ReportChart` child, payload, placeholder, `<details>` table; JS component and support file;
   colour tokens.
-- [ ] `FormatsSalesBucketLabels` extraction (behaviour preserved).
-- [ ] Buttons in `Customers\Index` and `Customers\Show`.
-- [ ] Lang en/es; component tests; browser tests with the hook map.
-- [ ] `npm run build`; Pint, Larastan, targeted then full suite; hand docs items to docs-keeper.
+- [x] `FormatsSalesBucketLabels` extraction (behaviour preserved).
+- [x] Buttons in `Customers\Index` and `Customers\Show`.
+- [x] Lang en/es; component tests; browser tests with the hook map.
+- [x] `npm run build`; Pint, Larastan, targeted then full suite; hand docs items to docs-keeper.
 
 ## Phase records
 - Phase 1 (Three Amigos) complete on 2026-11-15 — participants: product-owner (facilitator),
@@ -438,3 +438,27 @@ can share or reload the address with the same period; others never see the butto
   pins, B2 source of "no orders yet", B3 truncation counts, B4 granularity with an active range, B5
   child gate in `render()`; notes N1-N12). All applied in this file (FD-13, the pins, the lang key,
   T-3, T-14, B-3) exactly as the reviewer recommended; nothing else prevented Phase 3.
+- Phase 3 (TDD), 2026-12-30: tests red (missing classes, route and keys), then green. The spike's two
+  risks hold: `withTrashed()` applies to the Livewire route, and the lazy child is destroyed and
+  recreated across `wire:navigate` (B-1). A look at the real page found grey bars that the dataset
+  assertions had missed (`update('none')` does not refresh the options bars share); B-2 and B-6 now
+  read the drawn elements. The lang key `report.title` was not added: `#[Title]` is a literal, as in
+  the sibling screens, so nothing would read it.
+- Phase 4 (security audit), 2026-12-30, appsec-auditor: **APPROVED**, one low finding. F1: a hand-made
+  request writing both dates at once answered 500. Reproduced by a test and fixed: a refused write
+  restores the whole period.
+- Phase 5 (final code review), 2026-12-30, code-reviewer: **APPROVED**, no blocking finding. Notes 1, 2,
+  3 and 5 applied; note 4 (applying the same period again does not redraw the chart) is documented as
+  a known limit of FD-5.
+- Full-suite evidence, 2026-12-30 (unscoped, blocks on separate databases): Unit + Feature 9171 tests,
+  9164 passed, 7 skipped, at `3e24f235`; the F1 fix followed and the report tests passed again (93).
+  Browser 386 tests, 383 passed, 3 skipped, with the fix. Later edits touched tests only and those
+  files passed again; B-7 failed once in that run (a Flux focus race only a scripted Tab can hit), was
+  made to wait for the open tooltip and passed 40 of 40 under load. Pint unscoped passed; Larastan
+  level 7 0 errors; `npm run build` passes.
+- Phase 6 (documentation), 2026-12-30: customers, routes, authorization, Livewire conventions and
+  directory docs, index row and epic digest. **Done.**
+- Follow-up for the owner, out of scope here: the dashboard's orders chart keeps its old bar colours
+  after a theme switch, for the same `update('none')` reason (`sales-chart.js`).
+- Phase 7 (closure), 2026-12-30: moved to `done/`; link check in both directions; task map and claim
+  registry regenerated; PR against `main`.
