@@ -17,6 +17,7 @@ use App\Actions\Orders\RecordRefund;
 use App\Actions\Orders\RemoveOrderItem;
 use App\Actions\Orders\TransitionOrderStatus;
 use App\Actions\Orders\UpdateOrderItemQuantity;
+use App\Concerns\ConvertsTypedIntegers;
 use App\Concerns\ResolvesFlagReasonLabel;
 use App\Enums\InvoiceDeliveryStatus;
 use App\Enums\InvoiceType;
@@ -103,6 +104,7 @@ use LogicException;
 #[Title('Order detail')]
 class Show extends Component
 {
+    use ConvertsTypedIntegers;
     use ResolvesFlagReasonLabel;
 
     /**
@@ -709,7 +711,7 @@ class Show extends Component
                 $this->order,
                 $this->newProductId,
                 $this->newProductVariantId === '' ? null : $this->newProductVariantId,
-                (int) $this->newQuantity,
+                $this->clientInteger($this->newQuantity),
             );
         } catch (OrderNotEditableException $exception) {
             $this->refreshOrderState();
@@ -761,7 +763,8 @@ class Show extends Component
      * it records the cast target and the line's current quantity in the locked pending props and opens
      * the stock dialog. It adds no validation of its own (`< 1`, `< refunded` and the hard block stay
      * the action's to refuse, rendered on apply). A line with no stock target (its catalog row was
-     * deleted) has nothing to ask about and saves directly without moving stock.
+     * deleted) has nothing to ask about and saves directly without moving stock. A quantity above the
+     * action's maximum also skips the dialog, so its refusal shows at once (story 0113).
      */
     public function requestQuantityChange(string $itemId, UpdateOrderItemQuantity $updateOrderItemQuantity): void
     {
@@ -777,13 +780,13 @@ class Show extends Component
             return;
         }
 
-        $quantity = (int) ($this->editingQuantities[$itemId] ?? 0);
+        $quantity = $this->clientInteger($this->editingQuantities[$itemId] ?? 0);
 
         if ($quantity === $item->quantity) {
             return;
         }
 
-        if ($item->stockTarget() === null) {
+        if ($quantity > UpdateOrderItemQuantity::MAX_ITEM_QUANTITY || $item->stockTarget() === null) {
             $this->saveQuantity($itemId, $quantity, false, $updateOrderItemQuantity);
 
             return;
@@ -1315,7 +1318,7 @@ class Show extends Component
                 $units = $refunded;
             } else {
                 $typed = $this->refundStockQuantities[$itemId] ?? 0;
-                $units = is_numeric($typed) ? min(max(0, (int) $typed), $refunded) : 0;
+                $units = is_numeric($typed) ? min(max(0, $this->clientInteger($typed)), $refunded) : 0;
             }
 
             if ($units > 0) {
