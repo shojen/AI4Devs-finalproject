@@ -780,7 +780,8 @@ describing new surface. Four were named by Phase 5 and all four were verified be
   convention is recorded with its real ✅/❌ pair.
 - [`docs/errors-log.md`](../../../docs/errors-log.md) — one new entry (F-4), taking the log from
   eighteen to nineteen.
-- [`../../../../readme.md`](../../../../readme.md) (the course delivery document, Spanish) — its
+- `readme.md` at the old repository root (the course delivery document, Spanish; removed on
+  2026-12-31 when the app moved to the repository root) — its
   "estado actual" callout said the Roles UI *did not exist yet*; replaced with what shipped, and two
   further claims corrected downstream (`RolePolicy::grantAdministratorPermission` "the contract the UI
   **will** consume", and the unfiltered-catalog warning). One unrelated stale claim was found and fixed

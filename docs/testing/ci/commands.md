@@ -1,6 +1,6 @@
 # Commands
 
-All commands run from the Laravel app root (`arospe/`), the same directory as `artisan` and `phpunit.xml`.
+All commands run from the repository root, the same directory as `artisan` and `phpunit.xml`.
 
 ## Database prerequisite
 
@@ -62,7 +62,7 @@ php artisan test --compact tests/Feature/DashboardTest.php --filter="guests are 
 
 ## Generate a coverage report
 
-Requires a coverage driver — CI already installs one (`shivammathur/setup-php` with `coverage: xdebug`, see [`.github/workflows/tests.yml`](../../../../.github/workflows/tests.yml)); locally you need Xdebug or PCOV enabled.
+Requires a coverage driver — CI already installs one (`shivammathur/setup-php` with `coverage: xdebug`, see [`.github/workflows/tests.yml`](../../../.github/workflows/tests.yml)); locally you need Xdebug or PCOV enabled.
 
 ```bash
 php artisan test --coverage
@@ -86,7 +86,7 @@ This **fails the command** (non-zero exit code) if total coverage drops below 80
 
 ## Run in parallel
 
-`brianium/paratest` is a declared `require-dev` dependency (since the test-performance review that added this section) and CI runs the full suite with `--parallel` (see [`.github/workflows/tests.yml`](../../../../.github/workflows/tests.yml) and [pipeline-integration.md](pipeline-integration.md)):
+`brianium/paratest` is a declared `require-dev` dependency (since the test-performance review that added this section) and CI runs the full suite with `--parallel` (see [`.github/workflows/tests.yml`](../../../.github/workflows/tests.yml) and [pipeline-integration.md](pipeline-integration.md)):
 
 ```bash
 php artisan test --parallel

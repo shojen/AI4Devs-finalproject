@@ -12,19 +12,19 @@ The fix: every checkout of this repo — the main checkout **and every `git work
 
 Multiple worktrees run their own Sail stack against the **same** `arospe-mysql-1` container (`docker compose` in this repo is not per-worktree). If every worktree's `.env.testing` pointed at the same `testing` database, two worktrees running `php artisan test` concurrently would truncate and reseed the same tables into each other — the exact class of failure this whole convention exists to prevent, just moved one level down.
 
-## Convention: the session always starts in `<worktree>/arospe`
+## Convention: the session starts in the worktree root
 
-A git worktree always contains the whole repository, and the Laravel app (with `.claude/`, `CLAUDE.md`, `docs/`, `artisan`, `vendor/`) lives in its `arospe/` subfolder. Start every Claude Code session in `<worktree>/arospe`, never in the worktree root: only there are the project agents, skills, commands, settings and `CLAUDE.md` `@docs/...` imports loaded, and every relative path used by agents and skills (`docs/...`, `php artisan`, `vendor/bin/pint`) resolves. Do not symlink `.claude/` to the repository root — it covers only one folder and leaves the relative paths broken (PR 49 was closed for that reason).
+The Laravel app is the repository root, so the root of a git worktree is the app root: `.claude/`, `CLAUDE.md`, `docs/`, `artisan` and `vendor/` sit directly in `<worktree>`. Start every Claude Code session there: that is where the project agents, skills, commands, settings and `CLAUDE.md` `@docs/...` imports are loaded from, and where every relative path used by agents and skills (`docs/...`, `php artisan`, `vendor/bin/pint`) resolves. Until 2026-12-31 the app lived in an `arospe/` subfolder of the repository and a session had to start in `<worktree>/arospe`; that subfolder no longer exists, so older task files and log entries that name `arospe/...` paths refer to the same files at the root.
 
 ## Automated setup: the `WorktreeCreate` / `WorktreeRemove` hooks
 
-When Claude Code creates a worktree (`claude --worktree <name>`, `EnterWorktree`) from a session started in `arospe/`, the hooks registered in `.claude/settings.json` run instead of the default `git worktree add`:
+When Claude Code creates a worktree (`claude --worktree <name>`, `EnterWorktree`), the hooks registered in `.claude/settings.json` run instead of the default `git worktree add`:
 
-- `.claude/hooks/worktree-create.sh` creates the worktree and the branch `worktree-<name>` from `HEAD`, copies `.env` and `.env.testing` from the main checkout (`DB_HOST=127.0.0.1`, `DB_DATABASE=testing_<name>` in `.env.testing`), creates that database in `arospe-mysql-1`, runs `composer install`, `npm ci`, `npm run build` and `storage:link` (failures are warnings, not errors), and prints `<worktree>/arospe` so the session starts there.
+- `.claude/hooks/worktree-create.sh` creates the worktree and the branch `worktree-<name>` from `HEAD`, copies `.env` and `.env.testing` from the main checkout (`DB_HOST=127.0.0.1`, `DB_DATABASE=testing_<name>` in `.env.testing`), creates that database in `arospe-mysql-1`, runs `composer install`, `npm ci`, `npm run build` and `storage:link` (failures are warnings, not errors), and prints the worktree path so the session starts there.
 - `.claude/hooks/worktree-remove.sh` drops `testing_<name>` and removes the worktree; the branch is kept until you delete it after merging.
 - Claude Code only sends `name` and `cwd` to `WorktreeCreate` (and only `worktree_path` to `WorktreeRemove`), so `worktree-lib.sh` derives the rest: the base path is the main checkout's root (`git rev-parse --git-common-dir`, correct even from inside another worktree) and the worktree path is `<base>/.claude/worktrees/<name>`.
 
-This replaces steps 1–4 and 6 of the manual setup below, which stays valid for worktrees created by hand (`git worktree add`) or by other tools. The `DB_DATABASE=testing_<name>` prefix on test runs is still mandatory (see the correction below). The hooks are only registered when the session that creates the worktree starts in `arospe/`. Their commands in `.claude/settings.json` use `"$CLAUDE_PROJECT_DIR/.claude/hooks/…"` because Claude Code runs them from the repository root, where a relative `.claude/hooks/…` path does not exist.
+This replaces steps 1–4 and 6 of the manual setup below, which stays valid for worktrees created by hand (`git worktree add`) or by other tools. The `DB_DATABASE=testing_<name>` prefix on test runs is still mandatory (see the correction below). Their commands in `.claude/settings.json` use `"$CLAUDE_PROJECT_DIR/.claude/hooks/…"`, an absolute path that works whatever directory Claude Code runs them from.
 
 ## Setup: opening a new worktree by hand
 
@@ -66,4 +66,4 @@ Leaving a stray `testingN` database behind is harmless but wasteful; leaving a s
 
 **`DB_DATABASE` in every `.env.testing` must never be `arospe`, and must never match another active worktree's `.env.testing`.** If you're not sure a worktree still has a live `.env.testing` pointing at a database, check before reusing a name — the failure mode when two worktrees collide is silent data loss in whichever one loses the race, with no error from either side.
 
-_Last updated: 2026-11-08 — the `WorktreeCreate`/`WorktreeRemove` hooks derive the base and worktree paths themselves, because Claude Code does not send `worktree_path`/`base_path` to `WorktreeCreate` (creation failed with "name, worktree_path and base_path are required")._
+_Last updated: 2026-12-31 — the app moved from the `arospe/` subfolder to the repository root: a session starts in the worktree root and the `WorktreeCreate` hook returns that path. Still current from 2026-11-08: the hooks derive the base and worktree paths themselves, because Claude Code does not send `worktree_path`/`base_path` to `WorktreeCreate`._

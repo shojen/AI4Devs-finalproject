@@ -691,7 +691,8 @@ the doc cannot catch.
 `_Previously:_` footer paragraph was missing its closing `_`, italicising the rest of the changelog —
 a formatting break from the 0011 follow-up pass. (2) `docs/architecture/authorization.md`'s table of
 contents had no entries for either *How to gate something* subsection; both added. (3) The parent
-delivery document [`../readme.md`](../../../../readme.md) was updated in the same pass, in Spanish, at
+delivery document `../readme.md` (removed on 2026-12-31 when the app moved to the repository root)
+was updated in the same pass, in Spanish, at
 three points: §2.2's routes bullet now carries the copyable pattern and its three rejected
 alternatives; §2.5 gained the `.view` dead-configuration paragraph and an extension of the existing
 *"flush explícito de la caché de permisos"* audit-practice bullet with the transaction-wrapper lesson;
